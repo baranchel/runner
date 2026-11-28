@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite'
 
 export const db = SQLite.openDatabaseSync('chronodrom.db')
 
-const VERSION = 9// bump + add an `if (v < N)` block to change the schema later
+const VERSION = 10 // bump + add an `if (v < N)` block to change the schema later
 
 const v = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
 if (v < 1) {
@@ -70,4 +70,6 @@ db.execSync(`CREATE TABLE IF NOT EXISTS shoes (
 );`)
 if (!hasColumn('runs', 'shoe_id')) db.execSync('ALTER TABLE runs ADD COLUMN shoe_id TEXT;')
 if (!hasColumn('run_types', 'default_shoe_id')) db.execSync('ALTER TABLE run_types ADD COLUMN default_shoe_id TEXT;')
-if (v < 9) db.execSync(`PRAGMA user_version = ${VERSION};`)
+// RA-42: the run's sub-type (JSON text).
+if (!hasColumn('runs', 'sub_type')) db.execSync('ALTER TABLE runs ADD COLUMN sub_type TEXT;')
+if (v < 10) db.execSync(`PRAGMA user_version = ${VERSION};`)

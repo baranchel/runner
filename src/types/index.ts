@@ -19,6 +19,12 @@ export interface Split {
   avgHr: number | null
 }
 
+/** RA-42: run structure. A sub-type is blocks; a block is reps × steps. Label + match key are computed. */
+export type Effort = 'fast' | 'steady' | 'easy' | 'rest'
+export interface SubStep { km?: number; sec?: number; effort: Effort; paceSec?: number }  // exactly one of km / sec; paceSec = target s/km
+export interface SubBlock { reps: number; steps: SubStep[] }
+export interface SubType { blocks: SubBlock[] }  // blocks: [] = the user chose "None"
+
 /** Fields the Edit Run modal can change. Stored in runs.edits, applied on top of HealthKit values. */
 export type EditFields = 'name' | 'distanceKm' | 'timeSec' | 'avgHr' | 'minHr' | 'maxHr' | 'elevGain'
 export type RunEdits = Partial<Pick<Run, EditFields>>
@@ -47,6 +53,7 @@ export interface Run {
   hrCurve: [number, number][] | null    // HR chart: [min, max] bpm per 1/80 of active time; null = no HR recorded
   needsType: boolean      // RA-39: new run (started after signup) still waiting for the user's type answer
   shoeId: string | null   // RA-8: shoe worn on this run; null = none
+  subType: SubType | null // RA-42: saved sub-type; null = not set (screens show the detected one)
   edits?: RunEdits        // manual edits; the other fields already include them
 }
 

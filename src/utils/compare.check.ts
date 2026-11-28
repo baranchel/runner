@@ -13,6 +13,7 @@ const base: Run = {
   segments: null, splits: [], weather: null, hrHist: null, hrCurve: null,
   needsType: false,
   shoeId: null,
+  subType: null,
 }
 const run = (o: Partial<Run>): Run => ({ ...base, ...o })
 const S: [number, number, number, number] = [114, 133, 152, 171]
