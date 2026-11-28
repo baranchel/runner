@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { RunCard } from '../../src/components/RunCard'
 import {
-  FilterPill, MonthHeader, SORTS, buildSections, pick, pickRunType, pickType, typeLabel,
+  FilterPill, MonthHeader, SORTS, buildSections, UNCLASSIFIED, pick, pickRunType, pickType, typeLabel,
   type RunSection, type SortKey,
 } from '../../src/components/RunPickerList'
 import { importNewRuns } from '../../src/healthkit/importRuns'
 import { useRunStore } from '../../src/store/useRunStore'
+import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
+import { inUse, key, label } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate } from '../../src/utils/format'
 import { buttons, colors, fonts } from '../../src/utils/tokens'
@@ -21,7 +23,14 @@ export default function Runs() {
   const runs = useRunStore(s => s.runs)
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null)
   const [sort, setSort] = useState<SortKey>('newest')
-  const sections = buildSections(runs, selectedTypeId, sort)
+  // RA-42: Sub-type filter, shown once a real type is chosen
+  const eff = useEffectiveSubTypes()
+  const [subKey, setSubKey] = useState<string | null>(null)
+  const realType = selectedTypeId && selectedTypeId !== UNCLASSIFIED ? selectedTypeId : null
+  const subOptions = realType ? inUse(runs, eff, realType) : []
+  const activeKey = subKey && subOptions.some(o => key(o) === subKey) ? subKey : null
+  const shown = realType && activeKey ? runs.filter(r => key(eff[r.id] ?? null) === activeKey) : runs
+  const sections = buildSections(shown, selectedTypeId, sort)
 
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => {
@@ -51,6 +60,7 @@ export default function Runs() {
     if (!bulk) return
     setMode('bulk')
     setSelectedTypeId(null)
+    setSubKey(null)
     setSelectedIds(useRunStore.getState().runs.filter(r => r.needsType).map(r => r.id))
     router.setParams({ bulk: undefined })
   }, [bulk])
@@ -126,7 +136,13 @@ export default function Runs() {
         </View>
 
         <View style={s.filters}>
-          <FilterPill label={typeLabel(selectedTypeId)} onPress={() => pickType(setSelectedTypeId)} />
+          <FilterPill label={typeLabel(selectedTypeId)} onPress={() => pickType(t => { setSelectedTypeId(t); setSubKey(null) })} />
+          {subOptions.length > 0 && (
+            <FilterPill
+              label={(activeKey && label(subOptions.find(o => key(o) === activeKey) ?? null)) || 'All sub-types'}
+              onPress={() => pick('Sub-type', ['All sub-types', ...subOptions.map(o => label(o)!)], i => setSubKey(i === 0 ? null : key(subOptions[i - 1])))}
+            />
+          )}
           <FilterPill
             label={sortLabel}
             onPress={() => pick('Sort by', SORTS.map(x => x.label), i => setSort(SORTS[i].key))}

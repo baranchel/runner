@@ -1,6 +1,8 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useTypeMap } from '../store/useRunTypeStore'
+import { useEffectiveSubTypes } from '../subtypes/useSubTypes'
+import { label } from '../subtypes/subtypes'
 import type { Run } from '../types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../utils/format'
 import { colors, fonts, runTypeColor } from '../utils/tokens'
@@ -18,6 +20,7 @@ export function RunCard({ run, unit, checked, onPress, disabled }: {
   const typeMap = useTypeMap()
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
+  const sub = label(useEffectiveSubTypes()[run.id] ?? null)  // RA-42
 
   return (
     <TouchableOpacity
@@ -31,7 +34,7 @@ export function RunCard({ run, unit, checked, onPress, disabled }: {
       </View>
       <View style={s.center}>
         <Text style={s.name} numberOfLines={1}>{run.name}</Text>
-        <Text style={s.sub}>{fmtDate(run.date)} · {type?.name ?? 'Unclassified'}</Text>
+        <Text style={s.sub} numberOfLines={1}>{fmtDate(run.date)} · {type?.name ?? 'Unclassified'}{sub ? ` · ${sub}` : ''}</Text>
         <Text style={s.meta}>
           {fmtDistance(run.distanceKm, unit)}  ·  {fmtDuration(run.timeSec)}  ·  {fmtPace(run.timeSec / run.distanceKm, unit)}
         </Text>

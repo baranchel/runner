@@ -44,6 +44,7 @@ export default function RootLayout() {
           <Stack.Screen name="run/[id]/segments" options={{ presentation: 'modal' }} />
           <Stack.Screen name="run/[id]/splits" options={{ presentation: 'modal' }} />
           <Stack.Screen name="run/[id]/zones" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="run/[id]/sub-type" options={{ presentation: 'modal' }} />
           <Stack.Screen name="insight/[key]" />
           <Stack.Screen name="insight-run/[key]" />
           <Stack.Screen name="insights-edit" />

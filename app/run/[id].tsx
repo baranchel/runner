@@ -17,6 +17,8 @@ import { Chart, HrRangeBarsChart, PaceBarsChart } from '../../src/components/Cha
 import type { PaceBar, PaceKind } from '../../src/components/Chart'
 import { SplitsTable, tableStyles as st } from '../../src/components/SplitsTable'
 import { SegmentsTable } from '../../src/components/SegmentsTable'
+import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
+import { key, label, targetVsActual } from '../../src/subtypes/subtypes'
 
 const UNIT = 'km' as const
 
@@ -219,6 +221,31 @@ function ChartsSection({ run, typeColor, unit }: { run: Run; typeColor: string; 
   )
 }
 
+// ─── Target pace (RA-42) ─────────────────────────────────────────────────────
+// Only when the saved sub-type has target paces and the run has Watch steps to compare against.
+
+function TargetSection({ run }: { run: Run }) {
+  const rows = targetVsActual(run.subType, run.segments)
+  if (rows.length === 0) return null
+  return (
+    <View>
+      <SectionTitle title="Target pace" />
+      <View style={s.targetCard}>
+        <View style={s.targetRow}>
+          <Text style={s.targetCell}>Rep</Text><Text style={s.targetCell}>Target</Text><Text style={s.targetCell}>Ran</Text>
+        </View>
+        {rows.map(r => (
+          <View key={r.n} style={s.targetRow}>
+            <Text style={s.targetCell}>{r.n}</Text>
+            <Text style={s.targetCell}>{fmtPace(r.target, UNIT)}</Text>
+            <Text style={[s.targetCell, r.actual <= r.target && { color: colors.lime }]}>{fmtPace(r.actual, UNIT)}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
 // ─── Segments Section ────────────────────────────────────────────────────────
 
 function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string; unit: 'km' | 'mi' }) {
@@ -349,10 +376,15 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
   const router = useRouter()
   const typeMap = useTypeMap()
   const runs = useRunStore(s => s.runs)
+  const eff = useEffectiveSubTypes()
   const typeName = run.typeId ? (typeMap[run.typeId]?.name ?? 'Unclassified') : 'unclassified'
-  const others = runs
+  const k = key(eff[run.id] ?? null)
+  const sameType = runs
     .filter(r => r.id !== run.id && r.typeId === run.typeId)
     .sort((x, y) => y.date.localeCompare(x.date))
+  // RA-42: same sub-type first, then the rest of the type
+  const same = (r: Run) => k !== null && key(eff[r.id] ?? null) === k
+  const others = [...sameType.filter(same), ...sameType.filter(r => !same(r))]
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -405,6 +437,7 @@ export default function RunDetail() {
   const [editing, setEditing] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const run = useRunStore(s => s.runs.find(r => r.id === id))
+  const eff = useEffectiveSubTypes()
   const editRun = useRunStore(s => s.editRun)
   const setType = useRunStore(s => s.setType)
   const setShoe = useRunStore(s => s.setShoe)
@@ -454,6 +487,12 @@ export default function RunDetail() {
               <View style={[s.typeDot, { backgroundColor: typeColor }]} />
               <Text style={[s.typePillText, { color: typeColor }]}>{type?.name ?? 'Unclassified'} ▾</Text>
             </TouchableOpacity>
+            {/* RA-42: saved or detected sub-type; tap to confirm / edit */}
+            {run.typeId && (
+              <TouchableOpacity style={s.subPill} activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
+                <Text style={s.subPillText} numberOfLines={1}>{label(eff[run.id] ?? null) ?? 'Add sub-type'} ▾</Text>
+              </TouchableOpacity>
+            )}
             <Text style={s.kicker}>{fmtDateFull(run.date).toUpperCase()}</Text>
           </View>
           <TouchableOpacity style={s.shoePill} activeOpacity={0.7} onPress={chooseShoe}>
@@ -481,6 +520,7 @@ export default function RunDetail() {
         </TouchableOpacity>
 
         {/* segments */}
+        <TargetSection run={run} />
         {run.segments && <SegmentsSection run={run} typeColor={typeColor} unit={UNIT} />}
 
         {/* charts */}
@@ -558,7 +598,12 @@ const s = StyleSheet.create({
   editFabText: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.lime },
 
   header:    { gap: 6 },
-  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  subPill:      { maxWidth: '70%', flexShrink: 1, height: 28, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.bgSurface },
+  subPillText:  { fontFamily: fonts.mono, fontSize: 11, color: colors.textPrimary },
+  targetCard:   { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 14, gap: 6 },
+  targetRow:    { flexDirection: 'row', justifyContent: 'space-between' },
+  targetCell:   { flex: 1, fontFamily: fonts.mono, fontSize: 12, color: colors.textSecondary },
   typePill:     { flexDirection: 'row', alignItems: 'center', gap: 7, height: 28, paddingHorizontal: 11, borderRadius: 14 },
   typePillText: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600' },
   shoePill:     { alignSelf: 'flex-start', marginTop: 8, backgroundColor: colors.bgElevated, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
