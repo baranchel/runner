@@ -21,7 +21,8 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **Shoes left-overs for Bar:** make sure both shoe migrations ran (`2026-11-24-shoes.sql`, then `2026-11-24-shoe-catalogue.sql`) and upload `hoka.png` + `topo-athletic.png` from `assets/brand-logos/` to the `brand-logos` bucket (the other 19 are up).
 - **RA-24 white flash on logout:** no longer happens; Bar handles the ticket.
 - **Git note:** Bar's `git pull` rebases by default. To bring `main` into a pushed branch use `git pull --no-rebase origin main`; never `--amend` a pushed commit.
-- **Jira open:** RA-42 Run Sub-Type (reps × distance / distance / sets on the run), RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-45 Smart Insights (+ tab-restructure idea), RA-35 Search, RA-15 auto-suggest type, RA-6 units, RA-40 interval step names spike.
+- **RA-42 Run Sub-Type (`feature/run-sub-type`):** PR to `main` open 2026-11-28, device test in progress; SQLite becomes **v10** when merged.
+- **Jira open:** RA-42 Run Sub-Type (PR open), RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-45 Smart Insights (+ tab-restructure idea), RA-35 Search, RA-15 auto-suggest type, RA-6 units, RA-40 interval step names spike.
 
 ### Next task (Bar chose 2026-11-27): tab restructure
 
@@ -50,14 +51,15 @@ Brainstorm first (mockups, no code, no branch needed), then branch `feature/tab-
 
 Brainstorm done with Bar; spec `docs/superpowers/specs/2026-11-28-run-sub-type-design.md` (approved), mockups `.superpowers/brainstorm/1227-1795870136/content/`. Key choices: blocks-of-steps model (covers classic, mixed/pyramid, fartlek, single); Reps / Single / Builder tabs; optional target pace, not part of matching; effort labels F/S/E/Rest; detected sub-type shown but saved only on Confirm/Edit; New run card asks to confirm after Choose type; rounding to 100 m / whole km / race distances, exact match; changing type clears it. Spec approved; plan `docs/superpowers/plans/2026-11-28-run-sub-type.md` (9 tasks; Task 9 = Jira draft + Bar's device test). 
 
-**Implemented 2026-11-28** (Sonnet implementers, Opus review per batch, 3 review rounds; tsc + `subtypes` / `sync` / `import` / `facts` checks pass). **Committed 2026-11-28; device test in progress (two detection rounds fixed, see below).** Changes vs the plan, from reviews:
+**Implemented 2026-11-28** (Sonnet implementers, Opus review per batch, 3 review rounds; tsc + `subtypes` / `sync` / `import` / `facts` checks pass). **Committed + pushed 2026-11-28, PR to `main` open; device test in progress (two detection rounds fixed, see below). Fixes from the rest of the test go on this branch before merging.** Changes vs the plan, from reviews:
 - Detection hardened for real Watch data: tolerant rep matching (km ±10 % or time ±3 s, median per position), timed reps, slow first/last work step (warm-up/cool-down typed as rep) trimmed only when > 15 s/km slower, all-steady runs skipped, zero-km steps dropped. Target pace uses the same trimming.
 - `tabFor` respects effort (steady single → Single, fast reps → Reps, else Builder) so Save never changes the key. `subProblem`: whole seconds, km ≤ 2 decimals.
 - Screens: New run card step 2 has **Skip**; All runs filter drops a stale sub-type; unit tap converts m ↔ km; Recovery accepts "90" or "1:30"; pill text truncates.
 - **Device test round 1 (2026-11-28, Bar):** a 4′/1′ run was labelled by distance. Fix: per rep position the round, steady metric wins (time within 2 s of a 15 s mark and ≤ 3 s apart vs distance within 15 m of 100 m and ≤ 30 m apart; tie → distance). Singles: race distance → 5-minute time goal → nearest 0.5 km (13.5 km stays 13.5). Self-check cases added. Bar to re-test that run.
 - **Device test round 1b:** warm-up / cool-down counted on tempo runs. Fix: main set = steps between a slow first/last work step (> 15 s/km slower than the middle); one main step → its own distance/time (`6 km`, `20′`) instead of the run total. Runs without Watch steps still use the total (no way to see the warm-up).
 - Pre-existing: `src/utils/compare.check.ts` can't run under plain node (extension-less import) — untouched.
-- **Bar to do:** (1) run `supabase/migrations/2026-11-28-sub-type.sql` in the SQL Editor **before** opening the new code; (2) `npx expo start --dev-client` (JS only, no rebuild); (3) device test = plan Task 9 Step 2. Jira RA-42 description rewritten 2026-11-28 (Bar approved).
+- **Migration ran** (Bar, 2026-11-28). JS only, no rebuild. Device test checklist = plan Task 9 Step 2 (full list given in chat 2026-11-28: detection, New run card, sheet, Run Detail, All runs, sync). Jira RA-42 description rewritten 2026-11-28 (Bar approved).
+- **RA-40 spike (`feature/step-names`, 2026-11-28): GO.** Findings `docs/superpowers/specs/2026-11-28-step-names-spike.md`. Bar's probe on the current dev build: all 5 recent Watch interval runs return a WorkoutKit plan (`getWorkoutPlan()`), so step kind (warm-up / work / recovery / cool-down) and goal are readable. The probe code is removed. Next: a small local Expo module (`modules/workout-plan/`, Swift) to read the full plan, plus a new EAS dev build. Open question: is the plan a snapshot of the run or the saved workout's current version? The same plan id appears on runs with 9 to 22 steps. Jira RA-40 comment posted 2026-11-28.
 
 ### Done: RA-45 Smart Insights — `feature/smart-insights` (merged 2026-11-28, device-tested OK)
 
