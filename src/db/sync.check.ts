@@ -17,6 +17,7 @@ const raw: Run = {
   segments: null, splits: [{ km: 1, timeSec: 360, avgHr: 140 }], weather: null, hrHist: null, hrCurve: null,
   needsType: false,
   shoeId: null,
+  subType: null,
 }
 
 // rowToRun applies edits on top, keeps the rest
@@ -58,6 +59,11 @@ eq(runToRow({ ...raw, shoeId: 's1' }).shoe_id, 's1', 'shoeId → shoe_id')
 eq(rowToRun({ ...runToRow(raw), shoe_id: 's1' }).shoeId, 's1', 'shoe_id → shoeId')
 eq('shoe_id' in runToRow(raw), false, 'no shoe → column left out of the insert')
 eq(rowToRun({ ...runToRow(raw), shoe_id: undefined as unknown as null }).shoeId, null, 'missing shoe_id → null')
+
+// RA-42: sub_type round-trips and is never part of a HealthKit insert (a re-import can't overwrite it)
+eq('sub_type' in runToRow({ ...raw, subType: { blocks: [] } }), false, 'sub-type left out of the insert')
+eq(rowToRun({ ...runToRow(raw), sub_type: { blocks: [] } }).subType, { blocks: [] }, 'sub_type → subType')
+eq(rowToRun(runToRow(raw)).subType, null, 'missing sub_type → null')
 
 // Tripwire: if any of these change, a HealthKit re-import could overwrite the user's type.
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')

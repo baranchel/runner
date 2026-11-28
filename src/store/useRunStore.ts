@@ -4,7 +4,8 @@ import { getRunRow, loadRuns, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { checkShoeAlerts } from '../shoes/alerts'
 import { defaultFill } from '../shoes/shoes'
-import type { Run, RunEdits } from '../types'
+import { subProblem } from '../subtypes/subtypes'
+import type { Run, RunEdits, SubType } from '../types'
 import { useRunTypeStore } from './useRunTypeStore'
 import { activeShoes, useShoeStore } from './useShoeStore'
 
@@ -17,6 +18,8 @@ type State = {
   setType: (ids: string[], typeId: string | null) => void
   /** RA-8: set the shoe of one or many runs (null clears). Can raise a shoe alert. */
   setShoe: (ids: string[], shoeId: string | null) => void
+  /** RA-42: save a run's sub-type (NONE = "None"; null = back to detected). Refuses an invalid one. */
+  setSubType: (id: string, sub: SubType | null) => void
 }
 
 export const useRunStore = create<State>((set, get) => ({
@@ -39,9 +42,12 @@ export const useRunStore = create<State>((set, get) => ({
     const def = typeId ? useRunTypeStore.getState().typeMap[typeId]?.defaultShoeId : null
     const active = new Set(activeShoes(useShoeStore.getState().shoes).map(s => s.id))
     for (const id of ids) {
-      const current = getRunRow(id)?.shoe_id ?? null  // SQLite, not memory: an existing shoe must never be replaced
+      const row = getRunRow(id)  // SQLite, not memory: an existing shoe must never be replaced
+      const current = row?.shoe_id ?? null
       const shoe = defaultFill(current, def, active)
-      writeChange('runs', 'update', { id, type_id: typeId, needs_type: false })
+      // RA-42: a new type makes the old sub-type meaningless → back to detected
+      const clearSub = row != null && row.type_id !== typeId && row.sub_type != null
+      writeChange('runs', 'update', { id, type_id: typeId, needs_type: false, ...(clearSub ? { sub_type: null } : {}) })
       // own op: if the shoe's push ever fails, the type change still reaches the cloud
       if (shoe !== current) writeChange('runs', 'update', { id, shoe_id: shoe })
     }
@@ -55,5 +61,12 @@ export const useRunStore = create<State>((set, get) => ({
     get().load()
     syncNow()
     checkShoeAlerts()
+  },
+
+  setSubType: (id, sub) => {
+    if (sub && subProblem(sub)) return
+    writeChange('runs', 'update', { id, sub_type: sub })
+    get().load()
+    syncNow()
   },
 }))

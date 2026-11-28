@@ -8,6 +8,8 @@ import { useZoneStarts } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { cardLevel, displayName, shoeDistance } from '../../src/shoes/shoes'
 import { useShoeStore } from '../../src/store/useShoeStore'
+import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
+import { label, subProblem } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../src/utils/stats'
@@ -255,6 +257,34 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
 function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const runs = useRunStore(s => s.runs)
   const setType = useRunStore(s => s.setType)
+  const setSubType = useRunStore(s => s.setSubType)
+  const eff = useEffectiveSubTypes()
+  // RA-42 step 2: the run whose type was just chosen. Screen state only: leaving keeps the detected sub-type.
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const confirmRun = confirmId ? runs.find(r => r.id === confirmId) : undefined
+  const sub = confirmRun ? eff[confirmRun.id] ?? null : null
+  if (confirmRun && label(sub) && sub && !subProblem(sub)) {
+    return (
+      <View style={s.newRun}>
+        <Text style={s.newRunKicker}>NEW RUN · SUB-TYPE</Text>
+        <Text style={s.newRunName} numberOfLines={1}>{confirmRun.name}</Text>
+        <Text style={s.newRunSub}>{label(sub)}</Text>
+        <View style={s.newRunActions}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity style={s.newRunBtn} onPress={() => { setSubType(confirmRun.id, sub); setConfirmId(null) }}>
+              <Text style={s.newRunBtnText}>Confirm</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={buttons.outline} onPress={() => { setConfirmId(null); router.push(`/run/${confirmRun.id}/sub-type`) }}>
+              <Text style={buttons.outlineText}>Edit</Text>
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity hitSlop={8} onPress={() => setConfirmId(null)}>
+            <Text style={s.newRunLink}>Skip</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    )
+  }
   const waiting = runs.filter(r => r.needsType)  // store is newest first
   if (waiting.length === 0) return null
   const run = waiting[waiting.length - 1]        // oldest first
@@ -267,7 +297,10 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
       <Text style={s.newRunName} numberOfLines={1}>{run.name}</Text>
       <Text style={s.newRunMeta}>{fmtDate(run.date)} · {fmtDistance(run.distanceKm, UNIT)} · {fmtDuration(run.timeSec)}</Text>
       <View style={s.newRunActions}>
-        <TouchableOpacity style={s.newRunBtn} onPress={() => pickRunType(run.name, undefined, typeId => setType([run.id], typeId))}>
+        <TouchableOpacity style={s.newRunBtn} onPress={() => pickRunType(run.name, undefined, typeId => {
+          setType([run.id], typeId)
+          if (typeId) setConfirmId(run.id)  // Unclassified has no sub-type → no step 2
+        })}>
           <Text style={s.newRunBtnText}>Choose type ▾</Text>
         </TouchableOpacity>
         {waiting.length > 1 && (
@@ -352,6 +385,7 @@ const s = StyleSheet.create({
   newRunKicker:    { fontFamily: fonts.body, fontSize: 10, fontWeight: '700', letterSpacing: 0.4, color: colors.lime },
   newRunBadge:     { fontFamily: fonts.body, fontSize: 9, fontWeight: '700', color: colors.textPrimary, backgroundColor: colors.textPrimary + '22',
                      borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  newRunSub:       { fontFamily: fonts.mono, fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: 4 },
   newRunName:      { fontFamily: fonts.body, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
   newRunMeta:      { fontFamily: fonts.mono, fontSize: 10, color: colors.textSecondary },
   newRunActions:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 },

@@ -74,6 +74,7 @@ create table public.runs (
   hr_curve       jsonb,                          -- HR chart: [min, max] bpm per 1/80 of active time
   needs_type     boolean not null default false, -- RA-39: new run waiting for the user's type answer
   shoe_id        uuid,             -- RA-8: shoe worn; null = none
+  sub_type       jsonb,            -- RA-42: run structure (blocks of steps); null = not set (detected on screen)
   weather        jsonb,
   edits          jsonb not null default '{}',    -- manual edits on top of HealthKit values
   updated_at     timestamptz not null default now(),

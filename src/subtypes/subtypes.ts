@@ -1,0 +1,284 @@
+// Pure sub-type logic (RA-42). No React Native imports: `node src/subtypes/subtypes.check.ts` runs it.
+// Label and match key are computed, never stored. Detected sub-types are shown but never saved
+// (saved = Confirm on the New run card or Save in the sheet).
+import type { Effort, Run, Segment, SubBlock, SubStep, SubType } from '../types/index.ts'
+
+export type Amount = { km: number } | { sec: number }
+export type Tab = 'reps' | 'single' | 'builder'
+export const NONE: SubType = { blocks: [] }
+export const EFFORTS: Effort[] = ['fast', 'steady', 'easy', 'rest']
+export const EFFORT_LABEL: Record<Effort, string> = { fast: 'Fast', steady: 'Steady', easy: 'Easy', rest: 'Rest' }
+const INITIAL: Record<Effort, string> = { fast: 'F', steady: 'S', easy: 'E', rest: '' }
+
+// ─── Builders ────────────────────────────────────────────────────────────────
+
+export const singleSub = (amt: Amount, paceSec?: number): SubType =>
+  ({ blocks: [{ reps: 1, steps: [{ ...amt, effort: 'steady', ...(paceSec ? { paceSec } : {}) }] }] })
+
+export const repsSub = (reps: number, amt: Amount, paceSec?: number, recoverySec?: number): SubType => ({
+  blocks: [{
+    reps,
+    steps: [
+      { ...amt, effort: 'fast', ...(paceSec ? { paceSec } : {}) },
+      ...(recoverySec ? [{ sec: recoverySec, effort: 'rest' as const }] : []),
+    ],
+  }],
+})
+
+const fartlek = (reps: number, ...steps: [number, Effort][]): SubType =>
+  ({ blocks: [{ reps, steps: steps.map(([sec, effort]) => ({ sec, effort })) }] })
+
+/** Built-in presets (code, not data). */
+export const PRESETS: SubType[] = [
+  repsSub(8, { km: 0.4 }, undefined, 90),
+  repsSub(6, { km: 0.8 }, undefined, 90),
+  repsSub(5, { km: 1 }, undefined, 120),
+  fartlek(6, [60, 'fast'], [60, 'easy']),
+  fartlek(4, [180, 'fast'], [120, 'steady'], [60, 'easy']),
+  fartlek(10, [30, 'fast'], [90, 'easy']),
+  singleSub({ km: 5 }), singleSub({ km: 10 }), singleSub({ km: 21.1 }), singleSub({ sec: 3600 }),
+]
+
+// ─── Label + key ─────────────────────────────────────────────────────────────
+
+const fmtKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${+km.toFixed(2)} km`)
+// 60 → 1′, 90 → 90 s, 150 → 2′30″
+export const fmtSec = (sec: number) =>
+  sec >= 60 && sec % 60 === 0 ? `${sec / 60}′` : sec < 120 ? `${sec} s` : `${Math.floor(sec / 60)}′${String(sec % 60).padStart(2, '0')}″`
+const fmtPaceS = (p: number) => `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`
+export const amount = (s: SubStep) => (s.km != null ? fmtKm(s.km) : fmtSec(s.sec ?? 0))
+const pace = (s: SubStep) => (s.paceSec ? ` @ ${fmtPaceS(s.paceSec)}` : '')
+// any step under 1 km → all in metres ("400–800–1200 m"), else km ("1–2–3 km")
+const joinKm = (steps: SubStep[]) =>
+  steps.some(s => s.km! < 1) ? `${steps.map(s => Math.round(s.km! * 1000)).join('–')} m` : `${steps.map(s => +s.km!.toFixed(2)).join('–')} km`
+
+function blockLabel(b: SubBlock): string {
+  const works = b.steps.filter(s => s.effort !== 'rest')
+  const rests = b.steps.filter(s => s.effort === 'rest')
+  const alternating = b.steps.every((s, i) => (s.effort !== 'rest') === (i % 2 === 0))
+  // "6 × 800 m / 90 s", "400–800–1200 m / 90 s", "10 km": one effort, equal rests between work steps
+  const simple = works.length > 0
+    && new Set(works.map(s => s.effort)).size === 1
+    && new Set(rests.map(amount)).size <= 1
+    && (works.length === 1 || works.every(s => s.km != null))
+    && (rests.length === 0 || alternating)
+  const n = b.reps > 1 ? `${b.reps} × ` : ''
+  if (simple) {
+    const w = works.length === 1 ? amount(works[0]) + pace(works[0]) : joinKm(works)
+    const body = rests.length ? `${w} / ${amount(rests[0])}` : w
+    return works.length > 1 && b.reps > 1 ? `${n}(${body})` : n + body
+  }
+  const body = b.steps.map(s => (s.effort === 'rest' ? amount(s) : `${amount(s)} ${INITIAL[s.effort]}`)).join(' / ')
+  return b.reps > 1 ? `${n}(${body})` : body
+}
+
+/** Short label; null for no sub-type or "None". */
+export const label = (sub: SubType | null): string | null =>
+  !sub || sub.blocks.length === 0 ? null : sub.blocks.map(blockLabel).join(' + ')
+
+/** "Same sub-type" key: the structure without target paces. */
+export const key = (sub: SubType | null): string | null =>
+  !sub || sub.blocks.length === 0 ? null
+    : JSON.stringify(sub.blocks.map(b => [b.reps, b.steps.map(s => [s.km ?? null, s.sec ?? null, s.effort])]))
+
+// ─── Detection ───────────────────────────────────────────────────────────────
+
+const RACES = [5, 10, 21.1, 42.2]
+/** 10.2 → 10, 21.3 → 21.1 (race distance within 3 %), else the nearest 0.5 km (13.4 → 13.5, ≥ 1). */
+export const roundKm = (km: number) => RACES.find(r => Math.abs(km - r) / r <= 0.03) ?? Math.max(1, Math.round(km * 2) / 2)
+const round100 = (km: number) => Math.max(0.1, Math.round(km * 10) / 10)
+const round15 = (sec: number) => Math.max(15, Math.round(sec / 15) * 15)
+
+/** A Watch step before rounding; t = a work step's duration (for time-based reps). */
+type Raw = SubStep & { t?: number }
+const slow = (g: Segment) => g.type !== 'rep' && g.type !== 'main'  // rest, warmup, cooldown
+const stripSlow = (steps: Raw[]) => {
+  let a = 0, z = steps.length
+  while (a < z && steps[a].effort === 'rest') a++
+  while (z > a && steps[z - 1].effort === 'rest') z--
+  return steps.slice(a, z)
+}
+function rawSteps(segs: Segment[]): Raw[] {
+  // a work step without distance can't be placed (and would round up to 100 m): dropped
+  return stripSlow(segs.filter(g => slow(g) || g.distanceKm > 0).map(g => (slow(g)
+    ? { sec: g.timeSec, effort: 'rest' as const }
+    : { km: g.distanceKm, t: g.timeSec, effort: g.type === 'main' ? 'steady' as const : 'fast' as const })))
+}
+// Watch goals end on the number, so the goal's metric is the round one: a time within 2 s of a 15 s mark,
+// a distance within 15 m of a 100 m mark. Distance wins a tie (it was the default before).
+const roundT = (t: number) => Math.abs(t - round15(t)) <= 2
+const roundK = (km: number) => Math.abs(km - round100(km)) <= 0.015
+const tidy = (s: Raw): SubStep => (s.km == null ? { sec: round15(s.sec!), effort: s.effort }
+  : s.t != null && roundT(s.t) && !roundK(s.km) ? { sec: round15(s.t), effort: s.effort }
+  : { km: round100(s.km), effort: s.effort })
+/** Reps of one unit position: by time if their time is round and steady (≤ 3 s apart) and their distance isn't. */
+function byTime(kms: number[], ts: number[]): boolean {
+  const kSteady = roundK(median(kms)) && Math.max(...kms) - Math.min(...kms) <= 0.03
+  const tSteady = Math.min(...ts) > 0 && roundT(median(ts)) && Math.max(...ts) - Math.min(...ts) <= 3
+  if (tSteady !== kSteady) return tSteady
+  if (kSteady) return false
+  // neither looks like a goal: km all over the place but the time steady → timed
+  return Math.max(...kms) / Math.min(...kms) > 1.1 && Math.min(...ts) > 0 && Math.max(...ts) - Math.min(...ts) <= 3
+}
+
+/** Watch steps → sub-type steps. Leading/trailing slow steps (warm-up, cool-down, last rest) are dropped. */
+export const stepsFromSegments = (segs: Segment[]): SubStep[] => rawSteps(segs).map(tidy)
+
+// a step matches a unit step: same effort, km within 10 % or sec within 20 s
+const matches = (s: Raw, u: Raw) => s.effort === u.effort && (u.km != null
+  ? s.km != null && (Math.abs(s.km - u.km) / u.km < 0.1 || (s.t != null && u.t != null && Math.abs(s.t - u.t) <= 3))
+  : s.sec != null && Math.abs(s.sec - u.sec!) <= 20)
+function repsOf(steps: Raw[], len: number): { reps: number; full: Raw[] } | null {
+  const unit = steps.slice(0, len)
+  // the last rep's rest was dropped with the cool-down: add it back before comparing
+  const full = unit[len - 1].effort === 'rest' && steps.length % len === len - 1 ? [...steps, unit[len - 1]] : steps
+  if (full.length % len) return null
+  return full.every((s, i) => matches(s, unit[i % len])) ? { reps: full.length / len, full } : null
+}
+const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2 }
+
+/** Warm-up / cool-down recorded as work: is the first / last work step > 15 s/km slower than the main set?
+ *  Main set = the steps between them (3+ steps), else the other step. */
+function slowEdges(work: { km?: number; t?: number }[]): [boolean, boolean] {
+  const pace = (x: { km?: number; t?: number }) => x.t! / x.km!
+  const slowAt = (i: number) => {
+    const mid = work.length >= 3 ? work.slice(1, -1) : work.filter((_, j) => j !== i)
+    const others = mid.filter(x => x.km != null).map(pace)
+    return others.length > 0 && pace(work[i]) - median(others) > 15
+  }
+  return [slowAt(0), slowAt(work.length - 1)]
+}
+
+/** Shortest repeating unit (tolerant: real rests vary) → N × unit with median steps; no repeat → one block with every step. */
+export function compress(steps: Raw[]): SubBlock {
+  for (let len = 1; len < steps.length; len++) {
+    const r = repsOf(steps, len)
+    if (!r || r.reps < 2) continue
+    const unit = steps.slice(0, len).map((u, p) => {
+      const got = steps.filter((_, i) => i % len === p)  // real steps only
+      if (u.km != null && got.every(g => g.km != null)) {
+        const kms = got.map(g => g.km!)
+        const ts = got.map(g => g.t ?? 0)
+        if (byTime(kms, ts)) return { sec: round15(median(ts)), effort: u.effort }
+        return { km: round100(median(kms)), effort: u.effort }
+      }
+      return { sec: round15(median(got.map(g => g.sec ?? 0))), effort: u.effort }
+    })
+    return { reps: r.reps, steps: unit }
+  }
+  return { reps: 1, steps: steps.map(tidy) }
+}
+
+const stepCount = (sub: SubType) => sub.blocks.reduce((n, b) => n + b.reps * b.steps.length, 0)
+
+/** One distance or time: race distance (±3 %), else a time goal (≥ 20 min, within 10 s of a 5-minute mark,
+ *  distance not round) → "45′", else the nearest 0.5 km. */
+function singleOf(km: number, t: number): SubType {
+  const race = RACES.some(r => Math.abs(km - r) / r <= 0.03)
+  if (!race && t >= 1200 && Math.abs(t - Math.round(t / 300) * 300) <= 10 && Math.abs(km - Math.round(km * 2) / 2) > 0.05)
+    return singleSub({ sec: Math.round(t / 300) * 300 })
+  return singleSub({ km: roundKm(km) })
+}
+
+/** What the app guesses for a run (never saved by itself). typeDefault = defaultFor(runs, run.typeId). */
+export function detect(run: Run, typeDefault: SubType | null): SubType | null {
+  if (!run.typeId || run.distanceKm < 1) return null
+  const steps = run.segments ? rawSteps(run.segments) : []
+  // the main set: warm-up / cool-down never count. Slow end steps are already gone (rawSteps); a first / last
+  // work step much slower than the main set (> 15 s/km) is a warm-up / cool-down recorded as work.
+  const [dropFirst, dropLast] = steps.filter(s => s.effort !== 'rest').length >= 2 ? slowEdges(steps) : [false, false]
+  const main = dropFirst || dropLast ? stripSlow(steps.slice(dropFirst ? 1 : 0, steps.length - (dropLast ? 1 : 0))) : steps
+  const mainWork = main.filter(s => s.effort !== 'rest')
+  // all steady with no rest says nothing about reps
+  const block = steps.length >= 2 && !steps.every(s => s.effort === 'steady') ? compress(steps) : null
+  if (block && block.reps >= 2) return { blocks: [block] }
+  // one work step left = the main set of a tempo / long run → its own distance or time
+  if (mainWork.length === 1) return singleOf(mainWork[0].km!, mainWork[0].t!)
+  if (block) {
+    const b = main !== steps && main.length >= 2 ? compress(main) : null
+    return { blocks: [b && b.reps >= 2 ? b : block] }
+  }
+  // an Intervals run done without a Watch workout shouldn't become "8 km"
+  if (typeDefault && stepCount(typeDefault) > 1) return typeDefault
+  return singleOf(run.distanceKm, run.timeSec)
+}
+
+/** A type's most-used saved sub-type (ties → newest; runs are newest first). */
+export function defaultFor(runs: Run[], typeId: string): SubType | null {
+  const count = new Map<string, { sub: SubType; n: number }>()
+  for (const r of runs) {
+    const k = r.typeId === typeId ? key(r.subType) : null
+    if (!k) continue
+    const c = count.get(k) ?? { sub: r.subType!, n: 0 }
+    c.n++
+    count.set(k, c)
+  }
+  let best: { sub: SubType; n: number } | null = null
+  for (const c of count.values()) if (!best || c.n > best.n) best = c
+  return best?.sub ?? null
+}
+
+/** Effective sub-type of every run (saved ?? detected), by id. Unclassified runs → null. */
+export function effectiveAll(runs: Run[]): Record<string, SubType | null> {
+  const defaults: Record<string, SubType | null> = {}
+  const out: Record<string, SubType | null> = {}
+  for (const r of runs) {
+    if (!r.typeId) { out[r.id] = null; continue }
+    if (!(r.typeId in defaults)) defaults[r.typeId] = defaultFor(runs, r.typeId)
+    out[r.id] = r.subType ?? detect(r, defaults[r.typeId])
+  }
+  return out
+}
+
+/** Distinct effective sub-types (by key) of a type's runs, newest first; "None" skipped. */
+export function inUse(runs: Run[], eff: Record<string, SubType | null>, typeId: string): SubType[] {
+  const seen = new Set<string>()
+  const out: SubType[] = []
+  for (const r of runs) {
+    const sub = r.typeId === typeId ? eff[r.id] ?? null : null
+    const k = key(sub)
+    if (k && !seen.has(k)) { seen.add(k); out.push(sub!) }
+  }
+  return out
+}
+
+// ─── Sheet helpers ───────────────────────────────────────────────────────────
+
+/** Which sheet tab fits a sub-type. */
+export function tabFor(sub: SubType | null): Tab {
+  const b = sub?.blocks
+  if (!b || b.length === 0 || (b.length === 1 && b[0].reps === 1 && b[0].steps.length === 1 && b[0].steps[0].effort === 'steady')) return 'single'
+  const st = b[0].steps
+  if (b.length === 1 && st[0].effort === 'fast' && (st.length === 1 || (st.length === 2 && st[1].effort === 'rest'))) return 'reps'
+  return 'builder'
+}
+
+/** The store refuses a bad sub-type: a rejected push would be marked failed for good. */
+export function subProblem(sub: SubType): string | null {
+  for (const b of sub.blocks) {
+    if (!Number.isInteger(b.reps) || b.reps < 1 || b.reps > 50) return 'Reps must be 1–50'
+    if (b.steps.length === 0) return 'Every block needs a step'
+    for (const s of b.steps) {
+      if ((s.km != null) === (s.sec != null)) return 'Each step needs a distance or a time'
+      if (!((s.km ?? s.sec)! > 0)) return 'Distance and time must be above 0'
+      if ((s.sec != null && !Number.isInteger(s.sec)) || (s.paceSec != null && !Number.isInteger(s.paceSec))) return 'Time must be whole seconds'
+      if (s.km != null && Math.abs(s.km * 100 - Math.round(s.km * 100)) > 1e-9) return 'Distance: up to 2 decimals'
+      if (s.paceSec != null && !(s.paceSec > 0)) return 'Pace must be m:ss'
+    }
+  }
+  return null
+}
+
+/** Target pace vs what was run, per work step that has a target. Work steps matched to Watch steps in order. */
+export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n: number; target: number; actual: number }[] {
+  if (!sub || !segs) return []
+  const planned = sub.blocks.flatMap(b => Array.from({ length: b.reps }, () => b.steps).flat()).filter(s => s.effort !== 'rest')
+  let done = segs.filter(g => (g.type === 'rep' || g.type === 'main') && g.distanceKm > 0)
+  if (done.length > planned.length) {  // a slow warm-up / cool-down typed as a rep: trim like detect() does
+    const [first, last] = slowEdges(done.map(g => ({ km: g.distanceKm, t: g.timeSec })))
+    done = done.slice(first ? 1 : 0, done.length - (last ? 1 : 0))
+  }
+  return planned.flatMap((p, i) => (p.paceSec && done[i]
+    ? [{ n: i + 1, target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
+    : []))
+}

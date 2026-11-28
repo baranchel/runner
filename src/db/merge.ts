@@ -1,8 +1,8 @@
 // Pure data logic for the DB layer (no React Native imports, so `node src/db/sync.check.ts` can run it).
-import type { Run, RunEdits } from '../types/index.ts'
+import type { Run, RunEdits, SubType } from '../types/index.ts'
 
 /** Columns holding JSON: TEXT in SQLite, jsonb in Postgres. */
-export const JSON_COLS = ['splits', 'segments', 'hr_hist', 'hr_curve', 'weather', 'edits'] as const
+export const JSON_COLS = ['splits', 'segments', 'hr_hist', 'hr_curve', 'weather', 'edits', 'sub_type'] as const
 
 /** A run as stored (same snake_case columns locally and in the cloud), JSON columns parsed. */
 export interface RunRow {
@@ -28,6 +28,7 @@ export interface RunRow {
   hr_curve: Run['hrCurve']
   needs_type: boolean
   shoe_id?: string | null  // left out of HealthKit inserts while null
+  sub_type?: SubType | null  // RA-42: never in HealthKit inserts
   weather: Run['weather']
   edits: RunEdits
   updated_at?: string | null
@@ -42,6 +43,7 @@ export function rowToRun(r: RunRow): Run {
     splits: r.splits, segments: r.segments, hrHist: r.hr_hist ?? null, hrCurve: r.hr_curve ?? null,
     needsType: (r.needs_type as unknown) === 1 || r.needs_type === true, weather: r.weather,
     shoeId: r.shoe_id ?? null,
+    subType: r.sub_type ?? null,
     ...r.edits,
     edits: r.edits,
   }
