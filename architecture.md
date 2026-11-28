@@ -226,6 +226,14 @@ The Run Detail **Edit** button fixes bad HealthKit readings (name, distance, tim
 - **Where:** Run Detail type pill (type colour, "Unclassified ▾" grey); Dashboard New run card; All runs **Select** mode (no limit, separate from Compare's 2-run mode) with Select all / Deselect all and **Set type** on the selected runs the current filter shows. The type filter has an **Unclassified** option (`UNCLASSIFIED` sentinel; `null` = all types).
 - **New runs must be answered:** `runs.needs_type` (bool, default false). The import sets it when the run started after the Supabase account was created (`needsType(startedAt, session.user.created_at)` in `src/healthkit/mapWorkout.ts`), so pre-signup history never asks and a run made while logged out still asks after the next login. While any run has it, a lime card tops the Dashboard (oldest first, "1 of N", **Choose type**; 2+ → **Set all N ›** opens All runs in Select mode with those runs checked, via the `bulk` route param). Any `setType` clears it.
 
+### Run sub-types (RA-42)
+
+Spec: `docs/superpowers/specs/2026-11-28-run-sub-type-design.md`. Plan: `docs/superpowers/plans/2026-11-28-run-sub-type.md`.
+- **Model:** `runs.sub_type` (jsonb / SQLite TEXT, v10) = blocks; block = reps × steps; step = km or sec + effort (fast / steady / easy / rest) + optional target pace. `{ blocks: [] }` = "None". Label and match key (structure without pace) are computed in `src/subtypes/subtypes.ts`, never stored.
+- **Effective = saved ?? detected.** Detection from Watch steps: warm-up / cool-down never count (slow steps at the ends dropped, and a first/last work step > 15 s/km slower than the main set; a single main step = tempo → its own distance or time, not the run total), reps matched with tolerance (km ±10 % or time ±3 s, median per position), time vs distance = whichever is round and steady (a Watch goal ends on its number; tie → distance), all-steady runs skipped. No steps → the type's most-used sub-type if it has several steps, else race distance (±3 %), else a 5-minute time goal (`45′`), else the distance to the nearest 0.5 km. Detected values are shown, never written. Confirm (New run card step 2) or Save (sheet `app/run/[id]/sub-type.tsx`) writes. `useEffectiveSubTypes()` computes all runs once per store change.
+- **Writes:** `useRunStore.setSubType(id, sub)` (refuses invalid via `subProblem`). `setType` clears a saved sub-type when the type changes. HealthKit inserts never contain `sub_type`.
+- **Used by:** Run Detail chip + Target pace table (target vs Watch reps), All runs Sub-type filter + row label, Compare (same sub-type first). km only until RA-6.
+
 ### Sync (RA-34)
 
 - **Write:** `writeChange(tbl, 'insert' | 'update', row)` updates the local row and adds a `pending_ops` row in one SQLite transaction; the store reloads, then `syncNow()` runs in the background.
