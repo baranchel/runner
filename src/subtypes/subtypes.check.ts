@@ -1,0 +1,183 @@
+// Run: node src/subtypes/subtypes.check.ts
+import type { Run, Segment, SubType } from '../types/index.ts'
+import {
+  NONE, PRESETS, compress, defaultFor, detect, effectiveAll, inUse, key, label, repsSub, roundKm,
+  singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual,
+} from './subtypes.ts'
+
+function eq(actual: unknown, expected: unknown, msg: string) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected)
+  if (a !== e) throw new Error(`${msg}: expected ${e}, got ${a}`)
+}
+
+const base: Run = {
+  id: 'r1', healthkitUuid: 'r1', typeId: 't1', name: 'x', date: '2026-11-01', startedAt: null,
+  distanceKm: 10.2, timeSec: 2900, avgHr: null, maxHr: null, minHr: null, elevGain: null, cadence: null,
+  calories: null, source: 'apple_health', notes: null, segments: null, splits: [], weather: null,
+  hrHist: null, hrCurve: null, needsType: false, shoeId: null, subType: null,
+}
+const run = (o: Partial<Run>): Run => ({ ...base, ...o })
+const seg = (type: Segment['type'], km: number, sec: number): Segment => ({ type, label: 'Step', distanceKm: km, timeSec: sec, avgHr: null })
+const f = (km: number) => ({ km, effort: 'fast' as const })
+const r = (sec: number) => ({ sec, effort: 'rest' as const })
+
+// ─── labels ───
+eq(label(repsSub(6, { km: 0.8 }, 225, 90)), '6 × 800 m @ 3:45 / 90 s', 'classic with pace')
+eq(label(repsSub(5, { km: 1 }, undefined, 120)), '5 × 1 km / 2′', 'whole minutes')
+eq(label(singleSub({ km: 10 }, 270)), '10 km @ 4:30', 'single with pace')
+eq(label(singleSub({ sec: 3600 })), '60′', 'single time')
+eq(label(singleSub({ km: 21.1 })), '21.1 km', 'half')
+eq(label({ blocks: [{ reps: 1, steps: [f(0.4), r(90), f(0.8), r(90), f(1.2), r(90), f(0.8), r(90), f(0.4)] }] }),
+  '400–800–1200–800–400 m / 90 s', 'pyramid')
+eq(label({ blocks: [{ reps: 2, steps: [f(0.4), f(0.8), f(1.2)] }] }), '2 × (400–800–1200 m)', 'ladder in sets')
+const fartlek: SubType = { blocks: [{ reps: 5, steps: [{ sec: 120, effort: 'fast' }, { sec: 60, effort: 'steady' }, { sec: 60, effort: 'easy' }] }] }
+eq(label(fartlek), '5 × (2′ F / 1′ S / 1′ E)', 'fartlek')
+eq(label({ blocks: [{ reps: 1, steps: [{ sec: 150, effort: 'fast' }, r(45)] }] }), '2′30″ / 45 s', 'minutes + seconds')
+eq(label({ blocks: [...repsSub(4, { km: 0.4 }, undefined, 60).blocks, ...singleSub({ km: 2 }).blocks] }),
+  '4 × 400 m / 1′ + 2 km', 'two blocks')
+eq(label(NONE), null, 'none has no label')
+eq(label(null), null, 'null has no label')
+
+// ─── key: pace is not part of "same sub-type" ───
+eq(key(repsSub(6, { km: 0.8 }, 225, 90)) === key(repsSub(6, { km: 0.8 }, 235, 90)), true, 'key ignores pace')
+eq(key(repsSub(6, { km: 0.8 }, undefined, 90)) === key(repsSub(5, { km: 0.8 }, undefined, 90)), false, 'reps matter')
+eq(key(NONE), null, 'none has no key')
+
+// ─── rounding ───
+eq([roundKm(10.2), roundKm(9.8), roundKm(21.3), roundKm(7.6), roundKm(7.8), roundKm(13.5), roundKm(13.3), roundKm(0.6)],
+  [10, 10, 21.1, 7.5, 8, 13.5, 13.5, 1], 'roundKm: race distance, else nearest 0.5 km')
+
+// ─── Watch steps → steps → blocks ───
+const watch6x800: Segment[] = [seg('rest', 1.8, 600)]
+for (let i = 0; i < 6; i++) watch6x800.push(seg('rep', 0.812, 180), seg('rest', 0.2, 92))
+watch6x800.push(seg('rest', 1.5, 540))  // cool-down
+eq(stepsFromSegments(watch6x800).length, 11, 'warm-up, last rest and cool-down dropped')
+eq(compress(stepsFromSegments(watch6x800)), { reps: 6, steps: [{ km: 0.8, effort: 'fast' }, { sec: 90, effort: 'rest' }] }, 'steady 6 × 800')
+const pyr = [f(0.4), r(90), f(0.8), r(90), f(1.2)]
+eq(compress(pyr), { reps: 1, steps: pyr }, 'no repeat → one block')
+eq(stepsFromSegments([seg('main', 3, 900), seg('main', 5, 1500)]).map(s => s.effort), ['steady', 'steady'], 'main → steady')
+
+// ─── detect ───
+eq(label(detect(run({ segments: watch6x800 }), null)), '6 × 800 m / 90 s', 'detect from Watch steps')
+eq(detect(run({}), null), singleSub({ km: 10 }), 'no steps → rounded distance')
+eq(detect(run({ typeId: null }), null), null, 'unclassified → none')
+eq(detect(run({ distanceKm: 0.8 }), null), null, 'under 1 km → none')
+const def6 = repsSub(6, { km: 0.8 }, undefined, 90)
+eq(detect(run({}), def6), def6, 'no steps + multi-step type default → default')
+eq(detect(run({}), singleSub({ km: 5 })), singleSub({ km: 10 }), 'single default ignored → own distance')
+
+// ─── effective / defaults / in use ───
+const runs = [
+  run({ id: 'a', subType: def6 }),
+  run({ id: 'b', subType: repsSub(6, { km: 0.8 }, 220, 90) }),
+  run({ id: 'c', subType: repsSub(5, { km: 1 }, undefined, 120) }),
+  run({ id: 'd' }),
+  run({ id: 'e', subType: NONE }),
+  run({ id: 'u', typeId: null, subType: def6 }),
+]
+const eff = effectiveAll(runs)
+eq(eff.a, def6, 'saved wins')
+eq(eff.d, def6, 'detected: no steps → most-used type default')
+eq(eff.e, NONE, 'None stays None')
+eq(eff.u, null, 'unclassified run has none')
+eq(key(defaultFor(runs, 't1')), key(def6), 'most used')
+eq(inUse(runs, eff, 't1').map(label), ['6 × 800 m / 90 s', '5 × 1 km / 2′'], 'distinct, newest first, None skipped')
+
+// ─── sheet tab ───
+eq([tabFor(null), tabFor(NONE), tabFor(singleSub({ km: 10 })), tabFor(def6), tabFor(fartlek)],
+  ['single', 'single', 'single', 'reps', 'builder'], 'tabFor')
+
+// ─── validation ───
+eq(subProblem(def6), null, 'valid')
+eq(subProblem({ blocks: [{ reps: 0, steps: [f(1)] }] }) !== null, true, 'reps 0')
+eq(subProblem({ blocks: [{ reps: 1, steps: [] }] }) !== null, true, 'empty block')
+eq(subProblem({ blocks: [{ reps: 1, steps: [{ km: 1, sec: 60, effort: 'fast' }] }] }) !== null, true, 'both km and sec')
+eq(subProblem(repsSub(6, { km: 0.8 }, -1, 90)) !== null, true, 'bad pace')
+eq(PRESETS.every(p => subProblem(p) === null && label(p) !== null), true, 'presets valid')
+
+// ─── target vs actual ───
+const paced = repsSub(2, { km: 0.8 }, 225, 90)
+const done = [seg('rest', 1, 400), seg('rep', 0.8, 176), seg('rest', 0.2, 90), seg('rep', 0.8, 184)]
+eq(targetVsActual(paced, done), [{ n: 1, target: 225, actual: 220 }, { n: 2, target: 225, actual: 230 }], 'reps matched in order')
+eq(targetVsActual(def6, done), [], 'no pace set → no rows')
+eq(targetVsActual(paced, null), [], 'no Watch steps → no rows')
+
+// ─── review fixes: tolerant repeats, time reps, edge trim, all-steady, slow types, labels, validation ───
+const wr = (n: number, rests: number[], km = 0.812, sec = 180) => {  // n reps, rests between them
+  const out: Segment[] = []
+  for (let i = 0; i < n; i++) { out.push(seg('rep', Array.isArray(km) ? km[i] : km, sec)); if (i < n - 1) out.push(seg('rest', 0.02, rests[i])) }
+  return out
+}
+eq(label(detect(run({ segments: [seg('rest', 1.8, 600), ...wr(6, [88, 95, 68, 92, 90]), seg('rest', 1.5, 540)] }), null)),
+  '6 × 800 m / 90 s', 'varying rests still repeat')
+const timeReps: Segment[] = []
+;[0.82, 0.76, 0.8, 0.74].forEach((km, i) => { timeReps.push(seg('rep', km, 180)); if (i < 3) timeReps.push(seg('rest', 0.2, 90)) })
+eq(label(detect(run({ segments: [seg('rest', 1.8, 600), ...timeReps, seg('rest', 1.5, 540)] }), null)),
+  '4 × 3′ / 90 s', 'time-based reps')
+const asRep: Segment[] = [seg('rep', 2, 600)]
+for (let i = 0; i < 6; i++) asRep.push(seg('rep', 0.8, 180), seg('rest', 0.02, 90))
+asRep.push(seg('rep', 1.5, 495), seg('rest', 0, 60))
+eq(label(detect(run({ segments: asRep }), null)), '6 × 800 m / 90 s', 'warm-up and cool-down typed as rep')
+eq(detect(run({ distanceKm: 8.5, segments: [seg('main', 2, 600), seg('main', 5, 1400), seg('main', 1.5, 455)] }), null),
+  singleSub({ km: 5 }), 'warm-up / tempo / cool-down all typed main → the 5 km tempo only')
+eq(stepsFromSegments([seg('warmup', 2, 600), seg('rep', 0.8, 180), seg('cooldown', 0.1, 60), seg('rep', 0.8, 180), seg('cooldown', 2, 600)]).map(s => s.effort),
+  ['fast', 'rest', 'fast'], 'warmup / cooldown are slow')
+eq(label({ blocks: [{ reps: 1, steps: [{ sec: 120, effort: 'fast' }, { sec: 60, effort: 'easy' }] }] }), '2′ F / 1′ E', 'no parentheses for one rep')
+eq(subProblem(repsSub(6, { km: 0.8 }, undefined, 90.5)), 'Time must be whole seconds', 'fractional rest')
+eq(subProblem(singleSub({ sec: 60.5 })), 'Time must be whole seconds', 'fractional time')
+eq(subProblem(singleSub({ km: 5 }, 225.5)), 'Time must be whole seconds', 'fractional pace')
+eq(subProblem(singleSub({ km: 0.805 })), 'Distance: up to 2 decimals', 'km decimals')
+eq(subProblem(singleSub({ km: 21.1 })), null, 'two decimals fine')
+
+// ─── re-review: edge trim by pace, strict time reps, zero-km steps ───
+const lab = (segs: Segment[]) => label(detect(run({ segments: segs }), null))
+const reps3 = (): Segment[] => [seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 180)]
+eq(lab([...reps3(), seg('rest', 0.02, 90), seg('rep', 1.5, 495)]), '3 × 800 m / 90 s', 'slow cool-down typed rep is trimmed')
+eq(lab([seg('rep', 2, 600), seg('rest', 0.02, 90), ...reps3()]), '3 × 800 m / 90 s', 'slow warm-up typed rep is trimmed')
+eq(lab([seg('rep', 1.6, 360), seg('rest', 0.02, 90), ...reps3()]), '1600–800–800–800 m / 90 s', 'a real first rep at rep pace is kept')
+const uneven: Segment[] = []
+;[60, 80, 100].forEach(r => uneven.push(seg('rep', 0.4, 75), seg('rest', 0.02, r)))
+uneven.push(seg('rep', 0.4, 75))
+eq(lab(uneven)?.startsWith('2 ×'), false, 'uneven rests are not a false 2×')
+eq(lab([seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.76, 190), seg('rest', 0.02, 90), seg('rep', 0.84, 197)]),
+  '3 × 800 m / 90 s', 'durations 17 s apart are not a timed rep')
+eq(lab([seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0, 60), seg('rest', 0.02, 90), seg('rep', 0.8, 180)]) !== null, true, 'zero-km step does not crash')
+eq(stepsFromSegments([seg('rep', 0, 60), seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 180)]).length, 3, 'zero-km work step dropped')
+
+// ─── final review: target rows vs trimmed Watch steps, tabFor effort, timed reps by duration ───
+const tgt = repsSub(3, { km: 0.8 }, 225, 90)
+const reps3w = (): Segment[] => [seg('rep', 0.8, 176), seg('rest', 0.02, 90), seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 184)]
+const expectRows = [{ n: 1, target: 225, actual: 220 }, { n: 2, target: 225, actual: 225 }, { n: 3, target: 225, actual: 230 }]
+eq(targetVsActual(tgt, [seg('rest', 2, 600), ...reps3w(), seg('rest', 1.5, 500)]), expectRows, 'warm-up/cool-down typed rest')
+eq(targetVsActual(tgt, [seg('rep', 2, 600), seg('rest', 0.02, 90), ...reps3w(), seg('rest', 0.02, 90), seg('rep', 1.5, 495)]), expectRows, 'slow warm-up/cool-down typed rep')
+eq(tabFor(repsSub(5, { km: 1 }, undefined, 90)), 'reps', 'fast reps tab')
+eq(tabFor({ blocks: [{ reps: 5, steps: [{ km: 1, effort: 'steady' }, { sec: 90, effort: 'rest' }] }] }), 'builder', 'steady reps → builder')
+eq(tabFor({ blocks: [{ reps: 1, steps: [{ km: 1, effort: 'easy' }] }] }), 'builder', 'easy single → builder')
+eq(lab([seg('rep', 0.85, 180), seg('rest', 0.02, 90), seg('rep', 0.95, 180), seg('rest', 0.02, 90), seg('rep', 1.0, 180)]),
+  '3 × 3′ / 90 s', 'same time, different distance → timed reps')
+
+// ─── round time vs round distance (Bar's 4′/1′ run) ───
+const fourOne: Segment[] = [seg('rest', 2, 720)]
+;[[0.98, 240], [1.03, 241], [0.95, 240], [1.01, 239], [0.99, 240]].forEach(([km, s], i) => {
+  fourOne.push(seg('rep', km, s)); if (i < 4) fourOne.push(seg('rest', 0.15, 60))
+})
+fourOne.push(seg('rest', 1.5, 600))
+eq(label(detect(run({ segments: fourOne }), null)), '5 × 4′ / 1′', 'time goal: round, steady time beats a near-round distance')
+const distGoal: Segment[] = []
+;[[0.8, 178], [0.81, 184], [0.8, 181], [0.79, 186]].forEach(([km, s], i) => { distGoal.push(seg('rep', km, s)); if (i < 3) distGoal.push(seg('rest', 0.02, 90)) })
+eq(label(detect(run({ segments: distGoal }), null)), '4 × 800 m / 90 s', 'distance goal: round, steady km beats a wandering time')
+eq(stepsFromSegments([seg('rep', 0.93, 240), seg('rest', 0.1, 60), seg('rep', 0.68, 180)]).map(s => s.sec ?? s.km), [240, 60, 180], 'ladder of timed steps stays in time')
+eq(label(detect(run({ distanceKm: 13.4, timeSec: 4150 }), null)), '13.5 km', 'single: nearest 0.5 km')
+eq(label(detect(run({ distanceKm: 8.37, timeSec: 2703 }), null)), '45′', 'single: time goal (45:03, 8.37 km) → 45′')
+eq(label(detect(run({ distanceKm: 8.5, timeSec: 2700 }), null)), '8.5 km', 'single: round distance wins over round time')
+eq(label(detect(run({ distanceKm: 10.1, timeSec: 2700 }), null)), '10 km', 'single: race distance first')
+
+// ─── tempo: warm-up and cool-down don't count ───
+eq(label(detect(run({ distanceKm: 9.6, segments: [seg('rest', 2, 660), seg('rep', 6.03, 1560), seg('rest', 1.6, 540)] }), null)),
+  '6 km', 'tempo with slow warm-up / cool-down → main set only')
+eq(label(detect(run({ distanceKm: 7.9, segments: [seg('rest', 2, 660), seg('rep', 4.62, 1200), seg('rest', 1.3, 450)] }), null)),
+  '20′', 'timed tempo (20:00, 4.62 km) → 20′')
+eq(label(detect(run({ distanceKm: 8, segments: [seg('main', 3, 840), seg('main', 5, 1395)] }), null)),
+  '8 km', 'steady steps at one pace, no warm-up → whole run')
+
+console.log('subtypes.check: all passed')
