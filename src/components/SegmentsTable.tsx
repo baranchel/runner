@@ -19,10 +19,13 @@ export function SegmentsTable({ run, typeColor, unit, limit, showHr, style }: {
 }) {
   if (!run.segments) return null
   const segments = limit != null ? run.segments.slice(0, limit) : run.segments
+  // TYPE column widens for long step names ("Recovery · 3′30″"); the other columns are flex 1
+  // ponytail: width from character count, measure with onLayout if names still cut off
+  const typeFlex = Math.max(1.4, ...segments.map(sg => (sg.label?.length ?? 0) / 7))
   return (
     <View style={[st.card, style]}>
       <View style={[st.row, st.headerRow]}>
-        <Text style={[st.cell, st.hdr, { flex: 1.4 }]}>TYPE</Text>
+        <Text style={[st.cell, st.hdr, { flex: typeFlex }]}>TYPE</Text>
         <Text style={[st.cell, st.hdr]}>DIST</Text>
         <Text style={[st.cell, st.hdr]}>PACE</Text>
         <Text style={[st.cell, st.hdr]}>TIME</Text>
@@ -34,7 +37,7 @@ export function SegmentsTable({ run, typeColor, unit, limit, showHr, style }: {
         const pace = seg.distanceKm > 0 ? seg.timeSec / seg.distanceKm : 0
         return (
           <View key={i} style={[st.row, st.rowCenter, st.borderTop]}>
-            <View style={[st.cell, { flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
+            <View style={[st.cell, { flex: typeFlex, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
               <View style={[sg.dot, { backgroundColor: dotColor }]} />
               <Text style={[st.val, { color: dotColor }]} numberOfLines={1}>{seg.label || display.label}</Text>
             </View>
