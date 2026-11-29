@@ -25,6 +25,7 @@ iOS running tracker app. Reads workouts from Apple HealthKit, lets user classify
 - **Sub-types (RA-42)** — `src/subtypes/` pure (self-check `node src/subtypes/subtypes.check.ts`); `runs.sub_type` = blocks of steps, label/key computed; screens show saved ?? detected (`useEffectiveSubTypes()`), only Confirm / Save writes. See `architecture.md` → Run sub-types.
 - **Workout plans (RA-40)** — `modules/workout-plan/` (Swift Expo module, needs the dev build) → `getPlan` + `getStepKm` (the Watch's own distance per step, via `withStepKm` in `mapWorkout.ts`) in `src/healthkit/native.ts`; pure logic `src/healthkit/plan.ts` (self-check `node src/healthkit/plan.check.ts`). Segments get `goal` (with `kind` work / recovery) from the plan; RA-42 `fromGoals()` uses it. Work-step effort (Fast / Steady / Easy) is judged against the 8 weeks before the run (`historyFor`); see `architecture.md` → Workout plans.
 - **Auto run type (RA-15)** — `src/autotype/suggest.ts` pure (self-check `node src/autotype/suggest.check.ts`): learned from typed runs → Watch plan shape → own history → no guess. Used only by the Dashboard New run card (Confirm / Change); nothing stored. See `architecture.md` → Auto run type.
+- **Search (RA-35)** — `src/search/search.ts` pure (self-check `node src/search/search.check.ts`): a typed term → chips (one per metric it could mean, only with matches), pills must all match; state lives in `app/(tabs)/runs.tsx`, nothing stored. See `architecture.md` → Search.
 
 ## Development Workflow
 

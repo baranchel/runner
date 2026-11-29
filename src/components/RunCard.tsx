@@ -9,12 +9,13 @@ import { colors, fonts, runTypeColor } from '../utils/tokens'
 
 // Run row from the Strides Figma: type tile · name / date · type / distance · time · pace · achievements slot
 // checked: undefined = normal row; true/false = selection mode (shows a check circle)
-export function RunCard({ run, unit, checked, onPress, disabled }: {
+export function RunCard({ run, unit, checked, onPress, disabled, extra }: {
   run: Run
   unit: 'km' | 'mi'
   checked?: boolean
   onPress?: () => void
   disabled?: boolean
+  extra?: string | null   // RA-35: matched metric the row doesn't show, e.g. "avg HR 152"
 }) {
   const router = useRouter()
   const typeMap = useTypeMap()
@@ -38,6 +39,7 @@ export function RunCard({ run, unit, checked, onPress, disabled }: {
         <Text style={s.meta}>
           {fmtDistance(run.distanceKm, unit)}  ·  {fmtDuration(run.timeSec)}  ·  {fmtPace(run.timeSec / run.distanceKm, unit)}
         </Text>
+        {extra ? <Text style={s.extra}>{extra}</Text> : null}
       </View>
       {/* Reserved for achievement badges earned on this run — RA-37 */}
       <View style={s.achievements} />
@@ -58,6 +60,7 @@ const s = StyleSheet.create({
   name:   { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textPrimary },
   sub:    { fontFamily: fonts.body, fontSize: 10, color: colors.textDim },
   meta:   { fontFamily: fonts.mono, fontSize: 10, fontWeight: '500', color: colors.textSecondary },
+  extra:  { fontFamily: fonts.mono, fontSize: 10, fontWeight: '500', color: colors.lime },
   achievements: { width: 44, alignSelf: 'stretch' },
   cardChecked: { borderWidth: 1.5, borderColor: colors.lime },
   check:     { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.borderFocus, alignItems: 'center', justifyContent: 'center' },

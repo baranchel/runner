@@ -121,6 +121,7 @@ src/
   insights/                    ← RA-29 pure: metrics.ts (catalogue, groups), summary.ts (buckets, compare, sleep nights, card text, layout; `node src/insights/summary.check.ts`). RA-45: rules.ts, rank.ts, phrases.ts, useFeed.ts
   modules/workout-plan/     ← RA-40 local Expo module (Swift, WorkoutKit): getPlan(uuid); needs the dev build
   healthkit/                   ← native.ts (lazy module load; getPlan from modules/workout-plan), permissions.ts, importRuns.ts, insights.ts (live Insights reader), bodyData.ts (personal-info prefill); pure: mapWorkout.ts, plan.ts (RA-40 workout plan → segments, `node src/healthkit/plan.check.ts`), dedupe.ts (`node src/healthkit/import.check.ts`)
+  search/                      ← RA-35 pure: search.ts (term → chips, near-value matching, pills; `node src/search/search.check.ts`)
   types/                       ← index.ts (Run, RunType, User interfaces)
   utils/                       ← format.ts, chart.ts, stats.ts, zones.ts (pure zone math, `node src/utils/zones.check.ts`), compare.ts (metrics + per-row "better" rule), profile.ts (pure profile + HRmax logic, `node src/utils/profile.check.ts`)
 ```
@@ -242,6 +243,13 @@ Spec: `docs/superpowers/specs/2026-11-28-run-sub-type-design.md`. Plan: `docs/su
 - Order, first answer wins: (1) **learned** — ≥ 3 typed runs of the same plan shape with distance ±25 % and pace ±20 s/km, ≥ ⅔ one type; (2) **plan shape** (`shape()` from `segments[].goal`: interval → Hills if every work step ≤ 2 min / 500 m and ≥ 10 m/km climbing, else Interval; mixed efforts, no rest → Fartlek; one steady block → Tempo only if its work is ≥ 15 s/km faster than usual, else on to (3) — `plan.ts` marks every single work step steady; all-easy plan = no plan); (3) **history**, no plan or a non-Tempo steady plan, medians of the 56 days before: Race (race distance ±2 %, ≥ 15 s/km faster), Long (≥ 1.5× distance), Easy (pace ≥ usual − 10 s/km, HR ≤ usual + 5); (4) null → the plain picker.
 - Rules match default type names (case-insensitive); a renamed / deleted type gives no rule answer, the learned step picks up the new name. Missing data → the rule skips.
 - Nothing is stored: learning examples = runs with a `typeId` (set via `setType`). No schema change. Thresholds are constants at the top of `suggest.ts`. `POST /suggest-type` (Phase 2) could replace `suggestType()` later.
+
+### Search (RA-35)
+
+All runs search, on the phone only (runs are already in memory; works offline, nothing stored). Spec `docs/superpowers/specs/2026-11-29-search-design.md`.
+- `src/search/search.ts` (pure): `candidates(term)` reads a term as every metric it could mean (km, min, pace, time, bpm, spm, m climb, kcal, °, month, year, day + month, text); `suggest()` keeps readings with ≥ 1 run, in a fixed most-commonly-searched order (km first, ° last), not by count; `matches()` uses near-value tolerances (km / time ±5%, pace ±10 s/km, HR / cadence ±5, climb ±20%, kcal ±10%, temp ±2°); text = name, notes, type, sub-type. `splitDraft()` decides when a typed space turns a term into a pill (a number waits while the next word could be a unit or month).
+- `app/(tabs)/runs.tsx`: pills + the term being typed (its first chip) filter runs before the sub-type filter and `buildSections`, so sort, month headers and bulk Select all follow. `RunCard` `extra` shows a matched metric the row doesn't show.
+- Units are km / °C until RA-6.
 
 ### Sync (RA-34)
 
