@@ -23,7 +23,9 @@ const DIST_TOL = 0.1    // a distance goal within ±10 % (step distance = the Wa
                         // distance smears across steps and mostly fails this, so those runs stay guessed)
 const DIST_MIN = 0.025  // km: or ±25 m. Short sprints overshoot by 10–20 m (still moving when the step ends)
 const STEP_GAP = 30     // s/km: work paces further apart than this are fast vs easy
-const FLOAT = 120       // s/km: a recovery less than this slower than the fast steps is an easy rep (float)
+const FLOAT = 120       // s/km: a recovery whose PLANNED pace is less than this slower than the fast steps is an easy
+                        // rep (float). Run pace isn't used: a jog sits right on this line, so one workout would flip
+                        // between "/ 90 s" and "90 s E" from run to run and split in the filter (RA-42 key)
 
 /** Plan → ordered steps as the Watch runs them: warm-up, each block's steps × iterations, cool-down. */
 export function unroll(plan: Plan): Planned[] {
@@ -46,7 +48,7 @@ const hits = (g: Goal, s: Segment) =>
   : true
 const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2 }
 
-/** Effort per block step position: the plan's target pace, else the median pace actually run there. */
+/** Effort per block step position: the plan's target pace, else (work steps only) the median pace actually run there. */
 function efforts(rec: Segment[], steps: Planned[]): Map<string, Effort> {
   const ran = new Map<string, number[]>()
   rec.forEach((s, i) => {
@@ -56,7 +58,7 @@ function efforts(rec: Segment[], steps: Planned[]): Map<string, Effort> {
   const pos = new Map<string, { kind: Kind; pace: number | null }>()
   for (const p of steps) if (p.pos && !pos.has(p.pos)) {
     const r = ran.get(p.pos)
-    pos.set(p.pos, { kind: p.kind, pace: p.paceSec ?? (r ? median(r) : null) })
+    pos.set(p.pos, { kind: p.kind, pace: p.paceSec ?? (r && p.kind === 'work' ? median(r) : null) })
   }
   const wp = [...pos.values()].filter(x => x.kind === 'work' && x.pace != null).map(x => x.pace!).sort((a, b) => a - b)
   let cut = Infinity, gap = STEP_GAP

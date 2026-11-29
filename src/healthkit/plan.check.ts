@@ -64,13 +64,20 @@ const p41: Plan = { blocks: [{ iterations: 5, steps: [
 const t41 = Array.from({ length: 5 }, () => [seg(1.05, 240), seg(0.15, 60)]).flat()
 eq(labels(applyPlan(t41, p41)).slice(0, 2), ['Work · 4′', 'Recovery · 1′'], 'time goals')
 
-// recovery float (< 120 s/km slower than fast) = easy; a jog = rest
+// recovery = rest, whatever pace it was run at (a jog near the line mustn't flip the sub-type from run to run);
+// a float = a recovery with a planned pace < 120 s/km slower than the fast steps
 const pFloat: Plan = { blocks: [{ iterations: 2, steps: [
   { purpose: 'work', goal: { km: 1 } }, { purpose: 'recovery', goal: { km: 1 } }] }] }
-const float = applyPlan([seg(1, 225), seg(1, 300), seg(1, 225), seg(1, 300)], pFloat)
-eq([float![1].type, float![1].goal!.effort], ['rep', 'easy'], 'float recovery = easy rep')
-const jog = applyPlan([seg(1, 225), seg(1, 380), seg(1, 225), seg(1, 380)], pFloat)
-eq([jog![1].type, jog![1].goal!.effort], ['rest', 'rest'], 'jog recovery = rest')
+const run1 = applyPlan([seg(1, 225), seg(1, 300), seg(1, 225), seg(1, 300)], pFloat)
+eq([run1![1].type, run1![1].goal!.effort], ['rest', 'rest'], 'recovery run at float pace, none planned = rest')
+const pFloatPace: Plan = { blocks: [{ iterations: 2, steps: [
+  { purpose: 'work', goal: { km: 1 }, paceSec: 225 }, { purpose: 'recovery', goal: { km: 1 }, paceSec: 300 }] }] }
+const float = applyPlan([seg(1, 225), seg(1, 380), seg(1, 225), seg(1, 380)], pFloatPace)
+eq([float![1].type, float![1].goal!.effort], ['rep', 'easy'], 'planned float pace = easy rep')
+const pJogPace: Plan = { blocks: [{ iterations: 2, steps: [
+  { purpose: 'work', goal: { km: 1 }, paceSec: 225 }, { purpose: 'recovery', goal: { km: 1 }, paceSec: 380 }] }] }
+const jog = applyPlan([seg(1, 225), seg(1, 300), seg(1, 225), seg(1, 300)], pJogPace)
+eq([jog![1].type, jog![1].goal!.effort], ['rest', 'rest'], 'planned jog pace = rest')
 
 // work steps split into fast / easy by pace (gap > 30 s/km)
 const pFE: Plan = { blocks: [{ iterations: 2, steps: [
