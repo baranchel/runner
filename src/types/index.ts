@@ -11,6 +11,9 @@ export interface Segment {
   distanceKm: number
   timeSec: number
   avgHr: number | null
+  /** RA-40: the planned goal of a Watch workout step (from its WorkoutKit plan); absent = no plan / open goal.
+   *  block = [blockIndex, iteration, iterations, stepsPerIteration]. */
+  goal?: { km?: number; sec?: number; paceSec?: number; effort: Effort; block: [number, number, number, number] }
 }
 
 export interface Split {

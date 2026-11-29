@@ -1,5 +1,5 @@
 // Run: node src/healthkit/import.check.ts
-import { mapWorkout, needsType, type Sample, type WorkoutInput } from './mapWorkout.ts'
+import { mapWorkout, needsType, withStepKm, type Sample, type WorkoutInput } from './mapWorkout.ts'
 import { pickNew } from './dedupe.ts'
 import { zoneStarts, zoneTimes } from '../utils/zones.ts'
 
@@ -122,6 +122,15 @@ eq(stepped.segments, [
   { type: 'rep',  label: 'Step 3', timeSec: 150, distanceKm: 0.5, avgHr: 160 },
   { type: 'rest', label: 'Open',   timeSec: 50,  distanceKm: 0,   avgHr: null },
 ], 'steps: fast = rep, slow = rest, leftover time = Open')
+// The Watch's per-step distance replaces the smeared sample one (2026-07-01: 400 m rep read 0.26 km, jog 0.41 km)
+const smeared = mapWorkout({ ...w, end: at(800), activities: [act(0, 114), act(114, 264), act(264, 378)] }, hr,
+  [{ start: at(0), end: at(378), value: 900 }], []).segments
+eq(smeared!.map(s => s.type), ['main', 'main', 'main', 'rest'], 'one long sample: every step the same pace')
+const fixed = withStepKm(smeared, [0.401, 0.27, 0.399])
+eq(fixed!.map(s => [s.type, s.distanceKm]), [['rep', 0.401], ['rest', 0.27], ['rep', 0.399], ['rest', 0]],
+  'Watch step distances: real paces, rep / rest again, Open keeps its own')
+eq(withStepKm(smeared, [0.4, 0.27]) === smeared, true, 'step count differs → unchanged')
+eq(withStepKm(smeared, null) === smeared, true, 'no Watch distances → unchanged')
 eq(mapWorkout({ ...w, activities: [act(0, 750)] }, hr, stepDist, []).segments, null, 'one activity = no segments')
 eq(mapWorkout({ ...w, activities: [act(0, 300), act(300, 750)] }, hr, dist, []).segments!.map(s => s.type),
   ['main', 'main'], 'steps at the same pace: no rep/rest split')
