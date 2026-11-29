@@ -1,4 +1,4 @@
-import { Alert, Image, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, Image, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useEffect, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -9,6 +9,8 @@ import {
 } from '../../src/components/RunPickerList'
 import { importNewRuns } from '../../src/healthkit/importRuns'
 import { useRunStore } from '../../src/store/useRunStore'
+import { useTypeMap } from '../../src/store/useRunTypeStore'
+import { matchedValue, matches, search, splitDraft, suggest, textToken, type Ctx, type Token } from '../../src/search/search'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { inUse, key, label } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
@@ -29,7 +31,52 @@ export default function Runs() {
   const realType = selectedTypeId && selectedTypeId !== UNCLASSIFIED ? selectedTypeId : null
   const subOptions = realType ? inUse(runs, eff, realType) : []
   const activeKey = subKey && subOptions.some(o => key(o) === subKey) ? subKey : null
-  const shown = realType && activeKey ? runs.filter(r => key(eff[r.id] ?? null) === activeKey) : runs
+  // RA-35 search: every pill must match; the term being typed counts too, through its first chip.
+  const typeMap = useTypeMap()
+  const ctx: Ctx = {
+    typeName: id => (id ? typeMap[id]?.name ?? null : null),
+    subLabel: id => label(eff[id] ?? null),
+  }
+  const [pills, setPills] = useState<Token[]>([])
+  const [draft, setDraft] = useState('')
+  const base = search(runs, pills, ctx)
+  const chips = draft.trim() ? suggest(draft, base, ctx) : []
+  const draftToken = draft.trim() ? chips[0]?.token ?? textToken(draft) : null
+  const tokens = draftToken ? [...pills, draftToken] : pills
+  const searched = draftToken ? base.filter(r => matches(r, draftToken, ctx)) : base
+  const searching = tokens.length > 0
+  const showChips = chips.length > 1 || chips.some(c => c.token.metric !== 'text')
+
+  function commit(terms: string[], first?: Token) {
+    let next = pills
+    terms.forEach((term, i) => {
+      const tok = i === 0 && first ? first : suggest(term, search(runs, next, ctx), ctx)[0]?.token ?? textToken(term)
+      next = [...next, tok]
+    })
+    setPills(next)
+  }
+  function onType(text: string) {
+    const { commits, rest } = splitDraft(text)
+    // the term just finished keeps the chip it showed while typing
+    if (commits.length) commit(commits, commits[0] === draft.trim() && draftToken ? draftToken : undefined)
+    setDraft(rest)
+  }
+  function pickChip(tok: Token) {
+    setPills([...pills, tok])
+    setDraft('')
+  }
+  function onSubmit() {
+    if (draftToken) pickChip(draftToken)
+  }
+  function onKey(k: string) {
+    if (k === 'Backspace' && draft === '' && pills.length) setPills(p => p.slice(0, -1))
+  }
+  function clearSearch() {
+    setPills([])
+    setDraft('')
+  }
+
+  const shown = realType && activeKey ? searched.filter(r => key(eff[r.id] ?? null) === activeKey) : searched
   const sections = buildSections(shown, selectedTypeId, sort)
 
   const [refreshing, setRefreshing] = useState(false)
@@ -61,6 +108,7 @@ export default function Runs() {
     setMode('bulk')
     setSelectedTypeId(null)
     setSubKey(null)
+    clearSearch()
     setSelectedIds(useRunStore.getState().runs.filter(r => r.needsType).map(r => r.id))
     router.setParams({ bulk: undefined })
   }, [bulk])
@@ -119,9 +167,29 @@ export default function Runs() {
         </View>
 
         <View style={s.searchRow}>
-          {/* Placeholder — search lands with RA-35 */}
           <View style={s.search}>
-            <Text style={s.searchText}>Search your runs</Text>
+            {pills.map((p, i) => (
+              <TouchableOpacity key={`${i}-${p.label}`} style={s.pill} onPress={() => setPills(pills.filter((_, j) => j !== i))}>
+                <Text style={s.pillText}>{p.label}  ✕</Text>
+              </TouchableOpacity>
+            ))}
+            <TextInput
+              style={s.searchInput}
+              value={draft}
+              onChangeText={onType}
+              onSubmitEditing={onSubmit}
+              onKeyPress={e => onKey(e.nativeEvent.key)}
+              placeholder={pills.length ? '' : 'Search your runs'}
+              placeholderTextColor={colors.textSecondary}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+            />
+            {searching && (
+              <TouchableOpacity hitSlop={8} onPress={clearSearch}>
+                <Text style={s.clear}>✕</Text>
+              </TouchableOpacity>
+            )}
           </View>
           {/* Figma "+" slot → compare-mode toggle */}
           <TouchableOpacity
@@ -134,6 +202,15 @@ export default function Runs() {
             />
           </TouchableOpacity>
         </View>
+        {showChips && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={s.chips}>
+            {chips.map((c, i) => (
+              <TouchableOpacity key={c.token.label} style={[s.chip, i === 0 && s.chipOn]} onPress={() => pickChip(c.token)}>
+                <Text style={[s.chipText, i === 0 && s.chipTextOn]}>{c.token.label} · {c.count}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
 
         <View style={s.filters}>
           <FilterPill label={typeLabel(selectedTypeId)} onPress={() => pickType(t => { setSelectedTypeId(t); setSubKey(null) })} />
@@ -154,25 +231,28 @@ export default function Runs() {
         sections={sections}
         keyExtractor={run => run.id}
         stickySectionHeadersEnabled
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textSecondary} />}
         renderSectionHeader={({ section }) => (
           <MonthHeader section={section as RunSection} selectedTypeId={selectedTypeId} />
         )}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
-        extraData={[mode, selectedIds]}
+        extraData={[mode, selectedIds, tokens]}
         renderItem={({ item }) => (
           <RunCard
             run={item}
             unit={UNIT}
             checked={mode !== 'none' ? selectedIds.includes(item.id) : undefined}
             onPress={() => onPressRun(item)}
+            extra={searching ? matchedValue(item, tokens) : null}
           />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         contentContainerStyle={[s.listContent, (pair || mode === 'bulk') && { paddingBottom: 32 + BAR_SPACE }]}
         ListEmptyComponent={
           <View style={s.empty}>
-            <Text style={s.emptyText}>No runs match this filter.</Text>
+            <Text style={s.emptyText}>{searching ? 'No runs match your search.' : 'No runs match this filter.'}</Text>
           </View>
         }
       />
@@ -227,9 +307,18 @@ const s = StyleSheet.create({
 
   titleRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   selectText:  { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.lime },
-  searchRow:   { flexDirection: 'row', gap: 12 },
-  search:      { flex: 1, height: 44, borderRadius: 15, backgroundColor: colors.bgSurface, justifyContent: 'center', paddingHorizontal: 16 },
-  searchText:  { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary, opacity: 0.8 },
+  searchRow:   { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  search:      { flex: 1, minHeight: 44, borderRadius: 15, backgroundColor: colors.bgSurface, flexDirection: 'row', flexWrap: 'wrap',
+                 alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
+  searchInput: { flex: 1, minWidth: 80, fontFamily: fonts.body, fontSize: 12, color: colors.textPrimary, paddingVertical: 4 },
+  pill:        { backgroundColor: colors.bgElevated, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 8 },
+  pillText:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textPrimary },
+  clear:       { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary, paddingHorizontal: 4 },
+  chips:       { gap: 8 },
+  chip:        { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: colors.bgElevated },
+  chipOn:      buttons.outline,
+  chipText:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textSecondary },
+  chipTextOn:  { color: colors.lime },
   compareBtn:  { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' },
   compareBtnOn: { backgroundColor: colors.lime },
   compareIcon: { width: 20, height: 20 },
