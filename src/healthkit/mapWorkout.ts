@@ -31,7 +31,7 @@ export const seconds = (q: Q) => q.quantity * (SEC_PER[q.unit] ?? 1)
 
 /** RA-39: a run that started after the account was created must get a type answer from the user. */
 // Supabase sends microseconds (.123456); trim to ms so Hermes' Date.parse can't return NaN (as in api/sync.ts)
-const parseIso = (s: string) => Date.parse(s.replace(/(\.\d{3})\d+/, '$1'))
+export const parseIso = (s: string) => Date.parse(s.replace(/(\.\d{3})\d+/, '$1'))
 export const needsType = (startedAt: string | null, accountCreatedAt: string | null): boolean =>
   !!startedAt && !!accountCreatedAt && parseIso(startedAt) > parseIso(accountCreatedAt)
 const round2 = (n: number) => Math.round(n * 100) / 100

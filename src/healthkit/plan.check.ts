@@ -1,6 +1,6 @@
 // Run: node src/healthkit/plan.check.ts
 import type { Segment } from '../types/index.ts'
-import { applyPlan, unroll, type Plan } from './plan.ts'
+import { applyPlan, historyFor, unroll, type Plan } from './plan.ts'
 import { fromGoals, label } from '../subtypes/subtypes.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
@@ -30,8 +30,8 @@ const clean = [seg(2, 600), ...reps([0.81, 0.8, 0.79]), seg(1.5, 540), OPEN]
 const done = applyPlan(clean, p800)
 eq(labels(done), ['Warm-up', 'Work · 800 m', 'Recovery · 90 s', 'Work · 800 m', 'Recovery · 90 s', 'Work · 800 m', 'Recovery · 90 s', 'Cool-down', 'Open'], 'clean fit labels')
 eq(types(done), ['warmup', 'rep', 'rest', 'rep', 'rest', 'rep', 'rest', 'cooldown', 'rep'], 'clean fit types (Open untouched)')
-eq(done![1].goal, { km: 0.8, paceSec: 225, effort: 'fast', block: [0, 0, 3, 2] }, 'work goal')
-eq(done![2].goal, { sec: 90, effort: 'rest', block: [0, 0, 3, 2] }, 'recovery goal (jog: 450 s/km)')
+eq(done![1].goal, { km: 0.8, paceSec: 225, effort: 'fast', kind: 'work', block: [0, 0, 3, 2] }, 'work goal')
+eq(done![2].goal, { sec: 90, effort: 'rest', kind: 'recovery', block: [0, 0, 3, 2] }, 'recovery goal (jog: 450 s/km)')
 eq(done![0].goal, undefined, 'warm-up has no goal')
 eq(done![1].distanceKm, 0.81, 'measured values kept')
 
@@ -79,11 +79,11 @@ const pJogPace: Plan = { blocks: [{ iterations: 2, steps: [
 const jog = applyPlan([seg(1, 225), seg(1, 300), seg(1, 225), seg(1, 300)], pJogPace)
 eq([jog![1].type, jog![1].goal!.effort], ['rest', 'rest'], 'planned jog pace = rest')
 
-// work steps split into fast / easy by pace (gap > 30 s/km)
+// two work paces 65 s/km apart (no history): fast / steady (≤ 65 s/km)
 const pFE: Plan = { blocks: [{ iterations: 2, steps: [
   { purpose: 'work', goal: { km: 1 } }, { purpose: 'work', goal: { km: 1 } }] }] }
 const fe = applyPlan([seg(1, 225), seg(1, 290), seg(1, 225), seg(1, 290)], pFE)
-eq(fe!.map(s => s.goal!.effort), ['fast', 'easy', 'fast', 'easy'], 'fast / easy work')
+eq(fe!.map(s => s.goal!.effort), ['fast', 'steady', 'fast', 'steady'], 'fast / steady work')
 
 // one work step in the whole plan = steady main
 const pTempo: Plan = { warmup: { goal: { open: true } }, blocks: [{ iterations: 1, steps: [{ purpose: 'work', goal: { km: 6 } }] }],
@@ -121,5 +121,50 @@ eq(u2.map(s => s.kind), ['warmup', 'work', 'recovery', 'work', 'recovery', 'work
 eq(u2.map(s => s.block), [undefined, [0, 0, 2, 2], [0, 0, 2, 2], [0, 1, 2, 2], [0, 1, 2, 2], [1, 0, 2, 2], [1, 0, 2, 2], [1, 1, 2, 2], [1, 1, 2, 2], undefined], 'two blocks: block tuples')
 const r2 = applyPlan([seg(2, 600), seg(0.4, 90), seg(0.1, 60), seg(0.4, 90), seg(0.1, 60), seg(0.2, 40), seg(0.1, 60), seg(0.2, 40), seg(0.1, 60), seg(1, 400)], p2)
 eq(labels(r2), ['Warm-up', 'Work · 400 m', 'Recovery · 1′', 'Work · 400 m', 'Recovery · 1′', 'Work · 200 m', 'Recovery · 1′', 'Work · 200 m', 'Recovery · 1′', 'Cool-down'], 'two blocks: labels')
+
+// effort levels: Fast / Steady / Easy against the 8 weeks before the run (history), else the run's own paces
+const H = [...Array(4).fill(300), ...Array(4).fill(345), ...Array(4).fill(390)]  // 5:00 / 5:45 / 6:30, 12 steps
+const eff = (paces: number[], history: number[] = [], paceSec: (number | undefined)[] = []) => {
+  const p: Plan = { blocks: [{ iterations: 1, steps: paces.map((_, i) => ({ purpose: 'work' as const, goal: { km: 1 }, ...(paceSec[i] ? { paceSec: paceSec[i] } : {}) })) }] }
+  return applyPlan(paces.map(x => seg(1, x)), p, history)!.map(s => s.goal!.effort)
+}
+eq(eff([305, 350, 395], H), ['fast', 'steady', 'easy'], 'history: nearest of 3 reference paces')
+eq(eff([305, 350], H), ['fast', 'steady'], "Bar's 8 / 2.5: fast then steady")
+eq(eff([345, 390], H), ['steady', 'easy'], 'history decides: no fast step in this run')
+eq(eff([345, 390]), ['fast', 'steady'], 'no history: own paces')
+eq(eff([345, 390], [300, 300, 300, 345, 345, 345, 390, 390, 390]), ['fast', 'steady'], 'history < 10 steps → own paces')
+eq(eff([345, 390], [...Array(6).fill(300), ...Array(6).fill(390)]), ['fast', 'steady'], 'history with 2 levels → own paces')
+eq(eff([322.5, 345], H), ['fast', 'steady'], 'tie (22.5 s/km from 5:00 and 5:45) → the faster reference')
+eq(eff([300, 345, 390]), ['fast', 'steady', 'easy'], 'own paces: 3 groups')
+eq(eff([300, 360]), ['fast', 'steady'], 'own paces: 2 groups, 60 s/km apart → steady')
+eq(eff([300, 370]), ['fast', 'easy'], 'own paces: 2 groups, 70 s/km apart → easy')
+eq(eff([300, 315]), ['fast', 'fast'], 'own paces: < 20 s/km apart → one group, all fast')
+eq(eff([300, 330, 360, 400]), ['fast', 'steady', 'steady', 'easy'], 'own paces: 4 groups → the middle ones steady')
+eq(eff([345, 345], [], [300, 390]), ['fast', 'easy'], 'plan target pace wins over the pace run')
+eq(applyPlan([seg(2, 660), seg(6.02, 1500), seg(1.5, 540)], pTempo, H)![1].goal!.effort, 'steady', 'single work step stays steady with history')
+
+// history = work steps of runs in the 56 days before the run; recoveries and runs without goals don't count
+const day = (d: number) => new Date(Date.UTC(2026, 10, 1) + d * 86400e3).toISOString()
+const gstep = (sec: number, kind: 'work' | 'recovery'): Segment =>
+  ({ ...seg(1, sec), goal: { km: 1, effort: kind === 'work' ? 'fast' : 'rest', kind, block: [0, 0, 1, 2] } })
+const past = [
+  { startedAt: day(0), segments: [gstep(300, 'work'), gstep(300, 'work')] },       // 60 days before day 60: out
+  { startedAt: day(4), segments: [gstep(305, 'work'), gstep(305, 'work')] },       // exactly 56 days before: in
+  { startedAt: day(5), segments: [gstep(480, 'work')] },                           // one work step (tempo / Z2): out
+  { startedAt: day(10), segments: [gstep(310, 'work'), gstep(420, 'recovery'), gstep(310, 'work')] },  // in; the recovery doesn't count
+  { startedAt: day(11), segments: [gstep(315, 'work'), { ...gstep(315, 'work'), goal: { sec: 300, effort: 'fast', kind: 'work', block: [0, 0, 1, 2] } } as Segment] },  // 315 s vs a 300 s goal: missed
+  { startedAt: day(59), segments: [gstep(320, 'work'), seg(1, 330), { ...gstep(420, 'work'), distanceKm: 0.3, timeSec: 126 }] },  // in; no goal / goal missed (300 m of 1 km) don't count
+  { startedAt: day(60), segments: [gstep(330, 'work'), gstep(330, 'work')] },     // the run itself: out
+  { startedAt: day(61), segments: [gstep(340, 'work'), gstep(340, 'work')] },     // after: out
+  { startedAt: null, segments: [gstep(350, 'work'), gstep(350, 'work')] },         // no start time: out
+]
+eq(historyFor(past, day(60)), [305, 305, 310, 310, 315, 320], 'history window')
+eq(historyFor(past, null), [], 'no start time → no history')
+// a planned float judged with history: 380 is < 120 s/km slower than the Fast 300 reps → easy
+const pFloatH: Plan = { blocks: [{ iterations: 2, steps: [{ purpose: 'work', goal: { km: 1 } }, { purpose: 'recovery', goal: { km: 1 }, paceSec: 380 }] }] }
+eq(applyPlan([seg(1, 300), seg(1, 450), seg(1, 300), seg(1, 450)], pFloatH, H)!.map(s => s.goal!.effort), ['fast', 'easy', 'fast', 'easy'], 'float with history')
+// a planned float beside steady-only work (history: no fast step in this run) stays rest
+const pSteadyFloat: Plan = { blocks: [{ iterations: 2, steps: [{ purpose: 'work', goal: { km: 1 } }, { purpose: 'recovery', goal: { km: 1 }, paceSec: 440 }] }] }
+eq(applyPlan([seg(1, 345), seg(1, 440), seg(1, 345), seg(1, 440)], pSteadyFloat, H)!.map(s => s.goal!.effort), ['steady', 'rest', 'steady', 'rest'], 'float needs a fast step')
 
 console.log('plan.check: all passed')

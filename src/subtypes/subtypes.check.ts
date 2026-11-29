@@ -215,5 +215,11 @@ const twoB = fromGoals([
 eq(twoB!.blocks.map(b => b.reps), [2, 2], 'goals: two blocks')
 eq(label(twoB), '2 × 400 m / 1′ + 2 × 200 m / 1′', 'goals: two blocks label')
 eq(tabFor({ blocks: [{ reps: 6, steps: [{ km: 0.8, effort: 'fast' }, { km: 0.2, effort: 'rest' }] }] }), 'builder', 'distance recovery → builder')
+// effort levels: a Fast + Steady plan (Bar's 8 / 2.5) → F / S, same key with or without a target pace
+const fs = (paceSec?: number) => fromGoals([
+  gseg({ sec: 480, ...(paceSec ? { paceSec } : {}), effort: 'fast', kind: 'work', block: [0, 0, 1, 2] }, 1.6, 480),
+  gseg({ sec: 150, effort: 'steady', kind: 'work', block: [0, 0, 1, 2] }, 0.45, 150)])
+eq(label(fs()), '8′ F / 2′30″ S', 'goals: fast + steady label')
+eq(key(fs(300)), key(fs()), 'goals: fast + steady key ignores pace')
 
 console.log('subtypes.check: all passed')
