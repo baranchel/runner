@@ -21,8 +21,8 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **Shoes left-overs for Bar:** make sure both shoe migrations ran (`2026-11-24-shoes.sql`, then `2026-11-24-shoe-catalogue.sql`) and upload `hoka.png` + `topo-athletic.png` from `assets/brand-logos/` to the `brand-logos` bucket (the other 19 are up).
 - **RA-24 white flash on logout:** no longer happens; Bar handles the ticket.
 - **Git note:** Bar's `git pull` rebases by default. To bring `main` into a pushed branch use `git pull --no-rebase origin main`; never `--amend` a pushed commit.
-- **RA-42 Run Sub-Type (`feature/run-sub-type`):** PR to `main` open 2026-11-28, device test in progress; SQLite becomes **v10** when merged.
-- **Jira open:** RA-42 Run Sub-Type (PR open), RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-45 Smart Insights (+ tab-restructure idea), RA-35 Search, RA-15 auto-suggest type, RA-6 units, RA-40 interval step names spike.
+- **RA-42 Run Sub-Type (`feature/run-sub-type`):** merged to `main` 2026-11-28 (PR #30); SQLite is **v10**.
+- **Jira open:** RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-45 Smart Insights (+ tab-restructure idea), RA-35 Search, RA-15 auto-suggest type, RA-6 units, RA-40 real step names (implemented, device test pending).
 
 ### Next task (Bar chose 2026-11-27): tab restructure
 
@@ -59,7 +59,7 @@ Brainstorm done with Bar; spec `docs/superpowers/specs/2026-11-28-run-sub-type-d
 - **Device test round 1b:** warm-up / cool-down counted on tempo runs. Fix: main set = steps between a slow first/last work step (> 15 s/km slower than the middle); one main step → its own distance/time (`6 km`, `20′`) instead of the run total. Runs without Watch steps still use the total (no way to see the warm-up).
 - Pre-existing: `src/utils/compare.check.ts` can't run under plain node (extension-less import) — untouched.
 - **Migration ran** (Bar, 2026-11-28). JS only, no rebuild. Device test checklist = plan Task 9 Step 2 (full list given in chat 2026-11-28: detection, New run card, sheet, Run Detail, All runs, sync). Jira RA-42 description rewritten 2026-11-28 (Bar approved).
-- **RA-40 spike (`feature/step-names`, 2026-11-28): GO.** Findings `docs/superpowers/specs/2026-11-28-step-names-spike.md`. Bar's probe on the current dev build: all 5 recent Watch interval runs return a WorkoutKit plan (`getWorkoutPlan()`), so step kind (warm-up / work / recovery / cool-down) and goal are readable. The probe code is removed. Next: a small local Expo module (`modules/workout-plan/`, Swift) to read the full plan, plus a new EAS dev build. Open question: is the plan a snapshot of the run or the saved workout's current version? The same plan id appears on runs with 9 to 22 steps. Jira RA-40 comment posted 2026-11-28.
+- **RA-40 Real Interval Step Names (`feature/step-names`, 2026-11-28): implemented, not committed, not device-tested.** Spec `docs/superpowers/specs/2026-11-28-workout-plan-design.md`, plan `docs/superpowers/plans/2026-11-28-workout-plan.md`. Bar must run `eas build --profile development --platform ios` (new native module `modules/workout-plan`), then plan Task 5 Steps 2–3 (device test; also answers whether the plan is a snapshot or the saved workout's current version). Step labels = kind · planned amount ("Work · 800 m", "Recovery · 90 s"), Warm-up / Cool-down (Bar 2026-11-29). 2026-11-29: Bar's log showed sample-based step distances are smeared (400 m rep → 0.26 km), so most plans didn't fit → added `getStepKm` (Watch's own step distance) to the module + `withStepKm`; fit back to ±10 %; backfill flag `plan_backfill_3`. **Needs another EAS dev build.** Built and checked on Bar's phone 2026-11-29: 63 of 64 interval runs fit their plan (after a ±25 m floor for short sprints); 2025-12-06 stays guessed (a real skip). Temp log removed. Then: step name columns widen to the name; target paces come from the plan steps first (a saved pre-RA-40 sub-type or no type no longer hides them); an open step no longer drops every goal of its plan (backfill flag `plan_backfill_4`). Review fixes: a run ending in the "Open" segment must match the plan's full step count; distance recovery goes to the Builder tab; more than 50 reps → guess instead of a sub-type; Run detail Target pace uses the effective sub-type (saved ?? detected). Jira RA-40 update: draft first, post after Bar approves.
 
 ### Done: RA-45 Smart Insights — `feature/smart-insights` (merged 2026-11-28, device-tested OK)
 
@@ -80,7 +80,7 @@ Brainstorm done with Bar; spec `docs/superpowers/specs/2026-11-28-smart-insights
 1. **RA-42 Run Sub-Type**: builds on run types (reps × distance / distance / sets).
 2. **RA-35 Search** in All runs (the box is a placeholder) / **RA-15 auto-suggest run type** (reuses `pickRunType` and the New run card).
 3. **RA-43 cadence + stride**: stride needs a new Health type → new dev build.
-4. Later: RA-6 units (km/mi), RA-44 app tour (after the tab layout is settled), RA-40 spike.
+4. Later: RA-6 units (km/mi), RA-44 app tour (after the tab layout is settled), RA-40 real step names (implemented, device test pending).
 
 Shoes follow-ups (minor, no ticket yet): a deleted shoe stays on a second signed-in device until logout/in (no tombstone); moving a run off a shoe doesn't lower its alert levels; Metro "Require cycle" warning `useRunStore` ↔ `src/shoes/alerts.ts` (harmless).
 
