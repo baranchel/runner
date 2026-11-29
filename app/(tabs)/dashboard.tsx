@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -6,6 +6,8 @@ import { RunCard } from '../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../src/components/RunPickerList'
 import { useZoneStarts } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
+import { useRunTypeStore } from '../../src/store/useRunTypeStore'
+import { suggestType } from '../../src/autotype/suggest'
 import { cardLevel, displayName, shoeDistance } from '../../src/shoes/shoes'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
@@ -13,7 +15,7 @@ import { label, subProblem } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../src/utils/stats'
-import { colors, fonts, spacing, buttons, zoneColor } from '../../src/utils/tokens'
+import { colors, fonts, spacing, buttons, runTypeColor, zoneColor } from '../../src/utils/tokens'
 import { sumZoneTimes, zonePcts } from '../../src/utils/zones'
 
 // ─── Module-level constants ───────────────────────────────────────────────────
@@ -253,14 +255,24 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
 
 // ─── New run card (RA-39) ─────────────────────────────────────────────────────
 // Runs that started after signup wait here until the user answers (a type or Unclassified).
+// RA-15: the card suggests a type when suggestType() has a good guess; else it asks as before.
 
 function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const runs = useRunStore(s => s.runs)
+  const types = useRunTypeStore(s => s.types)
   const setType = useRunStore(s => s.setType)
   const setSubType = useRunStore(s => s.setSubType)
   const eff = useEffectiveSubTypes()
   // RA-42 step 2: the run whose type was just chosen. Screen state only: leaving keeps the detected sub-type.
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const waiting = runs.filter(r => r.needsType)  // store is newest first
+  const run: Run | undefined = waiting[waiting.length - 1]  // oldest first
+  // Recomputed, never stored. Hook stays above the early returns.
+  const suggestion = useMemo(() => (run ? suggestType(run, runs, types) : null), [run, runs, types])
+  // A run with no sub-type step goes straight to the next waiting run, whose Confirm sits in the same place:
+  // a quick double tap must not type that run unseen.
+  const lastChoice = useRef(0)
+
   const confirmRun = confirmId ? runs.find(r => r.id === confirmId) : undefined
   const sub = confirmRun ? eff[confirmRun.id] ?? null : null
   if (confirmRun && label(sub) && sub && !subProblem(sub)) {
@@ -285,24 +297,46 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
       </View>
     )
   }
-  const waiting = runs.filter(r => r.needsType)  // store is newest first
-  if (waiting.length === 0) return null
-  const run = waiting[waiting.length - 1]        // oldest first
+  if (!run) return null
+  const choose = (typeId: string | null) => {
+    if (Date.now() - lastChoice.current < 800) return
+    lastChoice.current = Date.now()
+    setType([run.id], typeId)
+    if (typeId) setConfirmId(run.id)  // Unclassified has no sub-type → no step 2
+  }
+  const suggested = suggestion ? types.find(t => t.id === suggestion.typeId) : undefined
   return (
     <TouchableOpacity style={s.newRun} activeOpacity={0.8} onPress={() => router.push(`/run/${run.id}`)}>
       <View style={s.newRunKickerRow}>
-        <Text style={s.newRunKicker}>NEW RUN · NEEDS A TYPE</Text>
+        <Text style={s.newRunKicker}>{suggested ? 'NEW RUN · SUGGESTED TYPE' : 'NEW RUN · NEEDS A TYPE'}</Text>
         {waiting.length > 1 && <Text style={s.newRunBadge}>1 of {waiting.length}</Text>}
       </View>
       <Text style={s.newRunName} numberOfLines={1}>{run.name}</Text>
       <Text style={s.newRunMeta}>{fmtDate(run.date)} · {fmtDistance(run.distanceKm, UNIT)} · {fmtDuration(run.timeSec)}</Text>
+      {suggested && suggestion && (
+        <>
+          <View style={s.newRunTypeRow}>
+            <View style={[s.newRunDot, { backgroundColor: runTypeColor(suggested.hue) }]} />
+            <Text style={s.newRunType} numberOfLines={1}>{suggested.name}</Text>
+          </View>
+          <Text style={s.newRunReason} numberOfLines={1}>{suggestion.reason}</Text>
+        </>
+      )}
       <View style={s.newRunActions}>
-        <TouchableOpacity style={s.newRunBtn} onPress={() => pickRunType(run.name, undefined, typeId => {
-          setType([run.id], typeId)
-          if (typeId) setConfirmId(run.id)  // Unclassified has no sub-type → no step 2
-        })}>
-          <Text style={s.newRunBtnText}>Choose type ▾</Text>
-        </TouchableOpacity>
+        {suggested ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity style={s.newRunBtn} onPress={() => choose(suggested.id)}>
+              <Text style={s.newRunBtnText}>Confirm</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={buttons.outline} onPress={() => pickRunType(run.name, suggested.id, choose)}>
+              <Text style={buttons.outlineText}>Change</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity style={s.newRunBtn} onPress={() => pickRunType(run.name, undefined, choose)}>
+            <Text style={s.newRunBtnText}>Choose type ▾</Text>
+          </TouchableOpacity>
+        )}
         {waiting.length > 1 && (
           <TouchableOpacity hitSlop={8} onPress={() => router.navigate({ pathname: '/runs', params: { bulk: '1' } })}>
             <Text style={s.newRunLink}>Set all {waiting.length} ›</Text>
@@ -388,6 +422,10 @@ const s = StyleSheet.create({
   newRunSub:       { fontFamily: fonts.mono, fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: 4 },
   newRunName:      { fontFamily: fonts.body, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
   newRunMeta:      { fontFamily: fonts.mono, fontSize: 10, color: colors.textSecondary },
+  newRunTypeRow:   { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  newRunDot:       { width: 8, height: 8, borderRadius: 4 },
+  newRunType:      { fontFamily: fonts.body, fontSize: 15, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
+  newRunReason:    { fontFamily: fonts.body, fontSize: 11, color: colors.textSecondary },
   newRunActions:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 },
   newRunBtn:       { backgroundColor: colors.lime, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
   newRunBtnText:   { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink },
