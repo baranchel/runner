@@ -2,6 +2,7 @@
 // No React Native imports: `node src/healthkit/plan.check.ts` runs it. The plan itself comes from
 // modules/workout-plan (getPlan in native.ts).
 import { amount } from '../subtypes/subtypes.ts'
+import { parseIso } from './mapWorkout.ts'
 import type { Effort, Segment } from '../types/index.ts'
 
 export type Goal = { km: number } | { sec: number } | { open: true }
@@ -22,8 +23,13 @@ const TIME_TOL = 5      // s: a time goal counts as reached within ±5 s
 const DIST_TOL = 0.1    // a distance goal within ±10 % (step distance = the Watch's own, withStepKm; sample-based
                         // distance smears across steps and mostly fails this, so those runs stay guessed)
 const DIST_MIN = 0.025  // km: or ±25 m. Short sprints overshoot by 10–20 m (still moving when the step ends)
-const STEP_GAP = 30     // s/km: work paces further apart than this are fast vs easy
-const FLOAT = 120       // s/km: a recovery less than this slower than the fast steps is an easy rep (float)
+const LEVEL_GAP = 20    // s/km: sorted work paces jumping by this much or more start a new effort group
+const STEADY_MAX = 65   // s/km: with two groups, the slower is steady when within this of fast, else easy (Bar 2026-11-29)
+const WINDOW_DAYS = 56  // history: work steps of plan runs in the 8 weeks before the run
+const MIN_HISTORY = 10  // fewer history steps (or fewer than 3 groups) → the run's own paces decide
+const FLOAT = 120       // s/km: a recovery whose PLANNED pace is less than this slower than the fast steps is an easy
+                        // rep (float). Run pace isn't used: a jog sits right on this line, so one workout would flip
+                        // between "/ 90 s" and "90 s E" from run to run and split in the filter (RA-42 key)
 
 /** Plan → ordered steps as the Watch runs them: warm-up, each block's steps × iterations, cool-down. */
 export function unroll(plan: Plan): Planned[] {
@@ -45,9 +51,54 @@ const hits = (g: Goal, s: Segment) =>
   : 'sec' in g ? Math.abs(s.timeSec - g.sec) <= TIME_TOL
   : true
 const median = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2 }
+// a saved step reached its planned goal (same tolerances as hits())
+const reached = (s: Segment) => hits(s.goal!.km != null ? { km: s.goal!.km } : { sec: s.goal!.sec ?? 0 }, s)
 
-/** Effort per block step position: the plan's target pace, else the median pace actually run there. */
-function efforts(rec: Segment[], steps: Planned[]): Map<string, Effort> {
+interface Group { pace: number; effort: Effort; members: number[] }
+/** Paces → groups (sorted; a jump ≥ LEVEL_GAP starts a new one), fastest first, named by Bar's rule:
+ *  fastest = fast; 3+ groups → slowest easy, the rest steady; 2 groups → steady within STEADY_MAX of fast, else easy. */
+function namedGroups(paces: number[]): Group[] {
+  const gs: number[][] = []
+  for (const p of [...paces].sort((a, b) => a - b)) {
+    const g = gs[gs.length - 1]
+    if (g && p - g[g.length - 1] < LEVEL_GAP) g.push(p)
+    else gs.push([p])
+  }
+  return gs.map((members, i) => {
+    const pace = median(members)
+    const effort: Effort = i === 0 ? 'fast'
+      : gs.length === 2 ? (pace - median(gs[0]) <= STEADY_MAX ? 'steady' : 'easy')
+      : i === gs.length - 1 ? 'easy' : 'steady'
+    return { pace, effort, members }
+  })
+}
+
+/** Reference paces from history: only with ≥ MIN_HISTORY steps and all three levels, else null. */
+function refsFrom(history: number[]): Group[] | null {
+  if (history.length < MIN_HISTORY) return null
+  const gs = namedGroups(history)
+  return gs.length >= 3 ? gs : null
+}
+
+/** Work-step paces (s/km) of plan runs that started in the WINDOW_DAYS before `startedAt` (the run itself excluded).
+ *  Only steps that reached their goal: a rep cut short (the run's last step, the one allowed miss) isn't a real pace.
+ *  Only runs with 2+ work steps: a tempo / Z2 run done as a Watch workout isn't a workout pace.
+ *  ponytail: scans every run per call (O(n²) on a first import); index by date if imports get slow. */
+export function historyFor(runs: { startedAt: string | null; segments: Segment[] | null }[], startedAt: string | null): number[] {
+  if (!startedAt) return []
+  const end = parseIso(startedAt), start = end - WINDOW_DAYS * 86400e3
+  return runs.flatMap(r => {
+    const t = r.startedAt ? parseIso(r.startedAt) : NaN
+    const work = (r.segments ?? []).filter(s => s.goal?.kind === 'work')
+    return t >= start && t < end && work.length >= 2
+      ? work.filter(s => s.distanceKm > 0 && reached(s)).map(s => s.timeSec / s.distanceKm)
+      : []
+  })
+}
+
+/** Effort per block step position. Pace = the plan's target pace, else (work steps only) the median pace run there.
+ *  Work: the nearest reference pace from history (tie → the faster), else this run's own groups. */
+function efforts(rec: Segment[], steps: Planned[], history: number[]): Map<string, Effort> {
   const ran = new Map<string, number[]>()
   rec.forEach((s, i) => {
     const p = steps[i].pos
@@ -56,17 +107,20 @@ function efforts(rec: Segment[], steps: Planned[]): Map<string, Effort> {
   const pos = new Map<string, { kind: Kind; pace: number | null }>()
   for (const p of steps) if (p.pos && !pos.has(p.pos)) {
     const r = ran.get(p.pos)
-    pos.set(p.pos, { kind: p.kind, pace: p.paceSec ?? (r ? median(r) : null) })
+    pos.set(p.pos, { kind: p.kind, pace: p.paceSec ?? (r && p.kind === 'work' ? median(r) : null) })
   }
-  const wp = [...pos.values()].filter(x => x.kind === 'work' && x.pace != null).map(x => x.pace!).sort((a, b) => a - b)
-  let cut = Infinity, gap = STEP_GAP
-  for (let i = 1; i < wp.length; i++) if (wp[i] - wp[i - 1] > gap) { gap = wp[i] - wp[i - 1]; cut = wp[i - 1] }
-  const fast = wp.filter(p => p <= cut)
-  const fastPace = fast.length ? median(fast) : null
+  const work = [...pos.values()].filter(x => x.kind === 'work' && x.pace != null).map(x => x.pace!)
+  const refs = refsFrom(history)
+  const own = refs ? [] : namedGroups(work)
+  const level = (p: number): Effort => refs
+    ? refs.reduce((b, r) => (Math.abs(r.pace - p) < Math.abs(b.pace - p) ? r : b)).effort
+    : own.find(g => g.members.includes(p))!.effort
+  const fast = work.filter(p => level(p) === 'fast')
+  const fastPace = fast.length ? median(fast) : null  // no fast step → no float: a recovery beside steady work is rest
   const single = steps.filter(p => p.kind === 'work').length === 1
   const out = new Map<string, Effort>()
   for (const [k, x] of pos) out.set(k, x.kind === 'work'
-    ? (single ? 'steady' : x.pace != null && x.pace > cut ? 'easy' : 'fast')
+    ? (single ? 'steady' : x.pace == null ? 'fast' : level(x.pace))
     : x.pace != null && fastPace != null && x.pace - fastPace < FLOAT ? 'easy' : 'rest')
   return out
 }
@@ -77,16 +131,17 @@ function toSegment(s: Segment, p: Planned, effort: Effort): Segment {
   const type: Segment['type'] = effort === 'rest' ? 'rest' : effort === 'steady' ? 'main' : 'rep'
   // the plan's step kind, then the planned amount: "Work · 800 m", "Recovery · 90 s" (open goal: just the kind)
   const kind = p.kind === 'work' ? 'Work' : 'Recovery'
-  if ('open' in p.goal) return { ...s, type, label: kind }
+  if ('open' in p.goal) return { ...s, type, label: kind, goal: undefined }  // a backfill re-run drops an older goal
   // subProblem() allows km to 2 decimals and whole seconds only
   const amt = 'km' in p.goal ? { km: Math.round(p.goal.km * 100) / 100 } : { sec: Math.round(p.goal.sec) }
   const pace = p.paceSec && effort !== 'rest' ? { paceSec: Math.round(p.paceSec) } : {}
-  return { ...s, type, label: `${kind} · ${amount({ ...amt, effort })}`, goal: { ...amt, ...pace, effort, block: p.block! } }
+  return { ...s, type, label: `${kind} · ${amount({ ...amt, effort })}`, goal: { ...amt, ...pace, effort, kind: p.kind === 'work' ? 'work' : 'recovery', block: p.block! } }
 }
 
 /** Lay the plan over the recorded steps. Doesn't fit (more steps than planned, or 2+ finished steps
- *  missing their goal; the last recorded step is never checked) → the same array back, so RA-42 guesses. */
-export function applyPlan(segs: Segment[] | null, plan: Plan | null): Segment[] | null {
+ *  missing their goal; the last recorded step is never checked) → the same array back, so RA-42 guesses.
+ *  history = historyFor(runs, this run's startedAt): the work-step paces its efforts are judged against. */
+export function applyPlan(segs: Segment[] | null, plan: Plan | null, history: number[] = []): Segment[] | null {
   if (!segs || !plan) return segs
   // "Open" = time after the last step (stepSegments); it isn't a plan step
   const tail = segs.length > 0 && segs[segs.length - 1].label === 'Open' ? 1 : 0
@@ -98,6 +153,6 @@ export function applyPlan(segs: Segment[] | null, plan: Plan | null): Segment[] 
   let misses = 0
   for (let i = 0; i < rec.length - 1; i++) if (!hits(steps[i].goal, rec[i])) misses++
   if (misses > 1) return segs
-  const eff = efforts(rec, steps)
+  const eff = efforts(rec, steps, history)
   return [...rec.map((s, i) => toSegment(s, steps[i], eff.get(steps[i].pos ?? '') ?? 'rest')), ...segs.slice(rec.length)]
 }

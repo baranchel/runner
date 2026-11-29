@@ -7,13 +7,13 @@ import { useRunStore } from '../store/useRunStore'
 import { useProfileStore } from '../store/useProfileStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { pickNew, type Candidate } from './dedupe'
-import { mapWorkout, meters, needsType, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
+import { mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
 import { getPlan, getStepKm, hasPlanModule, hk } from './native'
-import { applyPlan } from './plan'
+import { applyPlan, historyFor } from './plan'
 import { needsHealthPrompt } from './permissions'
 
 const ANCHOR = 'healthkit_anchor'
-const PLAN_BACKFILL = 'plan_backfill_4'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps)
+const PLAN_BACKFILL = 'plan_backfill_5'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps; _5: Fast / Steady / Easy levels + goal.kind)
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
@@ -68,7 +68,9 @@ async function run(epoch: number): Promise<number> {
     start: r.startedAt ? Date.parse(r.startedAt) : null,
     end: r.startedAt ? Date.parse(r.startedAt) + r.timeSec * 1000 : null,
   }))
-  const todo = pickNew(cands, saved)
+  const todo = pickNew(cands, saved)  // oldest first: each run's effort history holds the runs before it
+  // effort levels: every saved run + each run imported below (a first import still judges a run by its own 8 weeks)
+  const past = useRunStore.getState().runs.map(r => ({ startedAt: r.startedAt, segments: r.segments }))
   const progress = (done: number) => listeners.forEach(cb => cb(done, todo.length))
 
   for (let i = 0; i < todo.length; i++) {
@@ -108,7 +110,8 @@ async function run(epoch: number): Promise<number> {
     // RA-40: the Watch's own step distances, then real step names / goals from its plan (each unchanged when missing)
     const [plan, kms] = (w.activities?.length ?? 0) >= 2 ? await Promise.all([getPlan(w.uuid), getStepKm(w.uuid)]) : [null, null]
     if (stale()) return 0
-    const segments = applyPlan(withStepKm(mapped.segments, kms), plan)
+    const segments = applyPlan(withStepKm(mapped.segments, kms), plan, historyFor(past, mapped.startedAt))
+    past.push({ startedAt: mapped.startedAt, segments })
     writeChange('runs', 'insert', { ...runToRow({ ...mapped, segments, needsType: needsType(mapped.startedAt, createdAt) }) })
     if ((i + 1) % PROGRESS_EVERY === 0) progress(i + 1)
   }
@@ -137,22 +140,29 @@ async function backfillPlans(stale: () => boolean) {
   if (backfilling || !hasPlanModule()) return
   backfilling = true
   try {
-    const todo = loadRuns().map(rowToRun).filter(r =>
-      r.source === 'apple_health' && (r.segments?.length ?? 0) >= 2)
+    const all = loadRuns().map(rowToRun)
+    // oldest first, so each run's effort history (the runs before it) already has its new levels
+    const todo = all.filter(r => r.source === 'apple_health' && (r.segments?.length ?? 0) >= 2)
+      .sort((a, b) => (a.startedAt ? parseIso(a.startedAt) : 0) - (b.startedAt ? parseIso(b.startedAt) : 0))
     let changed = 0, gotData = false
     for (const r of todo) {
       const [plan, kms] = await Promise.all([getPlan(r.healthkitUuid), getStepKm(r.healthkitUuid)])
       if (stale()) return
       if (plan || kms) gotData = true
       const real = withStepKm(r.segments, kms)
-      const segments = applyPlan(real, plan)
-      if (JSON.stringify(segments) !== JSON.stringify(r.segments)) { writeChange('runs', 'update', { id: r.id, segments }); changed++ }
+      const segments = applyPlan(real, plan, historyFor(all, r.startedAt))
+      if (canon(segments) !== canon(r.segments)) { writeChange('runs', 'update', { id: r.id, segments }); changed++ }
+      r.segments = segments  // the later runs' history sees the new levels
     }
     // nothing came back (iOS 16, failed queries) → try again next start
     if (todo.length === 0 || gotData) setMeta(PLAN_BACKFILL, '1')
     if (changed > 0) { useRunStore.getState().load(); syncNow() }
   } finally { backfilling = false }
 }
+
+// Postgres jsonb reorders object keys: compare with sorted keys, or every pulled run looks changed
+const canon = (v: unknown) => JSON.stringify(v, (_, x) =>
+  x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x)
 
 // Metadata is an untyped map on the native side: accept only a real { unit, quantity } (else no value, not NaN).
 const quantity = (v: unknown): Q | undefined =>

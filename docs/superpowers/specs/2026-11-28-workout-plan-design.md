@@ -51,7 +51,7 @@ Bar's backfill log showed step distances far off (a 400 m rep read 0.26 km, the 
 
 **Effort per step.** Decided per block step position, so every iteration agrees. A position's pace = its `paceSec` if the plan has one, else the median actual pace of that position's recorded steps.
 - Work steps: if the work paces split into two groups with a gap > 30 s/km, the faster group is **fast** and the slower is **easy**. Otherwise all are **fast**. A plan with only one work step makes it **steady**.
-- Recovery steps: **easy** when the pace is less than **120 s/km** slower than the fast steps (a float), otherwise **rest** (jog, walk, standing). Bar's plans will call floats "work" from now on; this handles older plans.
+- Recovery steps: **rest** (jog, walk, standing), unless the plan gives the recovery a target pace less than **120 s/km** slower than the fast steps → **easy** (a float). The pace actually run is not used (2026-11-29): a jog recovery sits near that line, so the same workout would flip between `6 × 800 m / 90 s` and `6 × (800 m F / 90 s E)` from run to run and split in the RA-42 filter. Bar's plans call floats "work".
 - Warm-up / cool-down: no effort (dropped from sub-types as today).
 
 **Result per segment** (plan fits):
@@ -94,7 +94,7 @@ Once, after `importNewRuns`, guarded by meta flag `plan_backfill_2` (renamed whe
 
 ## Testing
 
-- `node src/healthkit/plan.check.ts`: unroll (warm-up + 2 blocks + cool-down), clean fit, one miss fits, two misses don't, stopped early, too many steps, open goal, fast/easy split, recovery float (< 120 s/km) vs jog, pace-range midpoint handled upstream (paceSec passed through).
+- `node src/healthkit/plan.check.ts`: unroll (warm-up + 2 blocks + cool-down), clean fit, one miss fits, two misses don't, stopped early, too many steps, open goal, fast/easy split, recovery = rest unless a planned float pace, pace-range midpoint handled upstream (paceSec passed through).
 - `node src/subtypes/subtypes.check.ts`: new cases for detection from goals (time reps 5 × 4′ / 1′, distance reps with paceSec, 250 m not rounded, stopped early keeps planned reps, single steady goal, fast/easy block label).
 - `tsc`.
 - Device (after the new dev build): the 4′/1′ run, the 22-step run from 2026-11-09 and the 9-step run from 2026-11-24 (same plan id). Check whether each run's plan matches that day's workout (snapshot) or the current one. Either way the fit check protects mismatches.

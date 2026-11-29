@@ -12,7 +12,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar works on Windows (no Mac), tests on his iPhone via Expo Go / EAS dev build. Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2026-11-27)
+## Next session: start here (updated 2026-11-29)
 
 ### Current stage
 
@@ -22,9 +22,15 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **RA-24 white flash on logout:** no longer happens; Bar handles the ticket.
 - **Git note:** Bar's `git pull` rebases by default. To bring `main` into a pushed branch use `git pull --no-rebase origin main`; never `--amend` a pushed commit.
 - **RA-42 Run Sub-Type (`feature/run-sub-type`):** merged to `main` 2026-11-28 (PR #30); SQLite is **v10**.
-- **Jira open:** RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-45 Smart Insights (+ tab-restructure idea), RA-35 Search, RA-15 auto-suggest type, RA-6 units, RA-40 real step names (implemented, device test pending).
+- **RA-40 Real Interval Step Names (`feature/step-names`):** merged to `main` 2026-11-29, device-checked (63 of 64 interval runs fit their plan).
+- **Effort levels (`feature/effort-levels`):** done 2026-11-29, committed and pushed; PR to `main` next. Not device-tested on purpose: Bar checks it on future Watch-plan runs (details in the bullet under RA-42 below).
+- **Jira open:** RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-35 Search, RA-15 auto-suggest type, RA-17 sub-filters / Group by, RA-23 targets, RA-6 units.
 
-### Next task (Bar chose 2026-11-27): tab restructure
+### Next task (Bar chose 2026-11-29): RA-15 Auto-suggest run type
+
+Branch `feature/auto-type` from `main` after the effort-levels PR is merged (`npm install` after switching). Brainstorm first. Idea: the Dashboard New run card suggests a type (Confirm / Change) instead of asking from scratch, learning from Bar's past choices. Reuses `pickRunType()`, the New run card, `src/facts/`; strong new signals: Watch plan steps (`goal.kind`, efforts) and sub-types. Earlier note: RA-15 = small on-device classifier on `src/facts/`; past-runs backfill undecided. FastAPI `POST /suggest-type` is the Phase 2 option (decide in the brainstorm).
+
+### Done: tab restructure (Bar chose 2026-11-27)
 
 Brainstorm first (mockups, no code, no branch needed), then branch `feature/tab-layout` from `main` after the RA-22 PR is merged (it edits `dashboard.tsx` again). Then **RA-45 Smart Insights**. Idea in RA-45: Insights = insights only · Dashboard = health data + basic running · Running = extended running + last runs · More replaces You. It decides where the RA-29 cards, the Dashboard cards (New run, shoe alerts) and RA-44's tour go, so it's best settled before more Dashboard work.
 
@@ -59,6 +65,7 @@ Brainstorm done with Bar; spec `docs/superpowers/specs/2026-11-28-run-sub-type-d
 - **Device test round 1b:** warm-up / cool-down counted on tempo runs. Fix: main set = steps between a slow first/last work step (> 15 s/km slower than the middle); one main step → its own distance/time (`6 km`, `20′`) instead of the run total. Runs without Watch steps still use the total (no way to see the warm-up).
 - Pre-existing: `src/utils/compare.check.ts` can't run under plain node (extension-less import) — untouched.
 - **Migration ran** (Bar, 2026-11-28). JS only, no rebuild. Device test checklist = plan Task 9 Step 2 (full list given in chat 2026-11-28: detection, New run card, sheet, Run Detail, All runs, sync). Jira RA-42 description rewritten 2026-11-28 (Bar approved).
+- **Effort levels (`feature/effort-levels`, 2026-11-29): done, committed; tested on future runs (Bar has few plan runs to check now).** Spec `docs/superpowers/specs/2026-11-29-effort-levels-design.md`, plan `docs/superpowers/plans/2026-11-29-effort-levels.md`. Watch-plan work steps get Fast / Steady / Easy against the work steps of the 8 weeks before the run (else Bar's own-pace rule); recoveries are Rest unless the plan sets a float pace. Backfill flag `plan_backfill_5` re-runs once on the next app start (dev build with the WorkoutPlan module, no new build needed). Starting values to tune on device: 20 s/km group jump, 65 s/km steady line, 56 days, 10 steps. Known: without history, a run of 400 m @ 3:45 + 200 m @ 3:20 splits into Steady + Fast (25 s/km apart); with history both are Fast. Tuning risk (review 2026-11-29): 8 weeks of reps at many paces can chain into one wide group (20 s/km jumps get filled in), so a 5:00 rep could read Steady, or refs never form; if so, use one median pace per run per step position instead of every segment. Device test: a run whose sub-type was already saved (Confirm / Save) keeps its old efforts (`F / F`), so the filter can show two sub-types for one workout; reset those in the sub-type sheet. Known race: a pull-to-refresh import while the first backfill is still running judges that new run on its own paces until the next login.
 - **RA-40 Real Interval Step Names (`feature/step-names`, 2026-11-28): implemented, not committed, not device-tested.** Spec `docs/superpowers/specs/2026-11-28-workout-plan-design.md`, plan `docs/superpowers/plans/2026-11-28-workout-plan.md`. Bar must run `eas build --profile development --platform ios` (new native module `modules/workout-plan`), then plan Task 5 Steps 2–3 (device test; also answers whether the plan is a snapshot or the saved workout's current version). Step labels = kind · planned amount ("Work · 800 m", "Recovery · 90 s"), Warm-up / Cool-down (Bar 2026-11-29). 2026-11-29: Bar's log showed sample-based step distances are smeared (400 m rep → 0.26 km), so most plans didn't fit → added `getStepKm` (Watch's own step distance) to the module + `withStepKm`; fit back to ±10 %; backfill flag `plan_backfill_3`. **Needs another EAS dev build.** Built and checked on Bar's phone 2026-11-29: 63 of 64 interval runs fit their plan (after a ±25 m floor for short sprints); 2025-12-06 stays guessed (a real skip). Temp log removed. Then: step name columns widen to the name; target paces come from the plan steps first (a saved pre-RA-40 sub-type or no type no longer hides them); an open step no longer drops every goal of its plan (backfill flag `plan_backfill_4`). Review fixes: a run ending in the "Open" segment must match the plan's full step count; distance recovery goes to the Builder tab; more than 50 reps → guess instead of a sub-type; Run detail Target pace uses the effective sub-type (saved ?? detected). Jira RA-40 update: draft first, post after Bar approves.
 
 ### Done: RA-45 Smart Insights — `feature/smart-insights` (merged 2026-11-28, device-tested OK)

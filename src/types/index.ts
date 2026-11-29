@@ -12,8 +12,9 @@ export interface Segment {
   timeSec: number
   avgHr: number | null
   /** RA-40: the planned goal of a Watch workout step (from its WorkoutKit plan); absent = no plan / open goal.
-   *  block = [blockIndex, iteration, iterations, stepsPerIteration]. */
-  goal?: { km?: number; sec?: number; paceSec?: number; effort: Effort; block: [number, number, number, number] }
+   *  block = [blockIndex, iteration, iterations, stepsPerIteration]; kind = the plan step's purpose
+   *  (absent on runs saved before effort levels, until the plan backfill rewrites them). */
+  goal?: { km?: number; sec?: number; paceSec?: number; effort: Effort; kind?: 'work' | 'recovery'; block: [number, number, number, number] }
 }
 
 export interface Split {
