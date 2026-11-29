@@ -11,7 +11,7 @@ const UNIT = 'km' as const
 
 const ROW_H = 54
 const HEADER_H = 38
-const PINNED_W = 128
+const PINNED_MIN_W = 128  // the name column grows to the longest step name ("Recovery · 3′30″")
 // scrollable metric columns
 const COL = { dist: 92, time: 80, pace: 108, hr: 112 }
 
@@ -130,10 +130,10 @@ const s = StyleSheet.create({
   tableRow:  { flexDirection: 'row' },
   scrollArea:{ flex: 1 },
 
-  pinRow:    { width: PINNED_W, height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 10 },
+  pinRow:    { minWidth: PINNED_MIN_W, height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 10 },
   idx:       { fontFamily: fonts.mono, fontSize: 14, color: colors.textMuted, width: 22 },
   dot:       { width: 8, height: 8, borderRadius: 4 },
-  name:      { fontFamily: fonts.body, fontSize: 13, flexShrink: 1 },
+  name:      { fontFamily: fonts.body, fontSize: 13 },
 
   metricRow: { flexDirection: 'row', alignItems: 'center', height: ROW_H },
   hdr:       { fontFamily: fonts.body, fontSize: 12, color: colors.textDim, paddingRight: 18 },

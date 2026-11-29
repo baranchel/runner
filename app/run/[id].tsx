@@ -222,10 +222,11 @@ function ChartsSection({ run, typeColor, unit }: { run: Run; typeColor: string; 
 }
 
 // ─── Target pace (RA-42) ─────────────────────────────────────────────────────
-// Only when the saved sub-type has target paces and the run has Watch steps to compare against.
+// Only when the effective sub-type (saved ?? detected) has target paces and the run has Watch steps to compare against.
 
 function TargetSection({ run }: { run: Run }) {
-  const rows = targetVsActual(run.subType, run.segments)
+  const eff = useEffectiveSubTypes()
+  const rows = targetVsActual(eff[run.id] ?? null, run.segments)
   if (rows.length === 0) return null
   return (
     <View>
@@ -238,7 +239,7 @@ function TargetSection({ run }: { run: Run }) {
           <View key={r.n} style={s.targetRow}>
             <Text style={s.targetCell}>{r.n}</Text>
             <Text style={s.targetCell}>{fmtPace(r.target, UNIT)}</Text>
-            <Text style={[s.targetCell, r.actual <= r.target && { color: colors.lime }]}>{fmtPace(r.actual, UNIT)}</Text>
+            <Text style={s.targetCell}>{fmtPace(r.actual, UNIT)}</Text>
           </View>
         ))}
       </View>

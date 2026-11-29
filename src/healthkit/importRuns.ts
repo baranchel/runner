@@ -1,17 +1,19 @@
 // HealthKit → local DB. Read-only on the Health side. Rows are insert-if-missing,
 // so a re-import never touches the user's type, needs_type, notes or edits.
-import { runToRow } from '../db/merge'
-import { getEpoch, getMeta, setMeta, writeChange } from '../db/queries'
+import { rowToRun, runToRow } from '../db/merge'
+import { getEpoch, getMeta, loadRuns, setMeta, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { useRunStore } from '../store/useRunStore'
 import { useProfileStore } from '../store/useProfileStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { pickNew, type Candidate } from './dedupe'
-import { mapWorkout, meters, needsType, seconds, type Q, type Sample } from './mapWorkout'
-import { hk } from './native'
+import { mapWorkout, meters, needsType, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
+import { getPlan, getStepKm, hasPlanModule, hk } from './native'
+import { applyPlan } from './plan'
 import { needsHealthPrompt } from './permissions'
 
 const ANCHOR = 'healthkit_anchor'
+const PLAN_BACKFILL = 'plan_backfill_4'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps)
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
@@ -103,7 +105,11 @@ async function run(epoch: number): Promise<number> {
       },
       toSamples(hr), toSamples(own(dist)), toSamples(own(steps)),
     )
-    writeChange('runs', 'insert', { ...runToRow({ ...mapped, needsType: needsType(mapped.startedAt, createdAt) }) })
+    // RA-40: the Watch's own step distances, then real step names / goals from its plan (each unchanged when missing)
+    const [plan, kms] = (w.activities?.length ?? 0) >= 2 ? await Promise.all([getPlan(w.uuid), getStepKm(w.uuid)]) : [null, null]
+    if (stale()) return 0
+    const segments = applyPlan(withStepKm(mapped.segments, kms), plan)
+    writeChange('runs', 'insert', { ...runToRow({ ...mapped, segments, needsType: needsType(mapped.startedAt, createdAt) }) })
     if ((i + 1) % PROGRESS_EVERY === 0) progress(i + 1)
   }
   progress(todo.length)
@@ -117,7 +123,35 @@ async function run(epoch: number): Promise<number> {
     useProfileStore.getState().bumpAutoHrMax(useRunStore.getState().runs)
     syncNow()
   }
+  if (!getMeta(PLAN_BACKFILL)) backfillPlans(stale).catch(e => console.warn('[healthkit] plan backfill failed', e))
   return todo.length
+}
+
+/** RA-40, once per login: Watch step distances and plans for runs saved before this feature. Only segments change (HealthKit-derived);
+ *  type, notes, shoe, edits and the saved sub-type aren't written. Interrupted → runs again next start.
+ *  The flag lives in sync_state, which clearAll() wipes on logout, so it is per login (the next login runs it again).
+ *  Not awaited by run(); `backfilling` keeps a second one from starting. */
+let backfilling = false
+async function backfillPlans(stale: () => boolean) {
+  // Expo Go / a build without getStepKm: nothing to read. Don't set the flag, so the new build still runs it.
+  if (backfilling || !hasPlanModule()) return
+  backfilling = true
+  try {
+    const todo = loadRuns().map(rowToRun).filter(r =>
+      r.source === 'apple_health' && (r.segments?.length ?? 0) >= 2)
+    let changed = 0, gotData = false
+    for (const r of todo) {
+      const [plan, kms] = await Promise.all([getPlan(r.healthkitUuid), getStepKm(r.healthkitUuid)])
+      if (stale()) return
+      if (plan || kms) gotData = true
+      const real = withStepKm(r.segments, kms)
+      const segments = applyPlan(real, plan)
+      if (JSON.stringify(segments) !== JSON.stringify(r.segments)) { writeChange('runs', 'update', { id: r.id, segments }); changed++ }
+    }
+    // nothing came back (iOS 16, failed queries) → try again next start
+    if (todo.length === 0 || gotData) setMeta(PLAN_BACKFILL, '1')
+    if (changed > 0) { useRunStore.getState().load(); syncNow() }
+  } finally { backfilling = false }
 }
 
 // Metadata is an untyped map on the native side: accept only a real { unit, quantity } (else no value, not NaN).

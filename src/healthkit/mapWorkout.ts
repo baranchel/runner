@@ -189,15 +189,29 @@ function stepSegments(w: WorkoutInput, dist: Sample[], hr: Sample[]): Segment[] 
     distanceKm: Math.round(distIn(dist, r.from, r.to)) / 1000,
     avgHr: meanHr(hr, r.from, r.to),
   }))
-  // Split the steps' paces at the biggest jump: everything at or below it is the fast group.
+  return typeByPace(segs.map(s => ({ type: 'main' as const, ...s })))
+}
+
+/** Colour steps by pace: split the paces at the biggest jump, everything at or below it is the fast group. */
+function typeByPace(segs: Segment[]): Segment[] {
   const paces = segs.filter(s => s.label !== 'Open' && s.distanceKm > 0).map(s => s.timeSec / s.distanceKm).sort((a, b) => a - b)
   let cut = Infinity, gap = STEP_GAP
   for (let i = 1; i < paces.length; i++) if (paces[i] - paces[i - 1] > gap) { gap = paces[i] - paces[i - 1]; cut = paces[i - 1] }
   return segs.map(s => {
     const pace = s.distanceKm > 0 ? s.timeSec / s.distanceKm : Infinity
     const type: Segment['type'] = s.label === 'Open' || pace > cut ? 'rest' : cut === Infinity ? 'main' : 'rep'
-    return { type, ...s }
+    return { ...s, type }
   })
+}
+
+/** The Watch's own distance per step (getStepKm, in step order) replaces the sample-based one. Sample distance
+ *  smears across steps (a 400 m rep read 0.26 km, the jog after it 0.41 km), the Watch's is what Fitness shows.
+ *  The "Open" tail keeps its sample distance. Wrong count / no data → unchanged. Types are re-done by pace. */
+export function withStepKm(segs: Segment[] | null, kms: number[] | null): Segment[] | null {
+  if (!segs || !kms) return segs
+  const steps = segs.length - (segs[segs.length - 1]?.label === 'Open' ? 1 : 0)
+  if (kms.length !== steps) return segs
+  return typeByPace(segs.map((s, i) => i < steps ? { ...s, distanceKm: Math.round(kms[i] * 1000) / 1000 } : s))
 }
 
 // Fitness truncates whole numbers (14.65 m → 14 m, 19.6° → 19°, 1:04:06.7 → 1:04:06); we do the same.

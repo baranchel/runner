@@ -1,7 +1,7 @@
 // Run: node src/subtypes/subtypes.check.ts
 import type { Run, Segment, SubType } from '../types/index.ts'
 import {
-  NONE, PRESETS, compress, defaultFor, detect, effectiveAll, inUse, key, label, repsSub, roundKm,
+  NONE, PRESETS, compress, defaultFor, detect, effectiveAll, fromGoals, inUse, key, label, repsSub, roundKm,
   singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual,
 } from './subtypes.ts'
 
@@ -101,6 +101,11 @@ const done = [seg('rest', 1, 400), seg('rep', 0.8, 176), seg('rest', 0.2, 90), s
 eq(targetVsActual(paced, done), [{ n: 1, target: 225, actual: 220 }, { n: 2, target: 225, actual: 230 }], 'reps matched in order')
 eq(targetVsActual(def6, done), [], 'no pace set → no rows')
 eq(targetVsActual(paced, null), [], 'no Watch steps → no rows')
+// RA-40: plan target paces on the steps beat a saved sub-type without paces
+const g = (paceSec: number) => ({ km: 0.8, paceSec, effort: 'fast' as const, block: [0, 0, 2, 2] as [number, number, number, number] })
+const planned = [{ ...seg('rep', 0.8, 176), goal: g(225) }, seg('rest', 0.2, 90), { ...seg('rep', 0.81, 186), goal: g(225) }]
+eq(targetVsActual(def6, planned), [{ n: 1, target: 225, actual: 220 }, { n: 2, target: 225, actual: 230 }], 'plan paces win over a saved sub-type')
+eq(targetVsActual(null, planned).length, 2, 'plan paces need no sub-type')
 
 // ─── review fixes: tolerant repeats, time reps, edge trim, all-steady, slow types, labels, validation ───
 const wr = (n: number, rests: number[], km = 0.812, sec = 180) => {  // n reps, rests between them
@@ -179,5 +184,36 @@ eq(label(detect(run({ distanceKm: 7.9, segments: [seg('rest', 2, 660), seg('rep'
   '20′', 'timed tempo (20:00, 4.62 km) → 20′')
 eq(label(detect(run({ distanceKm: 8, segments: [seg('main', 3, 840), seg('main', 5, 1395)] }), null)),
   '8 km', 'steady steps at one pace, no warm-up → whole run')
+
+// ─── RA-40: sub-type from plan goals ───
+type G = NonNullable<Segment['goal']>
+const gseg = (goal: G, km = 0.8, sec = 180): Segment => ({ type: goal.effort === 'rest' ? 'rest' : 'rep', label: 'x', distanceKm: km, timeSec: sec, avgHr: null, goal })
+const warm: Segment = { type: 'warmup', label: 'Warm-up', distanceKm: 2, timeSec: 600, avgHr: null }
+const plan800 = (its: number, done = its) => [warm, ...Array.from({ length: done }, (_, it) => [
+  gseg({ km: 0.8, paceSec: 225, effort: 'fast', block: [0, it, its, 2] }),
+  gseg({ sec: 90, effort: 'rest', block: [0, it, its, 2] }, 0.2, 90)]).flat()]
+eq(label(detect(run({ segments: plan800(6) }), null)), '6 × 800 m @ 3:45 / 90 s', 'goals: distance reps with pace')
+eq(label(detect(run({ segments: plan800(6, 2) }), null)), '6 × 800 m @ 3:45 / 90 s', 'goals: stopped early keeps planned reps')
+const plan41 = Array.from({ length: 5 }, (_, it) => [
+  gseg({ sec: 240, effort: 'fast', block: [0, it, 5, 2] }, 0.75, 240),
+  gseg({ sec: 60, effort: 'rest', block: [0, it, 5, 2] }, 0.15, 60)]).flat()
+eq(label(detect(run({ segments: plan41 }), null)), '5 × 4′ / 1′', 'goals: time reps')
+eq(label(fromGoals([gseg({ km: 0.25, effort: 'fast', block: [0, 0, 2, 1] }), gseg({ km: 0.25, effort: 'fast', block: [0, 1, 2, 1] })])),
+  '2 × 250 m', 'goals: 250 m not rounded')
+eq(detect(run({ segments: [warm, gseg({ km: 6, effort: 'steady', block: [0, 0, 1, 1] }, 6, 1500)] }), null),
+  singleSub({ km: 6 }), 'goals: single steady step')
+eq(label(fromGoals([0, 1, 2].flatMap(it => [
+  gseg({ km: 1, effort: 'fast', block: [0, it, 3, 2] }), gseg({ km: 1, effort: 'easy', block: [0, it, 3, 2] })]))),
+  '3 × (1 km F / 1 km E)', 'goals: fast / easy block')
+eq(fromGoals([gseg({ km: 0.8, effort: 'fast', block: [0, 0, 6, 2] })]), null, 'goals: incomplete first iteration → guess')
+eq(fromGoals(null), null, 'no segments')
+eq(fromGoals([gseg({ km: 0.2, effort: 'fast', block: [0, 0, 51, 1] })]), null, 'goals: more than 50 reps → guess')
+const twoB = fromGoals([
+  gseg({ km: 0.4, effort: 'fast', block: [0, 0, 2, 2] }), gseg({ sec: 60, effort: 'rest', block: [0, 0, 2, 2] }),
+  gseg({ km: 0.4, effort: 'fast', block: [0, 1, 2, 2] }), gseg({ sec: 60, effort: 'rest', block: [0, 1, 2, 2] }),
+  gseg({ km: 0.2, effort: 'fast', block: [1, 0, 2, 2] }), gseg({ sec: 60, effort: 'rest', block: [1, 0, 2, 2] })])
+eq(twoB!.blocks.map(b => b.reps), [2, 2], 'goals: two blocks')
+eq(label(twoB), '2 × 400 m / 1′ + 2 × 200 m / 1′', 'goals: two blocks label')
+eq(tabFor({ blocks: [{ reps: 6, steps: [{ km: 0.8, effort: 'fast' }, { km: 0.2, effort: 'rest' }] }] }), 'builder', 'distance recovery → builder')
 
 console.log('subtypes.check: all passed')

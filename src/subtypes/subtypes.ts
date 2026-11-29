@@ -180,9 +180,30 @@ function singleOf(km: number, t: number): SubType {
   return singleSub({ km: roundKm(km) })
 }
 
+/** RA-40: segments carrying plan goals → the planned sub-type, exact (no rounding). One block per plan block,
+ *  steps = its first iteration, reps = the planned iterations (a run stopped early still groups with its workout).
+ *  null = no goals, or the first iteration is incomplete → detect() guesses.
+ *  ponytail: a run stopped before a later block starts loses that block; store the whole plan if that matters. */
+export function fromGoals(segs: Segment[] | null): SubType | null {
+  const gs = (segs ?? []).flatMap(s => (s.goal ? [s.goal] : []))
+  if (gs.length === 0) return null
+  const blocks: SubBlock[] = []
+  for (const b of [...new Set(gs.map(g => g.block[0]))]) {
+    const first = gs.filter(g => g.block[0] === b && g.block[1] === 0)
+    if (first.length === 0 || first.length !== first[0].block[3] || first[0].block[2] > 50) return null  // subProblem allows 1–50 reps
+    blocks.push({
+      reps: first[0].block[2],
+      steps: first.map(g => ({ ...(g.km != null ? { km: g.km } : { sec: g.sec }), effort: g.effort, ...(g.paceSec ? { paceSec: g.paceSec } : {}) })),
+    })
+  }
+  return { blocks }
+}
+
 /** What the app guesses for a run (never saved by itself). typeDefault = defaultFor(runs, run.typeId). */
 export function detect(run: Run, typeDefault: SubType | null): SubType | null {
   if (!run.typeId || run.distanceKm < 1) return null
+  const planned = fromGoals(run.segments)
+  if (planned) return planned
   const steps = run.segments ? rawSteps(run.segments) : []
   // the main set: warm-up / cool-down never count. Slow end steps are already gone (rawSteps); a first / last
   // work step much slower than the main set (> 15 s/km) is a warm-up / cool-down recorded as work.
@@ -249,7 +270,7 @@ export function tabFor(sub: SubType | null): Tab {
   const b = sub?.blocks
   if (!b || b.length === 0 || (b.length === 1 && b[0].reps === 1 && b[0].steps.length === 1 && b[0].steps[0].effort === 'steady')) return 'single'
   const st = b[0].steps
-  if (b.length === 1 && st[0].effort === 'fast' && (st.length === 1 || (st.length === 2 && st[1].effort === 'rest'))) return 'reps'
+  if (b.length === 1 && st[0].effort === 'fast' && (st.length === 1 || (st.length === 2 && st[1].effort === 'rest' && st[1].sec != null))) return 'reps'
   return 'builder'
 }
 
@@ -271,6 +292,9 @@ export function subProblem(sub: SubType): string | null {
 
 /** Target pace vs what was run, per work step that has a target. Work steps matched to Watch steps in order. */
 export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n: number; target: number; actual: number }[] {
+  // RA-40: the Watch plan's own target paces win (also when a sub-type saved before RA-40, or no type, has none)
+  const plan = (segs ?? []).filter(g => g.goal?.paceSec && g.type !== 'rest' && g.distanceKm > 0)
+  if (plan.length > 0) return plan.map((g, i) => ({ n: i + 1, target: g.goal!.paceSec!, actual: Math.round(g.timeSec / g.distanceKm) }))
   if (!sub || !segs) return []
   const planned = sub.blocks.flatMap(b => Array.from({ length: b.reps }, () => b.steps).flat()).filter(s => s.effort !== 'rest')
   let done = segs.filter(g => (g.type === 'rep' || g.type === 'main') && g.distanceKm > 0)
