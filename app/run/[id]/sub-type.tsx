@@ -48,7 +48,7 @@ function formsFrom(sub: SubType | null, runKm: number) {
       : { amt: toField({ km: roundKm(runKm) }), pace: '' },
     builder: sub?.blocks.length
       ? sub.blocks.map(x => ({ reps: String(x.reps), steps: x.steps.map(toFStep) }))
-      : [{ reps: '1', steps: [toFStep({ km: 1, effort: 'fast' })] }],
+      : [{ reps: '1', steps: [toFStep({ km: 1, effort: 'work' })] }],
   }
 }
 
@@ -174,7 +174,7 @@ export default function SubTypeSheet() {
           </View>
         ))}
         {tab === 'builder' && (
-          <TouchableOpacity onPress={() => set({ builder: [...builder, { reps: '1', steps: [toFStep({ km: 1, effort: 'fast' })] }] })}>
+          <TouchableOpacity onPress={() => set({ builder: [...builder, { reps: '1', steps: [toFStep({ km: 1, effort: 'work' })] }] })}>
             <Text style={s.add}>+ Block</Text>
           </TouchableOpacity>
         )}

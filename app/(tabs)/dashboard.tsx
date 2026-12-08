@@ -11,7 +11,7 @@ import { suggestType } from '../../src/autotype/suggest'
 import { cardLevel, displayName, shoeDistance } from '../../src/shoes/shoes'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
-import { blockLabels, defaultFor, detect, label, subProblem } from '../../src/subtypes/subtypes'
+import { blockLabels, defaultFor, detect, isFartlek, label, subProblem } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../src/utils/stats'
@@ -272,9 +272,10 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   // One tap: the blocks the run would get once it has the suggested type, so Confirm saves both.
   const blocks = useMemo(() => {
     if (!run || !suggestion) return null
-    const sub = detect({ ...run, typeId: suggestion.typeId }, defaultFor(runs, suggestion.typeId))
+    const fartlek = isFartlek(types.find(t => t.id === suggestion.typeId)?.name)
+    const sub = detect({ ...run, typeId: suggestion.typeId }, defaultFor(runs, suggestion.typeId), fartlek)
     return sub && label(sub) && !subProblem(sub) ? sub : null
-  }, [run, runs, suggestion])
+  }, [run, runs, suggestion, types])
   // A run with no sub-type step goes straight to the next waiting run, whose Confirm sits in the same place:
   // a quick double tap must not type that run unseen.
   const lastChoice = useRef(0)
