@@ -1,7 +1,7 @@
 // Run: node src/subtypes/subtypes.check.ts
 import type { Run, Segment, SubType } from '../types/index.ts'
 import {
-  NONE, PRESETS, compress, defaultFor, detect, effectiveAll, fromGoals, inUse, key, label, repsSub, roundKm,
+  NONE, PRESETS, blockLabels, compress, defaultFor, detect, effectiveAll, fromGoals, inUse, key, label, repsSub, roundKm,
   singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual,
 } from './subtypes.ts'
 
@@ -35,6 +35,9 @@ eq(label(fartlek), '5 × (2′ F / 1′ S / 1′ E)', 'fartlek')
 eq(label({ blocks: [{ reps: 1, steps: [{ sec: 150, effort: 'fast' }, r(45)] }] }), '2′30″ / 45 s', 'minutes + seconds')
 eq(label({ blocks: [...repsSub(4, { km: 0.4 }, undefined, 60).blocks, ...singleSub({ km: 2 }).blocks] }),
   '4 × 400 m / 1′ + 2 km', 'two blocks')
+eq(blockLabels({ blocks: [...repsSub(4, { km: 0.4 }, undefined, 60).blocks, ...singleSub({ km: 2 }).blocks] }),
+  ['4 × 400 m / 1′', '2 km'], 'one label per block')
+eq(blockLabels(NONE), [], 'none has no block labels')
 eq(label(NONE), null, 'none has no label')
 eq(label(null), null, 'null has no label')
 
@@ -98,14 +101,16 @@ eq(PRESETS.every(p => subProblem(p) === null && label(p) !== null), true, 'prese
 // ─── target vs actual ───
 const paced = repsSub(2, { km: 0.8 }, 225, 90)
 const done = [seg('rest', 1, 400), seg('rep', 0.8, 176), seg('rest', 0.2, 90), seg('rep', 0.8, 184)]
-eq(targetVsActual(paced, done), [{ n: 1, target: 225, actual: 220 }, { n: 2, target: 225, actual: 230 }], 'reps matched in order')
+eq(targetVsActual(paced, done), [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 230 }], 'reps matched in order')
 eq(targetVsActual(def6, done), [], 'no pace set → no rows')
 eq(targetVsActual(paced, null), [], 'no Watch steps → no rows')
 // RA-40: plan target paces on the steps beat a saved sub-type without paces
 const g = (paceSec: number) => ({ km: 0.8, paceSec, effort: 'fast' as const, block: [0, 0, 2, 2] as [number, number, number, number] })
 const planned = [{ ...seg('rep', 0.8, 176), goal: g(225) }, seg('rest', 0.2, 90), { ...seg('rep', 0.81, 186), goal: g(225) }]
-eq(targetVsActual(def6, planned), [{ n: 1, target: 225, actual: 220 }, { n: 2, target: 225, actual: 230 }], 'plan paces win over a saved sub-type')
+eq(targetVsActual(def6, planned), [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 230 }], 'plan paces win over a saved sub-type')
 eq(targetVsActual(null, planned).length, 2, 'plan paces need no sub-type')
+const mixed = [{ ...seg('rep', 0.8, 176), goal: g(225) }, { ...seg('rep', 0.4, 82), goal: { ...g(210), km: 0.4 } }, { ...seg('rep', 0.81, 200), goal: { ...g(240), km: undefined, sec: 200 } }]
+eq(targetVsActual(null, mixed).map(r => r.name), ['800 m', '400 m', '3′20″'], 'rows named by the planned step')
 
 // ─── review fixes: tolerant repeats, time reps, edge trim, all-steady, slow types, labels, validation ───
 const wr = (n: number, rests: number[], km = 0.812, sec = 180) => {  // n reps, rests between them
@@ -152,7 +157,7 @@ eq(stepsFromSegments([seg('rep', 0, 60), seg('rep', 0.8, 180), seg('rest', 0.02,
 // ─── final review: target rows vs trimmed Watch steps, tabFor effort, timed reps by duration ───
 const tgt = repsSub(3, { km: 0.8 }, 225, 90)
 const reps3w = (): Segment[] => [seg('rep', 0.8, 176), seg('rest', 0.02, 90), seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 184)]
-const expectRows = [{ n: 1, target: 225, actual: 220 }, { n: 2, target: 225, actual: 225 }, { n: 3, target: 225, actual: 230 }]
+const expectRows = [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 225 }, { n: 3, name: '800 m', target: 225, actual: 230 }]
 eq(targetVsActual(tgt, [seg('rest', 2, 600), ...reps3w(), seg('rest', 1.5, 500)]), expectRows, 'warm-up/cool-down typed rest')
 eq(targetVsActual(tgt, [seg('rep', 2, 600), seg('rest', 0.02, 90), ...reps3w(), seg('rest', 0.02, 90), seg('rep', 1.5, 495)]), expectRows, 'slow warm-up/cool-down typed rep')
 eq(tabFor(repsSub(5, { km: 1 }, undefined, 90)), 'reps', 'fast reps tab')
@@ -214,6 +219,17 @@ const twoB = fromGoals([
   gseg({ km: 0.2, effort: 'fast', block: [1, 0, 2, 2] }), gseg({ sec: 60, effort: 'rest', block: [1, 0, 2, 2] })])
 eq(twoB!.blocks.map(b => b.reps), [2, 2], 'goals: two blocks')
 eq(label(twoB), '2 × 400 m / 1′ + 2 × 200 m / 1′', 'goals: two blocks label')
+// a walk after the warm-up (own one-off block, or first step of one) isn't part of the session
+const reps800 = [0, 1, 2].flatMap(it => [
+  gseg({ km: 0.8, effort: 'fast', block: [1, it, 3, 2] }), gseg({ sec: 90, effort: 'rest', block: [1, it, 3, 2] })])
+eq(label(fromGoals([gseg({ sec: 150, effort: 'rest', block: [0, 0, 1, 1] }), ...reps800])),
+  '3 × 800 m / 90 s', 'goals: walk block after warm-up dropped')
+eq(label(fromGoals([gseg({ sec: 150, effort: 'rest', block: [0, 0, 1, 2] }), gseg({ km: 2, effort: 'easy', block: [0, 0, 1, 2] }), ...reps800])),
+  '2 km + 3 × 800 m / 90 s', 'goals: leading walk dropped, easy start kept')
+eq(label(fromGoals([0, 1, 2].flatMap(it => [
+  gseg({ sec: 60, effort: 'rest', block: [0, it, 3, 2] }), gseg({ km: 0.4, effort: 'fast', block: [0, it, 3, 2] })]))),
+  '3 × (1′ / 400 m F)', 'goals: rest inside repeats kept')
+eq(fromGoals([gseg({ sec: 150, effort: 'rest', block: [0, 0, 1, 1] })]), null, 'goals: only a walk → guess')
 eq(tabFor({ blocks: [{ reps: 6, steps: [{ km: 0.8, effort: 'fast' }, { km: 0.2, effort: 'rest' }] }] }), 'builder', 'distance recovery → builder')
 // effort levels: a Fast + Steady plan (Bar's 8 / 2.5) → F / S, same key with or without a target pace
 const fs = (paceSec?: number) => fromGoals([
