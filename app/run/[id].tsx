@@ -19,6 +19,7 @@ import { SplitsTable, tableStyles as st } from '../../src/components/SplitsTable
 import { SegmentsTable } from '../../src/components/SegmentsTable'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { key, label, targetVsActual } from '../../src/subtypes/subtypes'
+import { shownPace, shownStep } from '../../src/utils/step'
 
 const UNIT = 'km' as const
 
@@ -187,7 +188,7 @@ function ChartsSection({ run, typeColor, unit }: { run: Run; typeColor: string; 
   const paceBars: PaceBar[] = run.segments
     ? run.segments
         .filter(seg => seg.distanceKm > 0)
-        .map(seg => ({ pace: seg.timeSec / seg.distanceKm, kind: segKind(seg.type), dist: seg.distanceKm }))
+        .map(seg => ({ pace: shownPace(seg), kind: segKind(seg.type), dist: shownStep(seg).km }))
     : run.splits.map(sp => {
         const segKm = sp.km - pacePrevKm
         pacePrevKm = sp.km
