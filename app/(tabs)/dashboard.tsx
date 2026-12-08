@@ -11,7 +11,7 @@ import { suggestType } from '../../src/autotype/suggest'
 import { cardLevel, displayName, shoeDistance } from '../../src/shoes/shoes'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
-import { label, subProblem } from '../../src/subtypes/subtypes'
+import { blockLabels, defaultFor, detect, label, subProblem } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../src/utils/stats'
@@ -269,6 +269,12 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const run: Run | undefined = waiting[waiting.length - 1]  // oldest first
   // Recomputed, never stored. Hook stays above the early returns.
   const suggestion = useMemo(() => (run ? suggestType(run, runs, types) : null), [run, runs, types])
+  // One tap: the blocks the run would get once it has the suggested type, so Confirm saves both.
+  const blocks = useMemo(() => {
+    if (!run || !suggestion) return null
+    const sub = detect({ ...run, typeId: suggestion.typeId }, defaultFor(runs, suggestion.typeId))
+    return sub && label(sub) && !subProblem(sub) ? sub : null
+  }, [run, runs, suggestion])
   // A run with no sub-type step goes straight to the next waiting run, whose Confirm sits in the same place:
   // a quick double tap must not type that run unseen.
   const lastChoice = useRef(0)
@@ -298,13 +304,30 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
     )
   }
   if (!run) return null
-  const choose = (typeId: string | null) => {
-    if (Date.now() - lastChoice.current < 800) return
+  const tooSoon = () => {
+    if (Date.now() - lastChoice.current < 800) return true
     lastChoice.current = Date.now()
+    return false
+  }
+  const choose = (typeId: string | null) => {
+    if (tooSoon()) return
     setType([run.id], typeId)
     if (typeId) setConfirmId(run.id)  // Unclassified has no sub-type → no step 2
   }
   const suggested = suggestion ? types.find(t => t.id === suggestion.typeId) : undefined
+  // Confirm with blocks = type + blocks in one tap (no step 2); without blocks = type only, as before.
+  const confirm = (typeId: string) => {
+    if (!blocks) return choose(typeId)
+    if (tooSoon()) return
+    setType([run.id], typeId)
+    setSubType(run.id, blocks)
+  }
+  const editBlocks = (typeId: string) => {
+    if (tooSoon()) return
+    setType([run.id], typeId)
+    router.push(`/run/${run.id}/sub-type`)
+  }
+  const lines = blockLabels(blocks)
   return (
     <TouchableOpacity style={s.newRun} activeOpacity={0.8} onPress={() => router.push(`/run/${run.id}`)}>
       <View style={s.newRunKickerRow}>
@@ -319,18 +342,27 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
             <View style={[s.newRunDot, { backgroundColor: runTypeColor(suggested.hue) }]} />
             <Text style={s.newRunType} numberOfLines={1}>{suggested.name}</Text>
           </View>
+          {lines.slice(0, 3).map((l, i) => <Text key={i} style={s.newRunBlock} numberOfLines={1}>{l}</Text>)}
+          {lines.length > 3 && (
+            <Text style={s.newRunMore}>+ {lines.length - 3} more block{lines.length - 3 > 1 ? 's' : ''}</Text>
+          )}
           <Text style={s.newRunReason} numberOfLines={1}>{suggestion.reason}</Text>
         </>
       )}
       <View style={s.newRunActions}>
         {suggested ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity style={s.newRunBtn} onPress={() => choose(suggested.id)}>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TouchableOpacity style={s.newRunBtn} onPress={() => confirm(suggested.id)}>
               <Text style={s.newRunBtnText}>Confirm</Text>
             </TouchableOpacity>
             <TouchableOpacity style={buttons.outline} onPress={() => pickRunType(run.name, suggested.id, choose)}>
               <Text style={buttons.outlineText}>Change</Text>
             </TouchableOpacity>
+            {blocks && (
+              <TouchableOpacity hitSlop={8} onPress={() => editBlocks(suggested.id)}>
+                <Text style={s.newRunLink}>Edit blocks</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           <TouchableOpacity style={s.newRunBtn} onPress={() => pickRunType(run.name, undefined, choose)}>
@@ -425,7 +457,9 @@ const s = StyleSheet.create({
   newRunTypeRow:   { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   newRunDot:       { width: 8, height: 8, borderRadius: 4 },
   newRunType:      { fontFamily: fonts.body, fontSize: 15, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
-  newRunReason:    { fontFamily: fonts.body, fontSize: 11, color: colors.textSecondary },
+  newRunBlock:     { fontFamily: fonts.mono, fontSize: 13, fontWeight: '700', color: colors.accent },
+  newRunMore:      { fontFamily: fonts.body, fontSize: 11, color: colors.accent },
+  newRunReason:   { fontFamily: fonts.body, fontSize: 11, color: colors.textSecondary },
   newRunActions:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 },
   newRunBtn:       { backgroundColor: colors.lime, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
   newRunBtnText:   { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink },

@@ -76,6 +76,9 @@ function blockLabel(b: SubBlock): string {
 export const label = (sub: SubType | null): string | null =>
   !sub || sub.blocks.length === 0 ? null : sub.blocks.map(blockLabel).join(' + ')
 
+/** One label per block (the New run card lists them line by line); [] for no sub-type or "None". */
+export const blockLabels = (sub: SubType | null): string[] => (sub ? sub.blocks.map(blockLabel) : [])
+
 /** "Same sub-type" key: the structure without target paces. */
 export const key = (sub: SubType | null): string | null =>
   !sub || sub.blocks.length === 0 ? null
@@ -196,7 +199,13 @@ export function fromGoals(segs: Segment[] | null): SubType | null {
       steps: first.map(g => ({ ...(g.km != null ? { km: g.km } : { sec: g.sec }), effort: g.effort, ...(g.paceSec ? { paceSec: g.paceSec } : {}) })),
     })
   }
-  return { blocks }
+  // A walk between the warm-up and the first rep isn't part of the session (Bar): drop rest steps before the
+  // first work / easy step, only in one-off blocks — a rest inside repeats belongs to them.
+  while (blocks.length > 0 && blocks[0].reps === 1 && blocks[0].steps[0]?.effort === 'rest') {
+    blocks[0].steps.shift()
+    if (blocks[0].steps.length === 0) blocks.shift()
+  }
+  return blocks.length > 0 ? { blocks } : null
 }
 
 /** What the app guesses for a run (never saved by itself). typeDefault = defaultFor(runs, run.typeId). */
@@ -290,11 +299,15 @@ export function subProblem(sub: SubType): string | null {
   return null
 }
 
-/** Target pace vs what was run, per work step that has a target. Work steps matched to Watch steps in order. */
-export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n: number; target: number; actual: number }[] {
+/** Target pace vs what was run, per work step that has a target. Work steps matched to Watch steps in order.
+ *  name = the step's planned amount ("800 m", "4′"), so a mixed session shows which rep is which; '' if unknown. */
+export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n: number; name: string; target: number; actual: number }[] {
   // RA-40: the Watch plan's own target paces win (also when a sub-type saved before RA-40, or no type, has none)
   const plan = (segs ?? []).filter(g => g.goal?.paceSec && g.type !== 'rest' && g.distanceKm > 0)
-  if (plan.length > 0) return plan.map((g, i) => ({ n: i + 1, target: g.goal!.paceSec!, actual: Math.round(g.timeSec / g.distanceKm) }))
+  if (plan.length > 0) return plan.map((g, i) => ({
+    n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amount(g.goal!) : '',
+    target: g.goal!.paceSec!, actual: Math.round(g.timeSec / g.distanceKm),
+  }))
   if (!sub || !segs) return []
   const planned = sub.blocks.flatMap(b => Array.from({ length: b.reps }, () => b.steps).flat()).filter(s => s.effort !== 'rest')
   let done = segs.filter(g => (g.type === 'rep' || g.type === 'main') && g.distanceKm > 0)
@@ -303,6 +316,6 @@ export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n
     done = done.slice(first ? 1 : 0, done.length - (last ? 1 : 0))
   }
   return planned.flatMap((p, i) => (p.paceSec && done[i]
-    ? [{ n: i + 1, target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
+    ? [{ n: i + 1, name: amount(p), target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
     : []))
 }
