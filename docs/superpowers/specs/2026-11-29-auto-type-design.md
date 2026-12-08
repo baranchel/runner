@@ -91,6 +91,10 @@ Steady block after a warm-up
 - Run Detail and bulk Set type are unchanged.
 - Reason texts come only from the fixed table above (no generated text).
 
+### One tap (Bar, 2026-12-08)
+
+The sub-type step is folded into the suggested card: the blocks the run would get with the suggested type (`detect()` with that type) show under the type row, one line per block, at most 3, then "+ N more blocks" (Bar chose this over one wrapped label). **Confirm** saves the type and those blocks in one tap. **Edit blocks** saves the type and opens the sub-type sheet. **Change** and runs without detected blocks keep the old flow. Mockups were shown in the session (one-tap card, many blocks A/B).
+
 ## Code
 
 - `src/autotype/suggest.ts` — pure, no React / DB / Supabase. Exports `suggestType(run: Run, runs: readonly Run[], types: readonly RunType[]): { typeId: string; reason: string } | null` and `shape(run)`.
