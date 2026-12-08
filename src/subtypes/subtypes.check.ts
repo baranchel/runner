@@ -1,7 +1,7 @@
 // Run: node src/subtypes/subtypes.check.ts
 import type { Run, Segment, SubType } from '../types/index.ts'
 import {
-  NONE, PRESETS, blockLabels, compress, defaultFor, detect, effectiveAll, fromGoals, inUse, key, label, repsSub, roundKm,
+  NONE, PRESETS, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
   singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual,
 } from './subtypes.ts'
 
@@ -237,5 +237,32 @@ const fs = (paceSec?: number) => fromGoals([
   gseg({ sec: 150, effort: 'steady', kind: 'work', block: [0, 0, 1, 2] }, 0.45, 150)])
 eq(label(fs()), '8′ F / 2′30″ S', 'goals: fast + steady label')
 eq(key(fs(300)), key(fs()), 'goals: fast + steady key ignores pace')
+
+// ─── plain Work effort (2026-12-09): F / S / E only on Fartlek or when the user sets them ───
+const mixedFS: SubType = { blocks: [{ reps: 3, steps: [{ km: 0.8, effort: 'fast' }, { sec: 90, effort: 'rest' }, { km: 0.4, effort: 'steady' }] }] }
+eq(plain(mixedFS), { blocks: [{ reps: 3, steps: [{ km: 0.8, effort: 'work' }, { sec: 90, effort: 'rest' }, { km: 0.4, effort: 'work' }] }] }, 'plain: F/S/E → work, rest kept')
+eq(plain(plain(mixedFS)), plain(mixedFS), 'plain: idempotent')
+eq(plain(NONE), NONE, 'plain: None stays None')
+eq(label(plain(mixedFS)), '3 × (800–400 m / 90 s)', 'plain mixed reps read without letters')
+eq(label({ blocks: [{ reps: 1, steps: [{ sec: 120, effort: 'work' }, { sec: 60, effort: 'easy' }] }] }), '2′ / 1′ E', 'work next to a hand-set effort: no stray space')
+eq(repsSub(6, { km: 0.8 }, undefined, 90).blocks[0].steps[0].effort, 'work', 'Reps form builds work')
+eq(singleSub({ km: 10 }).blocks[0].steps[0].effort, 'work', 'Single form builds work')
+eq([tabFor(repsSub(6, { km: 0.8 }, undefined, 90)), tabFor(singleSub({ km: 10 }))], ['reps', 'single'], 'tabFor: work reps / single')
+eq([tabFor({ blocks: [{ reps: 6, steps: [{ km: 0.8, effort: 'fast' }, { sec: 90, effort: 'rest' }] }] }),
+    tabFor({ blocks: [{ reps: 1, steps: [{ km: 10, effort: 'steady' }] }] })], ['builder', 'builder'], 'tabFor: an effort opens in Builder (Reps / Single would save it as Work)')
+eq([isFartlek('Fartlek'), isFartlek(' fartlek '), isFartlek('Interval'), isFartlek(undefined)], [true, true, false, false], 'isFartlek by name')
+eq([...fartlekIds([{ id: 'a', name: 'Fartlek' }, { id: 'b', name: 'Interval' }])], ['a'], 'fartlekIds')
+
+// detect: efforts guessed only on Fartlek
+const fsG = [gseg({ sec: 120, effort: 'fast', kind: 'work', block: [0, 0, 3, 2] } as any, 0.5, 120),
+             gseg({ sec: 60, effort: 'easy', kind: 'work', block: [0, 0, 3, 2] } as any, 0.2, 60)]
+const fsRun = run({ segments: [0, 1, 2].flatMap(it => fsG.map(g => ({ ...g, goal: { ...g.goal!, block: [0, it, 3, 2] as [number, number, number, number] } }))) })
+eq(label(detect(fsRun, null)), '3 × (2′ / 1′)', 'not Fartlek: plain work, no letters')
+eq(label(detect(fsRun, null, true)), '3 × (2′ F / 1′ E)', 'Fartlek: guessed efforts kept')
+eq(detect(fsRun, null)!.blocks[0].steps.map(s => s.effort), ['work', 'work'], 'not Fartlek: saved as work')
+const fRuns = [run({ id: 'x', typeId: 'fk', segments: fsRun.segments }), run({ id: 'y', typeId: 't1', segments: fsRun.segments })]
+const effF = effectiveAll(fRuns, new Set(['fk']))
+eq([label(effF.x), label(effF.y)], ['3 × (2′ F / 1′ E)', '3 × (2′ / 1′)'], 'effectiveAll: Fartlek type guesses, others plain')
+eq(effectiveAll([run({ id: 'z', subType: mixedFS })], new Set()).z, mixedFS, 'a saved sub-type is shown as saved (clean-up is the migration)')
 
 console.log('subtypes.check: all passed')

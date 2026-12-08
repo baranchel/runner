@@ -7,20 +7,20 @@ import { shownPace } from '../utils/step.ts'
 export type Amount = { km: number } | { sec: number }
 export type Tab = 'reps' | 'single' | 'builder'
 export const NONE: SubType = { blocks: [] }
-export const EFFORTS: Effort[] = ['fast', 'steady', 'easy', 'rest']
-export const EFFORT_LABEL: Record<Effort, string> = { fast: 'Fast', steady: 'Steady', easy: 'Easy', rest: 'Rest' }
-const INITIAL: Record<Effort, string> = { fast: 'F', steady: 'S', easy: 'E', rest: '' }
+export const EFFORTS: Effort[] = ['work', 'fast', 'steady', 'easy', 'rest']  // the sheet's chips, Work first
+export const EFFORT_LABEL: Record<Effort, string> = { work: 'Work', fast: 'Fast', steady: 'Steady', easy: 'Easy', rest: 'Rest' }
+const INITIAL: Record<Effort, string> = { work: '', fast: 'F', steady: 'S', easy: 'E', rest: '' }
 
 // ─── Builders ────────────────────────────────────────────────────────────────
 
 export const singleSub = (amt: Amount, paceSec?: number): SubType =>
-  ({ blocks: [{ reps: 1, steps: [{ ...amt, effort: 'steady', ...(paceSec ? { paceSec } : {}) }] }] })
+  ({ blocks: [{ reps: 1, steps: [{ ...amt, effort: 'work', ...(paceSec ? { paceSec } : {}) }] }] })
 
 export const repsSub = (reps: number, amt: Amount, paceSec?: number, recoverySec?: number): SubType => ({
   blocks: [{
     reps,
     steps: [
-      { ...amt, effort: 'fast', ...(paceSec ? { paceSec } : {}) },
+      { ...amt, effort: 'work', ...(paceSec ? { paceSec } : {}) },
       ...(recoverySec ? [{ sec: recoverySec, effort: 'rest' as const }] : []),
     ],
   }],
@@ -69,7 +69,7 @@ function blockLabel(b: SubBlock): string {
     const body = rests.length ? `${w} / ${amount(rests[0])}` : w
     return works.length > 1 && b.reps > 1 ? `${n}(${body})` : n + body
   }
-  const body = b.steps.map(s => (s.effort === 'rest' ? amount(s) : `${amount(s)} ${INITIAL[s.effort]}`)).join(' / ')
+  const body = b.steps.map(s => (s.effort === 'rest' ? amount(s) : [amount(s), INITIAL[s.effort]].filter(Boolean).join(' '))).join(' / ')
   return b.reps > 1 ? `${n}(${body})` : body
 }
 
@@ -84,6 +84,15 @@ export const blockLabels = (sub: SubType | null): string[] => (sub ? sub.blocks.
 export const key = (sub: SubType | null): string | null =>
   !sub || sub.blocks.length === 0 ? null
     : JSON.stringify(sub.blocks.map(b => [b.reps, b.steps.map(s => [s.km ?? null, s.sec ?? null, s.effort])]))
+
+/** F / S / E → plain Work (Rest stays): what a non-Fartlek run shows and saves unless the user sets efforts. */
+export const plain = (sub: SubType): SubType => ({
+  blocks: sub.blocks.map(b => ({ ...b, steps: b.steps.map(s => (s.effort === 'rest' || s.effort === 'work' ? s : { ...s, effort: 'work' as const })) })),
+})
+
+// ponytail: Fartlek by type name (like RA-15's byName); a renamed type stops getting guesses — add a type flag if that matters
+export const isFartlek = (name: string | undefined) => name?.trim().toLowerCase() === 'fartlek'
+export const fartlekIds = (types: readonly { id: string; name: string }[]) => new Set(types.filter(t => isFartlek(t.name)).map(t => t.id))
 
 // ─── Detection ───────────────────────────────────────────────────────────────
 
@@ -209,8 +218,14 @@ export function fromGoals(segs: Segment[] | null): SubType | null {
   return blocks.length > 0 ? { blocks } : null
 }
 
-/** What the app guesses for a run (never saved by itself). typeDefault = defaultFor(runs, run.typeId). */
-export function detect(run: Run, typeDefault: SubType | null): SubType | null {
+/** What the app guesses for a run (never saved by itself). typeDefault = defaultFor(runs, run.typeId).
+ *  fartlek = the run's type is Fartlek: only then are Fast / Steady / Easy guessed; else work steps are plain Work. */
+export function detect(run: Run, typeDefault: SubType | null, fartlek = false): SubType | null {
+  const sub = guess(run, typeDefault)
+  return sub && !fartlek ? plain(sub) : sub
+}
+
+function guess(run: Run, typeDefault: SubType | null): SubType | null {
   if (!run.typeId || run.distanceKm < 1) return null
   const planned = fromGoals(run.segments)
   if (planned) return planned
@@ -249,14 +264,14 @@ export function defaultFor(runs: Run[], typeId: string): SubType | null {
   return best?.sub ?? null
 }
 
-/** Effective sub-type of every run (saved ?? detected), by id. Unclassified runs → null. */
-export function effectiveAll(runs: Run[]): Record<string, SubType | null> {
+/** Effective sub-type of every run (saved ?? detected), by id. Unclassified runs → null. fartlek = Fartlek type ids. */
+export function effectiveAll(runs: Run[], fartlek: ReadonlySet<string> = new Set()): Record<string, SubType | null> {
   const defaults: Record<string, SubType | null> = {}
   const out: Record<string, SubType | null> = {}
   for (const r of runs) {
     if (!r.typeId) { out[r.id] = null; continue }
     if (!(r.typeId in defaults)) defaults[r.typeId] = defaultFor(runs, r.typeId)
-    out[r.id] = r.subType ?? detect(r, defaults[r.typeId])
+    out[r.id] = r.subType ?? detect(r, defaults[r.typeId], fartlek.has(r.typeId))
   }
   return out
 }
@@ -275,12 +290,14 @@ export function inUse(runs: Run[], eff: Record<string, SubType | null>, typeId: 
 
 // ─── Sheet helpers ───────────────────────────────────────────────────────────
 
-/** Which sheet tab fits a sub-type. */
+/** Which sheet tab fits a sub-type. Reps / Single have no effort field and save plain Work, so a step with
+ *  Fast / Steady / Easy (set by hand, or a Fartlek guess) opens in Builder, which keeps it. */
 export function tabFor(sub: SubType | null): Tab {
   const b = sub?.blocks
-  if (!b || b.length === 0 || (b.length === 1 && b[0].reps === 1 && b[0].steps.length === 1 && b[0].steps[0].effort === 'steady')) return 'single'
+  const one = b?.length === 1 && b[0].reps === 1 && b[0].steps.length === 1 ? b[0].steps[0] : null
+  if (!b || b.length === 0 || one?.effort === 'work') return 'single'
   const st = b[0].steps
-  if (b.length === 1 && st[0].effort === 'fast' && (st.length === 1 || (st.length === 2 && st[1].effort === 'rest' && st[1].sec != null))) return 'reps'
+  if (b.length === 1 && st[0].effort === 'work' && (st.length === 1 || (st.length === 2 && st[1].effort === 'rest' && st[1].sec != null))) return 'reps'
   return 'builder'
 }
 
