@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import type { Run } from '../types'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
+import { shownStep } from '../utils/step'
 import { colors } from '../utils/tokens'
 import { tableStyles as st } from './SplitsTable'
 
@@ -34,16 +35,17 @@ export function SegmentsTable({ run, typeColor, unit, limit, showHr, style }: {
       {segments.map((seg, i) => {
         const display = SEGMENT_DISPLAY[seg.type] ?? { label: seg.type, color: () => colors.textMuted }
         const dotColor = display.color(typeColor)
-        const pace = seg.distanceKm > 0 ? seg.timeSec / seg.distanceKm : 0
+        const { km, sec } = shownStep(seg)  // a reached plan goal shows as planned, like Fitness
+        const pace = km > 0 ? sec / km : 0
         return (
           <View key={i} style={[st.row, st.rowCenter, st.borderTop]}>
             <View style={[st.cell, { flex: typeFlex, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
               <View style={[sg.dot, { backgroundColor: dotColor }]} />
               <Text style={[st.val, { color: dotColor }]} numberOfLines={1}>{seg.label || display.label}</Text>
             </View>
-            <Text style={[st.cell, st.val]} numberOfLines={1}>{fmtDistance(seg.distanceKm, unit)}</Text>
+            <Text style={[st.cell, st.val]} numberOfLines={1}>{fmtDistance(km, unit)}</Text>
             <Text style={[st.cell, st.val]} numberOfLines={1}>{pace > 0 ? fmtPace(pace, unit) : '—'}</Text>
-            <Text style={[st.cell, st.val]} numberOfLines={1}>{fmtMMSS(seg.timeSec)}</Text>
+            <Text style={[st.cell, st.val]} numberOfLines={1}>{fmtMMSS(sec)}</Text>
             {showHr && <Text style={[st.cell, st.val]} numberOfLines={1}>{seg.avgHr ?? '—'}</Text>}
           </View>
         )

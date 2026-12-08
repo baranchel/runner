@@ -5,6 +5,7 @@ import { useRunStore } from '../../../src/store/useRunStore'
 import { useTypeMap } from '../../../src/store/useRunTypeStore'
 import { SEGMENT_DISPLAY } from '../../../src/components/SegmentsTable'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
+import { shownStep } from '../../../src/utils/step'
 import { colors, fonts, runTypeColor } from '../../../src/utils/tokens'
 
 const UNIT = 'km' as const
@@ -75,11 +76,12 @@ export default function SegmentsScreen() {
                 <Text style={[s.hdr, { width: COL.hr }]}>Heart Rate</Text>
               </View>
               {segments.map((seg, i) => {
-                const pace = seg.distanceKm > 0 ? seg.timeSec / seg.distanceKm : 0
+                const { km, sec } = shownStep(seg)  // a reached plan goal shows as planned, like Fitness
+                const pace = km > 0 ? sec / km : 0
                 return (
                   <View key={i} style={[s.metricRow, i > 0 && s.sep]}>
-                    <Text style={[s.val, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(seg.distanceKm, UNIT)}</Text>
-                    <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(seg.timeSec)}</Text>
+                    <Text style={[s.val, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(km, UNIT)}</Text>
+                    <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(sec)}</Text>
                     <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, UNIT) : '—'}</Text>
                     <Text style={[s.val, { width: COL.hr, color: colors.hrLine }]}>{seg.avgHr != null ? `${seg.avgHr} bpm` : '—'}</Text>
                   </View>

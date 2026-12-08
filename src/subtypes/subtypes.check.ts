@@ -107,7 +107,7 @@ eq(targetVsActual(paced, null), [], 'no Watch steps → no rows')
 // RA-40: plan target paces on the steps beat a saved sub-type without paces
 const g = (paceSec: number) => ({ km: 0.8, paceSec, effort: 'fast' as const, block: [0, 0, 2, 2] as [number, number, number, number] })
 const planned = [{ ...seg('rep', 0.8, 176), goal: g(225) }, seg('rest', 0.2, 90), { ...seg('rep', 0.81, 186), goal: g(225) }]
-eq(targetVsActual(def6, planned), [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 230 }], 'plan paces win over a saved sub-type')
+eq(targetVsActual(def6, planned), [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 233 }], 'plan paces win over a saved sub-type; pace on the planned 800 m (0.81 km in 186 s)')
 eq(targetVsActual(null, planned).length, 2, 'plan paces need no sub-type')
 const mixed = [{ ...seg('rep', 0.8, 176), goal: g(225) }, { ...seg('rep', 0.4, 82), goal: { ...g(210), km: 0.4 } }, { ...seg('rep', 0.81, 200), goal: { ...g(240), km: undefined, sec: 200 } }]
 eq(targetVsActual(null, mixed).map(r => r.name), ['800 m', '400 m', '3′20″'], 'rows named by the planned step')

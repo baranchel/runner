@@ -2,6 +2,7 @@
 // Label and match key are computed, never stored. Detected sub-types are shown but never saved
 // (saved = Confirm on the New run card or Save in the sheet).
 import type { Effort, Run, Segment, SubBlock, SubStep, SubType } from '../types/index.ts'
+import { shownPace } from '../utils/step.ts'
 
 export type Amount = { km: number } | { sec: number }
 export type Tab = 'reps' | 'single' | 'builder'
@@ -306,7 +307,7 @@ export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n
   const plan = (segs ?? []).filter(g => g.goal?.paceSec && g.type !== 'rest' && g.distanceKm > 0)
   if (plan.length > 0) return plan.map((g, i) => ({
     n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amount(g.goal!) : '',
-    target: g.goal!.paceSec!, actual: Math.round(g.timeSec / g.distanceKm),
+    target: g.goal!.paceSec!, actual: Math.round(shownPace(g)),  // on the planned distance, like Fitness
   }))
   if (!sub || !segs) return []
   const planned = sub.blocks.flatMap(b => Array.from({ length: b.reps }, () => b.steps).flat()).filter(s => s.effort !== 'rest')
