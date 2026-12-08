@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -6,7 +7,9 @@ import { useTypeMap } from '../../../src/store/useRunTypeStore'
 import { SEGMENT_DISPLAY } from '../../../src/components/SegmentsTable'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { shownStep } from '../../../src/utils/step'
-import { colors, fonts, runTypeColor } from '../../../src/utils/tokens'
+import { applyFilter, KIND_LABEL, kindsIn, NO_FILTER, totals, userEfforts, workOptions, type SegFilter } from '../../../src/utils/segFilter'
+import { EFFORT_LABEL } from '../../../src/subtypes/subtypes'
+import { buttons, colors, fonts, runTypeColor } from '../../../src/utils/tokens'
 
 const UNIT = 'km' as const
 
@@ -22,6 +25,7 @@ export default function SegmentsScreen() {
   const insets = useSafeAreaInsets()
   const run = useRunStore(s => s.runs.find(r => r.id === id))
   const typeMap = useTypeMap()
+  const [filter, setFilter] = useState<SegFilter>(NO_FILTER)  // RA-47: not saved, resets on open
 
   if (!run || !run.segments) {
     return (
@@ -33,7 +37,15 @@ export default function SegmentsScreen() {
 
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
-  const segments = run.segments
+  const kinds = kindsIn(run.segments)
+  const efforts = userEfforts(run.segments, run.subType)  // only what the user saved, never the app's guess
+  const work = workOptions(run.segments, efforts)
+  const rows = applyFilter(run.segments, filter, efforts)
+  const filtered = filter !== NO_FILTER
+  const tot = filtered
+    ? totals(rows.map(r => r.seg))
+    : { km: run.distanceKm, sec: run.timeSec, pace: run.timeSec / run.distanceKm, avgHr: run.avgHr }
+  const toggle = (key: 'amount' | 'effort', v: string) => setFilter(f => ({ ...f, [key]: f[key] === v ? null : v }))
 
   return (
     <View style={s.screen}>
@@ -45,17 +57,34 @@ export default function SegmentsScreen() {
         <Text style={s.headerTitle}>Segments</Text>
       </View>
 
+      {kinds.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.pillBar} contentContainerStyle={s.pills}>
+          <Pill label="All" on={!filtered} onPress={() => setFilter(NO_FILTER)} />
+          {kinds.map(k => (
+            <Pill key={k} label={KIND_LABEL[k]} on={filter.kind === k}
+              onPress={() => setFilter(filter.kind === k ? NO_FILTER : { ...NO_FILTER, kind: k })} />
+          ))}
+        </ScrollView>
+      )}
+      {filter.kind === 'work' && (work.amounts.length > 0 || work.efforts.length > 0) && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.pillBar} contentContainerStyle={s.pills}>
+          {work.amounts.map(a => <Pill key={a} label={a} on={filter.amount === a} onPress={() => toggle('amount', a)} />)}
+          {work.amounts.length > 0 && work.efforts.length > 0 && <View style={s.pillGap} />}
+          {work.efforts.map(e => <Pill key={e} label={EFFORT_LABEL[e]} on={filter.effort === e} onPress={() => toggle('effort', e)} />)}
+        </ScrollView>
+      )}
+
       <ScrollView style={s.body} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={s.tableRow}>
           {/* pinned: index + name */}
           <View>
             <View style={{ height: HEADER_H }} />
-            {segments.map((seg, i) => {
+            {rows.map(({ seg, n }, i) => {
               const display = SEGMENT_DISPLAY[seg.type] ?? { label: seg.type, color: () => colors.textMuted }
               const dotColor = display.color(typeColor)
               return (
-                <View key={i} style={[s.pinRow, i > 0 && s.sep]}>
-                  <Text style={s.idx}>{i + 1}</Text>
+                <View key={n} style={[s.pinRow, i > 0 && s.sep]}>
+                  <Text style={s.idx}>{n}</Text>
                   <View style={[s.dot, { backgroundColor: dotColor }]} />
                   <Text style={[s.name, { color: dotColor }]} numberOfLines={1}>{seg.label || display.label}</Text>
                 </View>
@@ -75,11 +104,11 @@ export default function SegmentsScreen() {
                 <Text style={[s.hdr, { width: COL.pace }]}>Pace</Text>
                 <Text style={[s.hdr, { width: COL.hr }]}>Heart Rate</Text>
               </View>
-              {segments.map((seg, i) => {
+              {rows.map(({ seg, n }, i) => {
                 const { km, sec } = shownStep(seg)  // a reached plan goal shows as planned, like Fitness
                 const pace = km > 0 ? sec / km : 0
                 return (
-                  <View key={i} style={[s.metricRow, i > 0 && s.sep]}>
+                  <View key={n} style={[s.metricRow, i > 0 && s.sep]}>
                     <Text style={[s.val, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(km, UNIT)}</Text>
                     <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(sec)}</Text>
                     <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, UNIT) : '—'}</Text>
@@ -88,10 +117,10 @@ export default function SegmentsScreen() {
                 )
               })}
               <View style={[s.metricRow, s.totalSep]}>
-                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(run.distanceKm, UNIT)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(run.timeSec)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{fmtPace(run.timeSec / run.distanceKm, UNIT)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.hr, color: colors.hrLine }]}>{run.avgHr != null ? `${run.avgHr} bpm` : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(tot.km, UNIT)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(tot.sec)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{tot.pace > 0 ? fmtPace(tot.pace, UNIT) : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.hr, color: colors.hrLine }]}>{tot.avgHr != null ? `${tot.avgHr} bpm` : '—'}</Text>
               </View>
             </View>
           </ScrollView>
@@ -101,7 +130,24 @@ export default function SegmentsScreen() {
   )
 }
 
+// RA-47 filter pill — same look as the RA-35 search chips (lime outline when on)
+function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <TouchableOpacity style={[s.pill, on && s.pillOn]} onPress={onPress} activeOpacity={0.7}>
+      <Text style={[s.pillText, on && s.pillTextOn]}>{label}</Text>
+    </TouchableOpacity>
+  )
+}
+
 const s = StyleSheet.create({
+  pillBar:    { flexGrow: 0, marginBottom: 10 },
+  pills:      { gap: 8, paddingHorizontal: 18 },
+  pillGap:    { width: 8 },
+  pill:       { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'transparent' },
+  pillOn:     buttons.outline,
+  pillText:   { fontFamily: fonts.body, fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+  pillTextOn: { color: colors.lime },
+
   screen: { flex: 1, backgroundColor: colors.bgApp },
   center: { alignItems: 'center', justifyContent: 'center' },
   notFound: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
