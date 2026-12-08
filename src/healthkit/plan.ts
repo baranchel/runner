@@ -3,6 +3,7 @@
 // modules/workout-plan (getPlan in native.ts).
 import { amount } from '../subtypes/subtypes.ts'
 import { parseIso } from './mapWorkout.ts'
+import { DIST_MIN, DIST_TOL, TIME_TOL } from '../utils/step.ts'
 import type { Effort, Segment } from '../types/index.ts'
 
 export type Goal = { km: number } | { sec: number } | { open: true }
@@ -19,10 +20,6 @@ export interface Planned extends PlanStep {
   pos?: string                              // "block:step": the same step in every iteration
 }
 
-const TIME_TOL = 5      // s: a time goal counts as reached within ±5 s
-const DIST_TOL = 0.1    // a distance goal within ±10 % (step distance = the Watch's own, withStepKm; sample-based
-                        // distance smears across steps and mostly fails this, so those runs stay guessed)
-const DIST_MIN = 0.025  // km: or ±25 m. Short sprints overshoot by 10–20 m (still moving when the step ends)
 const LEVEL_GAP = 20    // s/km: sorted work paces jumping by this much or more start a new effort group
 const STEADY_MAX = 65   // s/km: with two groups, the slower is steady when within this of fast, else easy (Bar 2026-11-29)
 const WINDOW_DAYS = 56  // history: work steps of plan runs in the 8 weeks before the run
