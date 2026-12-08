@@ -47,4 +47,8 @@ eq([+t.km.toFixed(2), t.sec, Math.round(t.pace), t.avgHr], [1.2, 265, 221, 171],
 eq(totals([run[5]]).avgHr, null, 'no HR → null')
 eq(totals([]).pace, 0, 'empty → pace 0')
 
+const plainSaved: SubType = { blocks: [{ reps: 1, steps: [
+  { km: 0.8, effort: 'work' }, { sec: 90, effort: 'rest' }, { km: 0.4, effort: 'work' }, { km: 0.4, effort: 'work' }] }] }
+eq(workOptions(run, userEfforts(run, plainSaved)).efforts, [], 'plain Work saved → no effort pills')
+
 console.log('segFilter.check: all passed')
