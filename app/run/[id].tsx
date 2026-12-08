@@ -233,11 +233,11 @@ function TargetSection({ run }: { run: Run }) {
       <SectionTitle title="Target pace" />
       <View style={s.targetCard}>
         <View style={s.targetRow}>
-          <Text style={s.targetCell}>Rep</Text><Text style={s.targetCell}>Target</Text><Text style={s.targetCell}>Ran</Text>
+          <Text style={[s.targetCell, s.targetStep]}>Rep</Text><Text style={s.targetCell}>Target</Text><Text style={s.targetCell}>Ran</Text>
         </View>
         {rows.map(r => (
           <View key={r.n} style={s.targetRow}>
-            <Text style={s.targetCell}>{r.n}</Text>
+            <Text style={[s.targetCell, s.targetStep]} numberOfLines={1}>{r.name ? `${r.n} · ${r.name}` : r.n}</Text>
             <Text style={s.targetCell}>{fmtPace(r.target, UNIT)}</Text>
             <Text style={s.targetCell}>{fmtPace(r.actual, UNIT)}</Text>
           </View>
@@ -605,6 +605,7 @@ const s = StyleSheet.create({
   targetCard:   { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 14, gap: 6 },
   targetRow:    { flexDirection: 'row', justifyContent: 'space-between' },
   targetCell:   { flex: 1, fontFamily: fonts.mono, fontSize: 12, color: colors.textSecondary },
+  targetStep:   { flex: 1.4 },  // "12 · 3′20″" needs more room than a pace
   typePill:     { flexDirection: 'row', alignItems: 'center', gap: 7, height: 28, paddingHorizontal: 11, borderRadius: 14 },
   typePillText: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600' },
   shoePill:     { alignSelf: 'flex-start', marginTop: 8, backgroundColor: colors.bgElevated, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
