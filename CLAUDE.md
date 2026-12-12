@@ -28,6 +28,7 @@ iOS running tracker app. Reads workouts from Apple HealthKit, lets user classify
 - **Segment filter (RA-47)** — `src/utils/segFilter.ts` pure (self-check `node src/utils/segFilter.check.ts`): Segments screen pills by step kind (plan `goal.kind` wins over `type`), Work narrowed by planned amount / effort (effort only from the user's saved sub-type, `userEfforts()`, never the app's guess); totals follow the filter. State in `app/run/[id]/segments.tsx`, nothing stored.
 - **Search (RA-35)** — `src/search/search.ts` pure (self-check `node src/search/search.check.ts`): a typed term → chips (one per metric it could mean, only with matches), pills must all match; state lives in `app/(tabs)/runs.tsx`, nothing stored. See `architecture.md` → Search.
 - **Filters (RA-17)** — `src/runs/filters.ts` pure (self-check `node src/runs/filters.check.ts`): All runs Filters sheet (`src/components/FiltersSheet.tsx`) — several types / sub-types (any-of), distance + time min–max, groups AND; chips clear a group; All time toggle = one list sorted across months; month header "● Filtered". State in `app/(tabs)/runs.tsx`, nothing stored. See `architecture.md` → Filters.
+- **Run insights (RA-36)** — `src/runinsights/` pure (self-check `node src/runinsights/runinsights.check.ts`): rules → rank → phrases for one run (pacing split, HR drift, longest / quickest / weather since…, interval reps, fastest km); compared with earlier runs only; top fact = the run screen's lime card, up to 2 plain rows; nothing stored. See `architecture.md` → Run insights.
 
 ## Development Workflow
 

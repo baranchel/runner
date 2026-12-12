@@ -118,6 +118,7 @@ src/
   shoes/                       ← RA-8 pure: shoes.ts (distance, percent / level, stats, colours, default fill, past-runs maths, `shoeProblem`; `node src/shoes/shoes.check.ts`); alerts.ts (`checkShoeAlerts`, `editShoe` — uses Alert + stores, not pure)
   db/                          ← schema.ts (SQLite tables), queries.ts (reads/writes + outbox), merge.ts (pure, `node src/db/sync.check.ts`), sync.ts (syncNow)
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
+  runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
   insights/                    ← RA-29 pure: metrics.ts (catalogue, groups), summary.ts (buckets, compare, sleep nights, card text, layout; `node src/insights/summary.check.ts`). RA-45: rules.ts, rank.ts, phrases.ts, useFeed.ts
   modules/workout-plan/     ← RA-40 local Expo module (Swift, WorkoutKit): getPlan(uuid); needs the dev build
   healthkit/                   ← native.ts (lazy module load; getPlan from modules/workout-plan), permissions.ts, importRuns.ts, insights.ts (live Insights reader), bodyData.ts (personal-info prefill); pure: mapWorkout.ts, plan.ts (RA-40 workout plan → segments, `node src/healthkit/plan.check.ts`), dedupe.ts (`node src/healthkit/import.check.ts`)
@@ -304,6 +305,17 @@ The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runn
 - **Wording (option A):** slot sentences + whole sentences from a fixed table, shuffled by hash(date + insight); openings unique per feed; guideline lines fixed (R2, H3). `BANNED` whole words are rejected by the check.
 - **Later (B):** an LLM (paid cloud or free on-device, e.g. llama.cpp) may replace `word()` only, fed the same Findings, guidelines in its prompt, output checked against `BANNED`, falling back to option A.
 - **RA-15:** a small on-device classifier on `runFacts()` features, not an LLM.
+
+## Run insights (RA-36)
+
+1–3 facts about one run on the run screen, in place of the old "Fastest km" line. Facts only, never a verdict. Computed in memory, nothing stored. Spec `docs/superpowers/specs/2026-12-13-run-insights-design.md`.
+- **Flow:** `app/run/[id].tsx` → `runInsights(run, runs, typeMap)` (`src/runinsights/index.ts`) → `rules.ts` `findings()` → `pickShown()` → `phrases.ts` `word()`. Pure; self-check `node src/runinsights/runinsights.check.ts`.
+- **Facts** (score ≥ 1 = notable): pacing split (2nd vs 1st half by distance, |Δ| ÷ 10 s/km), HR drift (last vs first third of `hrCurve` after a 10 % warm-up, only at a pace within 5 %, % ÷ 5), longest / quickest (±15 % distance) / warmest–coldest "since…" vs earlier runs (record = 2, else days ÷ 90 capped at 2, under 30 days = nothing; a tie is no record), interval reps (fixed 1.5), fastest km (0.5, last resort).
+- **Interval run** = ≥ 3 work steps (`kindOf`, not "Open") and a recovery step; split and drift are skipped on it.
+- **Earlier runs** = started before this one (`startedAt ?? date`), so an old run shows what was true then. The other run's type is named when it differs ("(a Long run)").
+- **Ranking:** best score first, up to 3 with score ≥ 1; none notable → the single best, fastest km only as last resort. The first fact is the lime card, the rest plain rows.
+- **Wording:** only from the `PHRASES` table; variant = `hash(run.id + key)`, so a run always reads the same; every template is checked against `BANNED`.
+- **Taps:** split / fastest km → Splits, reps → Segments, drift → scrolls to the HR chart, "since…" facts → the other run.
 
 ### HealthKit import (RA-3)
 

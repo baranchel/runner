@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from 'react'
+import { useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
 import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { RunCard } from '../../src/components/RunCard'
@@ -20,6 +20,7 @@ import { SegmentsTable } from '../../src/components/SegmentsTable'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { key, label, targetVsActual } from '../../src/subtypes/subtypes'
 import { shownPace, shownStep } from '../../src/utils/step'
+import { runInsights } from '../../src/runinsights/index'
 
 const UNIT = 'km' as const
 
@@ -150,20 +151,6 @@ function StatGrid({ run, unit }: { run: Run; unit: 'km' | 'mi' }) {
   )
 }
 
-// fastest full km — placeholder for RA-36 (Run Insights)
-function fastestKm(splits: Split[]): { km: number; pace: number } | null {
-  let best: { km: number; pace: number } | null = null
-  let prevKm = 0
-  splits.forEach((sp, i) => {
-    const len = sp.km - prevKm
-    prevKm = sp.km
-    if (len < 0.99) return // skip a partial last split
-    const pace = sp.timeSec / len
-    if (!best || pace < best.pace) best = { km: i + 1, pace }
-  })
-  return best
-}
-
 function SectionTitle({ title, link, onPress }: { title: string; link?: string; onPress?: () => void }) {
   return (
     <View style={s.sectionRow}>
@@ -179,7 +166,7 @@ function SectionTitle({ title, link, onPress }: { title: string; link?: string; 
 
 // ─── Charts Section ──────────────────────────────────────────────────────────
 
-function ChartsSection({ run, typeColor, unit }: { run: Run; typeColor: string; unit: 'km' | 'mi' }) {
+function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: string; unit: 'km' | 'mi'; onHrY: (y: number) => void }) {
   const router = useRouter()
   const avgPace = run.timeSec / run.distanceKm
 
@@ -208,7 +195,7 @@ function ChartsSection({ run, typeColor, unit }: { run: Run; typeColor: string; 
         </View>
       </View>
       {run.hrCurve && (  // no HR recorded → no HR section (never a fake line)
-        <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/zones`)}>
+        <TouchableOpacity activeOpacity={0.7} onLayout={e => onHrY(e.nativeEvent.layout.y)} onPress={() => router.push(`/run/${run.id}/zones`)}>
           <SectionTitle title="Heart rate" link="Zones" onPress={() => router.push(`/run/${run.id}/zones`)} />
           <View style={ch.card}>
             <HrRangeBarsChart
@@ -445,6 +432,10 @@ export default function RunDetail() {
   const setShoe = useRunStore(s => s.setShoe)
   const shoes = useShoeStore(s => s.shoes)
   const typeMap = useTypeMap()
+  const runs = useRunStore(s => s.runs)
+  const facts = useMemo(() => (run ? runInsights(run, runs, typeMap) : []), [run, runs, typeMap])
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const hrY = useRef(0)
 
   if (!run) {
     return (
@@ -456,7 +447,6 @@ export default function RunDetail() {
 
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
-  const fast = fastestKm(run.splits)
   const shoe = shoes.find(x => x.id === run.shoeId)
 
   // RA-8: pick a shoe; then offer it as this type's default (not if it already is, or the run has no type)
@@ -476,7 +466,7 @@ export default function RunDetail() {
       {/* disable swipe-back so scrubbing the HR chart doesn't pop the screen;
           the ‹ Back button remains the way out */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView ref={scroll} contentContainerStyle={s.content}>
         {/* header */}
         <View style={s.header}>
           <View style={s.kickerRow}>
@@ -508,11 +498,20 @@ export default function RunDetail() {
         <View style={s.summary}>
           <Hero run={run} unit={UNIT} />
           <StatGrid run={run} unit={UNIT} />
-          {fast && (
-            <View style={s.lime}>
-              <Text style={s.limeText}>Fastest km: km {fast.km} · {fmtPace(fast.pace, UNIT)}</Text>
-            </View>
-          )}
+          {facts.map((f, i) => (
+            <TouchableOpacity
+              key={f.key}
+              style={i === 0 ? [s.lime, s.factRow] : [s.factPlain, s.factRow]}
+              activeOpacity={0.7}
+              onPress={() =>
+                f.link.to === 'run' ? router.push(`/run/${f.link.id}`)
+                : f.link.to === 'hrChart' ? scroll.current?.scrollTo({ y: hrY.current - 12, animated: true })
+                : router.push(`/run/${run.id}/${f.link.to}`)}
+            >
+              <Text style={i === 0 ? s.limeText : s.factText}>{f.text}</Text>
+              <Text style={[i === 0 ? s.limeText : s.factText, { flexShrink: 0 }]}>›</Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
         {/* splits — tap to open the full splits screen */}
@@ -526,7 +525,7 @@ export default function RunDetail() {
         {run.segments && <SegmentsSection run={run} typeColor={typeColor} unit={UNIT} />}
 
         {/* charts */}
-        <ChartsSection run={run} typeColor={typeColor} unit={UNIT} />
+        <ChartsSection run={run} typeColor={typeColor} unit={UNIT} onHrY={y => { hrY.current = y }} />
         <MapPlaceholder />
       </ScrollView>
 
@@ -626,7 +625,10 @@ const s = StyleSheet.create({
   statSub:   { fontFamily: fonts.body, fontSize: 10, color: colors.textMuted, marginTop: -2 },
 
   lime:     { backgroundColor: colors.lime, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
-  limeText: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
+  limeText: { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
+  factRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  factPlain: { backgroundColor: colors.bgSurface, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
+  factText:  { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
 
   sectionRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   sectionTitle: { fontFamily: fonts.body, fontSize: 19, fontWeight: '600', color: colors.textPrimary },
