@@ -256,6 +256,14 @@ All runs search, on the phone only (runs are already in memory; works offline, n
 - `app/(tabs)/runs.tsx`: pills + the term being typed (its first chip) filter runs before the sub-type filter and `buildSections`, so sort, month headers and bulk Select all follow. `RunCard` `extra` shows a matched metric the row doesn't show.
 - Units are km / °C until RA-6.
 
+### Filters (RA-17)
+
+All runs filters, phone only, nothing stored (reset on restart). Spec `docs/superpowers/specs/2026-12-09-sub-filters-design.md`.
+- `src/runs/filters.ts` (pure): `RunFilters` = types, subKeys (`key()` of the effective sub-type), km and sec ranges. `keep()`: any-of inside a group, all groups must match, ranges inclusive and open-ended (min > max swapped). `subOptions()` merges `inUse()` of every ticked type. `chips()` = one label per active group.
+- `src/components/FiltersSheet.tsx`: page-sheet modal, edits apply live; Reset / Done. `runs.tsx` drops picks that no longer exist (unticked or deleted type, a sub-type no run has any more) each render, so a pick can't get stuck.
+- Order: search → filters → `buildSections(runs, keep, sort, allTime)`. All time = one headerless section sorted across months. With any filter on, the month header's second line is "● Filtered" + stats of the shown runs (the compare picker keeps its single-type badge via `typeBadge()`).
+- Known simplification: a ticked sub-type hides runs of other ticked types that don't have it.
+
 ### Sync (RA-34)
 
 - **Write:** `writeChange(tbl, 'insert' | 'update', row)` updates the local row and adds a `pending_ops` row in one SQLite transaction; the store reloads, then `syncNow()` runs in the background.

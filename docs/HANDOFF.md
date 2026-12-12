@@ -26,6 +26,14 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **Effort levels (`feature/effort-levels`):** done 2026-11-29, committed and pushed; PR to `main` next. Not device-tested on purpose: Bar checks it on future Watch-plan runs (details in the bullet under RA-42 below).
 - **Jira open:** RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-35 Search, RA-15 auto-suggest type, RA-17 sub-filters / Group by, RA-23 targets, RA-6 units.
 
+### Next task: RA-36 Run Insights — `feature/run-insights` (Bar chose 2026-12-12)
+
+Grow the run screen's lime "Fastest km" card into 1–3 facts about the run (pacing split / fade, HR drift, own-history comparisons, interval rep consistency, weather). Facts only, no good/bad judging. Reuse `src/facts/` and the RA-45 rules → rank → phrases pattern (text only from a phrase table). Not started: brainstorm first, after Bar creates the branch from `main` once the RA-17 PR is merged.
+
+### Current task: RA-17 Sub-filters — `feature/sub-filters` (2026-12-09)
+
+Bar's choices: multi-select type + sub-type, distance + time min–max ranges, one Filters sheet (layout B) with removable chips, All time as a toggle, month header "● Filtered" line. Spec `docs/superpowers/specs/2026-12-09-sub-filters-design.md`, plan `docs/superpowers/plans/2026-12-09-sub-filters.md`. Implemented (Sonnet implementers, Opus review: keyboard insets in the sheet; picks that no longer exist drop out each render). tsc + all self-checks pass. **Device-tested OK by Bar 2026-12-12**; committed + PR by Bar. JS only, no migration. Jira RA-17 rewrite drafted, still waiting for Bar's OK.
+
 ### Current task: RA-35 Search — `feature/search` (2026-11-29)
 
 Brainstorm done with Bar; spec `docs/superpowers/specs/2026-11-29-search-design.md` (written, waiting for Bar's review). Choices: near-value matching, completion chips per metric (only chips with matches, fixed most-common order: km first, ° last — Bar changed this from match count after the build), first chip applied while typing, terms become pills that must all match. Pure logic in `src/search/`, JS only. Plan `docs/superpowers/plans/2026-11-29-search.md`. **Implemented 2026-11-29** (Sonnet implementer, Opus review; tsc + all self-checks pass). Not committed, not device-tested. Review fixes: half-typed terms (`150 b`, `10 mi`, `10.`, `5:3`) keep the number chips instead of flashing an empty list; iOS double-space "." no longer makes a dead pill; `2026 nov` splits into year + month pills (only a day 1–31 joins a month); Backspace held removes one pill per press. Known, left: chip counts ignore the type filter (search runs before filters), so `· N` can be higher than the rows shown; `1:05:` mid-typing shows no chips for a moment. Jira RA-35 description rewritten 2026-11-29 (Bar approved). **Next:** Bar's device test (plan Task 5), then PR to `main`.
