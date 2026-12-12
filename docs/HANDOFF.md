@@ -26,9 +26,13 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **Effort levels (`feature/effort-levels`):** done 2026-11-29, committed and pushed; PR to `main` next. Not device-tested on purpose: Bar checks it on future Watch-plan runs (details in the bullet under RA-42 below).
 - **Jira open:** RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-35 Search, RA-15 auto-suggest type, RA-17 sub-filters / Group by, RA-23 targets, RA-6 units.
 
-### Next task: RA-36 Run Insights — `feature/run-insights` (Bar chose 2026-12-12)
+### Current task: RA-36 Run Insights — `feature/run-insights` (2026-12-13)
 
-Grow the run screen's lime "Fastest km" card into 1–3 facts about the run (pacing split / fade, HR drift, own-history comparisons, interval rep consistency, weather). Facts only, no good/bad judging. Reuse `src/facts/` and the RA-45 rules → rank → phrases pattern (text only from a phrase table). Not started: brainstorm first, after Bar creates the branch from `main` once the RA-17 PR is merged.
+Done, device-tested by Bar 2026-12-13; committed and pushed, PR to `main` next. The run screen's lime "Fastest km" line is now 1–3 facts about the run, from the pure `src/runinsights/` (see `architecture.md` → Run insights). Spec `docs/superpowers/specs/2026-12-13-run-insights-design.md`, plan `docs/superpowers/plans/2026-12-13-run-insights.md`.
+- **Decisions (Bar, 2026-12-13):** all four fact kinds in v1; lime top fact + plain rows; taps open the screen behind the fact; history compares against **all** runs (pace only within ±15 % distance) and names the other run's type when it differs.
+- **Done:** self-check `node src/runinsights/runinsights.check.ts` passes; `npx tsc --noEmit` clean. A review found ties counted as records, "(a Run run)", 0 km "longest yet", and same-pace plan-less steps read as intervals: all fixed and tested.
+- **Device test (passed):** a steady run (split / drift / since…), a Watch interval plan run (reps; no split or drift), a long run ("longest since…" opens the other run), the HR drift tap scrolling to the HR chart.
+- **Left:** merge the PR; start the next branch from `main` after it (`npm install` after switching).
 
 ### Current task: RA-17 Sub-filters — `feature/sub-filters` (2026-12-09)
 
