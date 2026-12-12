@@ -1,18 +1,19 @@
-import { Alert, Image, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Alert, Image, RefreshControl, ScrollView, SectionList, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useEffect, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { RunCard } from '../../src/components/RunCard'
 import {
-  FilterPill, MonthHeader, SORTS, buildSections, UNCLASSIFIED, pick, pickRunType, pickType, typeLabel,
-  type RunSection, type SortKey,
+  FilterPill, MonthHeader, SORTS, buildSections, pick, pickRunType, type RunSection, type SortKey,
 } from '../../src/components/RunPickerList'
+import { FiltersSheet } from '../../src/components/FiltersSheet'
+import { activeCount, chips as filterChips, clearGroup, keep, NO_FILTERS, subOptions, UNCLASSIFIED, type RunFilters } from '../../src/runs/filters'
 import { importNewRuns } from '../../src/healthkit/importRuns'
 import { useRunStore } from '../../src/store/useRunStore'
-import { useTypeMap } from '../../src/store/useRunTypeStore'
+import { useRunTypeStore, useTypeMap } from '../../src/store/useRunTypeStore'
 import { matchedValue, matches, search, splitDraft, suggest, textToken, type Ctx, type Token } from '../../src/search/search'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
-import { inUse, key, label } from '../../src/subtypes/subtypes'
+import { key, label } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate } from '../../src/utils/format'
 import { buttons, colors, fonts } from '../../src/utils/tokens'
@@ -23,14 +24,18 @@ const BAR_SPACE = 76 // extra list bottom padding while the compare bar is showi
 
 export default function Runs() {
   const runs = useRunStore(s => s.runs)
-  const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null)
   const [sort, setSort] = useState<SortKey>('newest')
-  // RA-42: Sub-type filter, shown once a real type is chosen
   const eff = useEffectiveSubTypes()
-  const [subKey, setSubKey] = useState<string | null>(null)
-  const realType = selectedTypeId && selectedTypeId !== UNCLASSIFIED ? selectedTypeId : null
-  const subOptions = realType ? inUse(runs, eff, realType) : []
-  const activeKey = subKey && subOptions.some(o => key(o) === subKey) ? subKey : null
+  // RA-17: one Filters sheet + All time; nothing stored (resets on restart)
+  const types = useRunTypeStore(s => s.types)
+  const [picked, setFilters] = useState<RunFilters>(NO_FILTERS)
+  const [sheet, setSheet] = useState(false)
+  const [allTime, setAllTime] = useState(false)
+  // picks that no longer exist (type deleted, sub-type unticked / re-saved) drop out here, so none can get stuck
+  const pickedTypes = picked.types.filter(t => t === UNCLASSIFIED || types.some(x => x.id === t))
+  const subs = subOptions(runs, eff, pickedTypes)
+  const filters: RunFilters = { ...picked, types: pickedTypes, subKeys: picked.subKeys.filter(k => subs.some(o => key(o) === k)) }
+  const active = activeCount(filters)
   // RA-35 search: every pill must match; the term being typed counts too, through its first chip.
   const typeMap = useTypeMap()
   const ctx: Ctx = {
@@ -76,8 +81,12 @@ export default function Runs() {
     setDraft('')
   }
 
-  const shown = realType && activeKey ? searched.filter(r => key(eff[r.id] ?? null) === activeKey) : searched
-  const sections = buildSections(shown, selectedTypeId, sort)
+  const subKeyOf = (r: Run) => key(eff[r.id] ?? null)
+  const sections = buildSections(searched, active ? r => keep(r, filters, subKeyOf) : null, sort, allTime)
+  const chipList = filterChips(filters, {
+    typeName: id => (id === UNCLASSIFIED ? 'Unclassified' : typeMap[id]?.name ?? '—'),
+    subLabel: k => label(subs.find(o => key(o) === k) ?? null) ?? '1 sub-type',
+  })
 
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => {
@@ -106,8 +115,8 @@ export default function Runs() {
   useEffect(() => {
     if (!bulk) return
     setMode('bulk')
-    setSelectedTypeId(null)
-    setSubKey(null)
+    setFilters(NO_FILTERS)
+    setAllTime(false)
     clearSearch()
     setSelectedIds(useRunStore.getState().runs.filter(r => r.needsType).map(r => r.id))
     router.setParams({ bulk: undefined })
@@ -213,18 +222,22 @@ export default function Runs() {
         )}
 
         <View style={s.filters}>
-          <FilterPill label={typeLabel(selectedTypeId)} onPress={() => pickType(t => { setSelectedTypeId(t); setSubKey(null) })} />
-          {subOptions.length > 0 && (
-            <FilterPill
-              label={(activeKey && label(subOptions.find(o => key(o) === activeKey) ?? null)) || 'All sub-types'}
-              onPress={() => pick('Sub-type', ['All sub-types', ...subOptions.map(o => label(o)!)], i => setSubKey(i === 0 ? null : key(subOptions[i - 1])))}
-            />
-          )}
-          <FilterPill
-            label={sortLabel}
-            onPress={() => pick('Sort by', SORTS.map(x => x.label), i => setSort(SORTS[i].key))}
-          />
+          <FilterPill label={active ? `Filters · ${active}` : 'Filters'} tint={active ? colors.accent : undefined} onPress={() => setSheet(true)} />
+          <FilterPill label={sortLabel} onPress={() => pick('Sort by', SORTS.map(x => x.label), i => setSort(SORTS[i].key))} />
+          <View style={s.toggle}>
+            <Text style={s.toggleText}>All time</Text>
+            <Switch value={allTime} onValueChange={setAllTime} trackColor={{ true: colors.lime, false: colors.bgElevated }} thumbColor={allTime ? colors.ink : colors.textPrimary} />
+          </View>
         </View>
+        {chipList.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+            {chipList.map(c => (
+              <TouchableOpacity key={c.group} style={s.pill} onPress={() => setFilters(clearGroup(filters, c.group))}>
+                <Text style={s.pillText}>{c.label}  ✕</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       <SectionList
@@ -234,9 +247,9 @@ export default function Runs() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textSecondary} />}
-        renderSectionHeader={({ section }) => (
-          <MonthHeader section={section as RunSection} selectedTypeId={selectedTypeId} />
-        )}
+        renderSectionHeader={({ section }) => (allTime ? null : (
+          <MonthHeader section={section as RunSection} badge={active ? { name: 'Filtered', color: colors.accent } : null} />
+        ))}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
         extraData={[mode, selectedIds, tokens]}
         renderItem={({ item }) => (
@@ -252,7 +265,7 @@ export default function Runs() {
         contentContainerStyle={[s.listContent, (pair || mode === 'bulk') && { paddingBottom: 32 + BAR_SPACE }]}
         ListEmptyComponent={
           <View style={s.empty}>
-            <Text style={s.emptyText}>{searching ? 'No runs match your search.' : 'No runs match this filter.'}</Text>
+            <Text style={s.emptyText}>{searching ? 'No runs match your search.' : active ? 'No runs match these filters.' : 'No runs yet.'}</Text>
           </View>
         }
       />
@@ -296,6 +309,7 @@ export default function Runs() {
           </TouchableOpacity>
         </View>
       )}
+      <FiltersSheet visible={sheet} filters={filters} types={types} subs={subs} onChange={setFilters} onClose={() => setSheet(false)} />
     </SafeAreaView>
   )
 }
@@ -323,7 +337,9 @@ const s = StyleSheet.create({
   compareBtnOn: { backgroundColor: colors.lime },
   compareIcon: { width: 20, height: 20 },
 
-  filters:     { flexDirection: 'row', gap: 10 },
+  filters:     { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  toggle:      { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
+  toggleText:  { fontFamily: fonts.body, fontSize: 12, fontWeight: '600', color: colors.textSecondary },
 
   listContent: { paddingHorizontal: 24, paddingBottom: 32 },
   empty:       { alignItems: 'center', paddingTop: 60 },

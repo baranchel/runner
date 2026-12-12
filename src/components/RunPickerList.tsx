@@ -24,8 +24,9 @@ export const SORTS: { key: SortKey; label: string; cmp: (a: Run, b: Run) => numb
   { key: 'time',     label: 'Time',     cmp: (a, b) => b.timeSec - a.timeSec },
 ]
 
-/** Type-filter value for runs with no type (null already means "All types"). */
-export const UNCLASSIFIED = 'unclassified'
+/** Type-filter value for runs with no type (null already means "All types"); lives in filters.ts (RA-17). */
+export { UNCLASSIFIED } from '../runs/filters'
+import { UNCLASSIFIED } from '../runs/filters'
 export const matchesType = (r: Run, filterId: string) => (filterId === UNCLASSIFIED ? r.typeId === null : r.typeId === filterId)
 
 type SectionStats = { runCount: number; totalDistanceKm: number; totalTimeSec: number }
@@ -48,33 +49,34 @@ function computeStats(runs: Run[]): SectionStats {
   }
 }
 
-export function buildSections(runs: Run[], selectedTypeId: string | null, sort: SortKey = 'newest'): RunSection[] {
-  // group by 'YYYY-MM'
+/** Month sections (newest month first, sort inside each month). keep = the active filters (null = none): headers
+ *  show all runs passed in plus the kept ones. allTime = one untitled section sorted across every month (RA-17). */
+export function buildSections(runs: Run[], keep: ((r: Run) => boolean) | null, sort: SortKey = 'newest', allTime = false): RunSection[] {
+  const cmp = SORTS.find(x => x.key === sort)!.cmp
+  if (allTime) {
+    const data = (keep ? runs.filter(keep) : [...runs]).sort(cmp)
+    return data.length ? [{ key: 'all', title: '', allStats: computeStats(runs), filteredStats: null, data, zoneHists: [] }] : []
+  }
   const groups = new Map<string, Run[]>()
   for (const run of runs) {
-    const key = run.date.slice(0, 7)
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key)!.push(run)
+    const k = run.date.slice(0, 7)
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k)!.push(run)
   }
-
-  const cmp = SORTS.find(x => x.key === sort)!.cmp
   const sections: RunSection[] = []
   // months always newest first; sort applies within each month
-  for (const key of [...groups.keys()].sort((a, b) => b.localeCompare(a))) {
-    const monthRuns = groups.get(key)!
-    const filteredRuns = selectedTypeId ? monthRuns.filter(r => matchesType(r, selectedTypeId)) : monthRuns
-
-    // skip month entirely if filter active and no matching runs
-    if (selectedTypeId && filteredRuns.length === 0) continue
-
-    const [year, month] = key.split('-').map(Number)
+  for (const k of [...groups.keys()].sort((a, b) => b.localeCompare(a))) {
+    const monthRuns = groups.get(k)!
+    const kept = keep ? monthRuns.filter(keep) : monthRuns
+    if (keep && kept.length === 0) continue  // skip a month with no matching runs
+    const [year, month] = k.split('-').map(Number)
     sections.push({
-      key,
+      key: k,
       title: `${MONTH_NAMES[month - 1]} ${year}`,
       allStats: computeStats(monthRuns),
-      filteredStats: selectedTypeId ? computeStats(filteredRuns) : null,
-      data: [...filteredRuns].sort(cmp),
-      zoneHists: filteredRuns.map(r => r.hrHist),
+      filteredStats: keep ? computeStats(kept) : null,
+      data: [...kept].sort(cmp),
+      zoneHists: kept.map(r => r.hrHist),
     })
   }
   return sections
@@ -84,24 +86,28 @@ function fmtStats(stats: SectionStats): string {
   return `${stats.runCount} runs · ${fmtDistance(stats.totalDistanceKm, UNIT)} · ${fmtDuration(stats.totalTimeSec)}`
 }
 
-export function MonthHeader({ section, selectedTypeId }: { section: RunSection; selectedTypeId: string | null }) {
-  const typeMap = useTypeMap()
+export type Badge = { name: string; color: string }
+/** The compare picker's single type filter → its header badge (All runs uses "Filtered"). */
+export function typeBadge(typeId: string | null, typeMap: Record<string, { name: string; hue: number }>): Badge | null {
+  if (typeId === UNCLASSIFIED) return { name: 'Unclassified', color: colors.textGhost }
+  const t = typeId ? typeMap[typeId] : null
+  return t ? { name: t.name, color: runTypeColor(t.hue) } : null
+}
+
+export function MonthHeader({ section, badge }: { section: RunSection; badge: Badge | null }) {
   const starts = useZoneStarts()
   const zsec = sumZoneTimes(section.zoneHists, starts)
   const top = zsec ? topZones(zsec) : []
-  const t = selectedTypeId && selectedTypeId !== UNCLASSIFIED ? typeMap[selectedTypeId] : null
-  const filtered = selectedTypeId === UNCLASSIFIED ? { name: 'Unclassified', color: colors.textGhost }
-    : t ? { name: t.name, color: runTypeColor(t.hue) } : null
   return (
     <View style={s.monthHeader}>
       <View style={s.rowBetween}>
         <Text style={s.monthTitle}>{section.title}</Text>
         <Text style={s.monthStats}>{fmtStats(section.allStats)}</Text>
       </View>
-      {section.filteredStats && filtered && (
+      {section.filteredStats && badge && (
         <View style={s.filteredRow}>
-          <View style={[s.dot, { backgroundColor: filtered.color }]} />
-          <Text style={[s.filteredLabel, { color: filtered.color }]}>{filtered.name}</Text>
+          <View style={[s.dot, { backgroundColor: badge.color }]} />
+          <Text style={[s.filteredLabel, { color: badge.color }]}>{badge.name}</Text>
           <Text style={s.monthStats}>{fmtStats(section.filteredStats)}</Text>
         </View>
       )}
@@ -128,11 +134,11 @@ export function pick(title: string, labels: string[], onPick: (i: number) => voi
   )
 }
 
-export function FilterPill({ label, onPress }: { label: string; onPress: () => void }) {
+export function FilterPill({ label, onPress, tint }: { label: string; onPress: () => void; tint?: string }) {
   return (
-    <TouchableOpacity style={s.pill} onPress={onPress}>
-      <Text style={s.pillText}>{label}</Text>
-      <Text style={s.pillChevron}>▾</Text>
+    <TouchableOpacity style={[s.pill, tint ? { borderColor: tint } : null]} onPress={onPress}>
+      <Text style={[s.pillText, tint ? { color: tint } : null]}>{label}</Text>
+      <Text style={[s.pillChevron, tint ? { color: tint } : null]}>▾</Text>
     </TouchableOpacity>
   )
 }
@@ -164,7 +170,8 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
 }) {
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null)
   const runs = useRunStore(s => s.runs)
-  const sections = buildSections(runs, selectedTypeId)
+  const typeMap = useTypeMap()
+  const sections = buildSections(runs, selectedTypeId ? r => matchesType(r, selectedTypeId) : null)
 
   return (
     <View style={s.flex}>
@@ -177,7 +184,7 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
         extraData={disabledIds}
         stickySectionHeadersEnabled
         renderSectionHeader={({ section }) => (
-          <MonthHeader section={section as RunSection} selectedTypeId={selectedTypeId} />
+          <MonthHeader section={section as RunSection} badge={typeBadge(selectedTypeId, typeMap)} />
         )}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
         renderItem={({ item }) => (
