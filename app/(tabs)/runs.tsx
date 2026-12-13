@@ -9,6 +9,7 @@ import {
 import { FiltersSheet } from '../../src/components/FiltersSheet'
 import { activeCount, chips as filterChips, clearGroup, keep, NO_FILTERS, subOptions, UNCLASSIFIED, type RunFilters } from '../../src/runs/filters'
 import { importNewRuns } from '../../src/healthkit/importRuns'
+import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore, useTypeMap } from '../../src/store/useRunTypeStore'
 import { matchedValue, matches, search, splitDraft, suggest, textToken, type Ctx, type Token } from '../../src/search/search'
@@ -18,12 +19,11 @@ import type { Run } from '../../src/types'
 import { fmtDate } from '../../src/utils/format'
 import { buttons, colors, fonts } from '../../src/utils/tokens'
 
-// ponytail: hardcoded until useUserStore lands; replace with store selector
-const UNIT: 'km' | 'mi' = 'km'
 const BAR_SPACE = 76 // extra list bottom padding while the compare bar is showing
 
 export default function Runs() {
   const runs = useRunStore(s => s.runs)
+  const units = useUnits()
   const [sort, setSort] = useState<SortKey>('newest')
   const eff = useEffectiveSubTypes()
   // RA-17: one Filters sheet + All time; nothing stored (resets on restart)
@@ -38,14 +38,15 @@ export default function Runs() {
   const active = activeCount(filters)
   // RA-35 search: every pill must match; the term being typed counts too, through its first chip.
   const typeMap = useTypeMap()
+  const uctx = { dist: units.dist, temp: units.temp }
   const ctx: Ctx = {
     typeName: id => (id ? typeMap[id]?.name ?? null : null),
-    subLabel: id => label(eff[id] ?? null),
+    subLabel: id => label(eff[id] ?? null, units.dist),
   }
   const [pills, setPills] = useState<Token[]>([])
   const [draft, setDraft] = useState('')
   const base = search(runs, pills, ctx)
-  const chips = draft.trim() ? suggest(draft, base, ctx) : []
+  const chips = draft.trim() ? suggest(draft, base, ctx, uctx) : []
   const draftToken = draft.trim() ? chips[0]?.token ?? textToken(draft) : null
   const tokens = draftToken ? [...pills, draftToken] : pills
   const searched = draftToken ? base.filter(r => matches(r, draftToken, ctx)) : base
@@ -55,7 +56,7 @@ export default function Runs() {
   function commit(terms: string[], first?: Token) {
     let next = pills
     terms.forEach((term, i) => {
-      const tok = i === 0 && first ? first : suggest(term, search(runs, next, ctx), ctx)[0]?.token ?? textToken(term)
+      const tok = i === 0 && first ? first : suggest(term, search(runs, next, ctx), ctx, uctx)[0]?.token ?? textToken(term)
       next = [...next, tok]
     })
     setPills(next)
@@ -85,8 +86,8 @@ export default function Runs() {
   const sections = buildSections(searched, active ? r => keep(r, filters, subKeyOf) : null, sort, allTime)
   const chipList = filterChips(filters, {
     typeName: id => (id === UNCLASSIFIED ? 'Unclassified' : typeMap[id]?.name ?? '—'),
-    subLabel: k => label(subs.find(o => key(o) === k) ?? null) ?? '1 sub-type',
-  })
+    subLabel: k => label(subs.find(o => key(o) === k) ?? null, units.dist) ?? '1 sub-type',
+  }, units.dist)
 
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => {
@@ -251,14 +252,14 @@ export default function Runs() {
           <MonthHeader section={section as RunSection} badge={active ? { name: 'Filtered', color: colors.accent } : null} />
         ))}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
-        extraData={[mode, selectedIds, tokens]}
+        extraData={[mode, selectedIds, tokens, units.dist, units.temp]}
         renderItem={({ item }) => (
           <RunCard
             run={item}
-            unit={UNIT}
+            unit={units.dist}
             checked={mode !== 'none' ? selectedIds.includes(item.id) : undefined}
             onPress={() => onPressRun(item)}
-            extra={searching ? matchedValue(item, tokens) : null}
+            extra={searching ? matchedValue(item, tokens, units.temp) : null}
           />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}

@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import { readMetric } from '../healthkit/insights'
 import { METRICS } from '../insights/metrics'
 import { periodStart, type MetricData, type Point } from '../insights/summary'
+import { unitsNow } from './useProfileStore'
 
 const STALE_MS = 10 * 60_000  // re-read on focus / foreground at most every 10 min; pull-to-refresh forces it
 const STEPS = METRICS.find(m => m.key === 'steps')!
@@ -27,9 +28,10 @@ export const useInsightsStore = create<State>((set, get) => ({
     if (loading || (!force && Date.now() - loadedAt < STALE_MS)) return
     set({ loading: true })
     const now = new Date()
+    const { weekStart } = unitsNow()
     const [pairs, year] = await Promise.all([
-      Promise.all(METRICS.map(async m => [m.key, await readMetric(m, periodStart('3m', now), 'day')] as const)),
-      readMetric(STEPS, periodStart('year', now), 'day'),
+      Promise.all(METRICS.map(async m => [m.key, await readMetric(m, periodStart('3m', now, weekStart), 'day', weekStart)] as const)),
+      readMetric(STEPS, periodStart('year', now, weekStart), 'day', weekStart),
     ])
     set({ data: Object.fromEntries(pairs), steps365: year.points, loadedAt: Date.now(), loading: false })
   },

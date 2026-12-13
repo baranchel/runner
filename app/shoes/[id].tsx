@@ -5,11 +5,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ShoeCard } from '../../src/components/ShoeCard'
 import { shoeStats } from '../../src/shoes/shoes'
+import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate, fmtPace } from '../../src/utils/format'
 import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { distIn } from '../../src/utils/units'
 
 export default function ShoePage() {
   const router = useRouter()
@@ -18,6 +20,7 @@ export default function ShoePage() {
   const shoe = useShoeStore(s => s.shoes.find(x => x.id === id))
   const runs = useRunStore(s => s.runs)
   const types = useRunTypeStore(s => s.types)
+  const units = useUnits()
   // deleted (from Edit, whichever way this page was opened) → leave instead of showing a blank page
   useEffect(() => { if (!shoe) router.back() }, [shoe])
   if (!shoe) return null
@@ -38,12 +41,12 @@ export default function ShoePage() {
       </View>
       <ShoeCard shoe={shoe} dist={st.distanceKm} defaults={defaults} />
       <View style={s.grid}>
-        {stat('Total distance', `${Math.round(st.distanceKm)} km`)}
+        {stat('Total distance', `${Math.round(distIn(st.distanceKm, units.dist))} ${units.dist}`)}
         {stat('Runs', String(st.runCount))}
-        {stat('Average pace', st.avgPaceSecPerKm ? fmtPace(st.avgPaceSecPerKm, 'km') : '—')}
+        {stat('Average pace', st.avgPaceSecPerKm ? fmtPace(st.avgPaceSecPerKm, units.dist) : '—')}
         {stat('Last used', st.lastUsed ? fmtDate(st.lastUsed) : '—')}
       </View>
-      <Text style={s.note}>In use from {fmtDate(shoe.in_use_from)}{shoe.extra_km > 0 ? ` · includes ${Math.round(shoe.extra_km)} km run without the app` : ''}</Text>
+      <Text style={s.note}>In use from {fmtDate(shoe.in_use_from)}{shoe.extra_km > 0 ? ` · includes ${Math.round(distIn(shoe.extra_km, units.dist))} ${units.dist} run without the app` : ''}</Text>
       {shoe.retired && <Text style={s.note}>Retired</Text>}
     </ScrollView>
   )

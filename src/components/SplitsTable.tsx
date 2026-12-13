@@ -2,11 +2,13 @@ import { StyleSheet, Text, View } from 'react-native'
 import type { Run } from '../types'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
 import { colors, fonts } from '../utils/tokens'
+import { splitsIn } from '../utils/units'
 
 // Renders just the splits table card. Callers add the section label / screen title.
 export function SplitsTable({ run, unit, limit }: { run: Run; unit: 'km' | 'mi'; limit?: number }) {
   let prevKm = 0
-  const splits = limit != null ? run.splits.slice(0, limit) : run.splits
+  const all = splitsIn(run, unit)
+  const splits = limit != null ? all.slice(0, limit) : all
   return (
     <View style={tableStyles.card}>
       {/* header */}

@@ -8,6 +8,7 @@ import { RunCard } from '../../src/components/RunCard'
 import type { InsightKey } from '../../src/insights/rules'
 import { fmtNum } from '../../src/insights/summary'
 import { useFeed } from '../../src/insights/useFeed'
+import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { fmtMMSS } from '../../src/utils/format'
 import { colors, fonts } from '../../src/utils/tokens'
@@ -26,6 +27,7 @@ export default function RunInsight() {
   const insets = useSafeAreaInsets()
   const { feed, words } = useFeed()
   const runs = useRunStore(s => s.runs)
+  const units = useUnits()
   const f = [feed.hero, ...feed.running].find(x => x?.key === key && x.side === 'running')
   if (!f) return <Redirect href="/insights" />
   const w = words.get(f.key)!
@@ -53,7 +55,7 @@ export default function RunInsight() {
       {!!f.method && <Text style={s.method}>How this is worked out: {f.method}</Text>}
 
       {based.length > 0 && <Text style={s.section}>RUNS IT'S BASED ON</Text>}
-      <View style={{ gap: 10 }}>{based.slice(0, MAX_ROWS).map(r => <RunCard key={r.id} run={r} unit="km" />)}</View>
+      <View style={{ gap: 10 }}>{based.slice(0, MAX_ROWS).map(r => <RunCard key={r.id} run={r} unit={units.dist} />)}</View>
     </ScrollView>
   )
 }

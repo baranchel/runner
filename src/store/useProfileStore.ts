@@ -3,6 +3,7 @@ import { ensureProfileRow, loadProfile, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { useRunStore } from './useRunStore'
 import { effectiveHrMax, nextAutoHrMax, type ProfileRow } from '../utils/profile'
+import { regionDefaults, regionOf, type Units } from '../utils/units'
 import { zoneStarts, type Starts } from '../utils/zones'
 
 type Patch = Partial<Omit<ProfileRow, 'id' | 'updated_at'>>
@@ -41,3 +42,20 @@ export function useZoneStarts(): Starts {
   const runs = useRunStore(s => s.runs)
   return zoneStarts(profile, effectiveHrMax(profile, runs, new Date()))
 }
+
+// The phone's region, read once. Hermes on iOS gives e.g. "en-IL" (language-region).
+const PHONE = (() => {
+  try { return regionDefaults(regionOf(Intl.DateTimeFormat().resolvedOptions().locale)) } catch { return regionDefaults(null) }
+})()
+
+const resolve = (p: ProfileRow | null): Units => ({
+  dist: p?.unit ?? PHONE.dist, temp: p?.temp_unit ?? PHONE.temp, weight: p?.weight_unit ?? PHONE.weight,
+  height: p?.height_unit ?? PHONE.height, weekStart: p?.week_start ?? PHONE.weekStart,
+})
+
+/** RA-6: the user's units — saved choice, else the phone's region. Every screen that shows a distance, pace,
+ *  temperature, weight, height or a week uses this, so a change in Preferences shows everywhere at once.
+ *  Returns a new object each render: put `units.dist` etc. in deps, never the whole object. */
+export function useUnits(): Units { return resolve(useProfileStore(s => s.profile)) }
+/** Same, outside React (imports, sync). */
+export function unitsNow(): Units { return resolve(useProfileStore.getState().profile) }

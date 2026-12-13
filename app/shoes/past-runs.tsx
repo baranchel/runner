@@ -5,17 +5,20 @@ import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { editShoe } from '../../src/shoes/alerts'
 import { displayName, extraKm, pastRunCandidates } from '../../src/shoes/shoes'
+import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate, fmtDistance } from '../../src/utils/format'
 import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { distIn, miToKm } from '../../src/utils/units'
 
 export default function PastRuns() {
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
   const shoe = useShoeStore(s => s.shoes.find(x => x.id === id))
   const runs = useRunStore(s => s.runs)
+  const units = useUnits()
   const typeMap = useRunTypeStore(s => s.typeMap)
   const candidates = useMemo(() => (shoe ? pastRunCandidates(shoe.in_use_from, runs) : []), [shoe?.id])
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(candidates.map(r => r.id)))
@@ -23,11 +26,12 @@ export default function PastRuns() {
 
   if (!shoe) return null
   const sum = candidates.filter(r => ticked.has(r.id)).reduce((s, r) => s + r.distanceKm, 0)
-  const shown = typed ?? String(Math.round(sum))
+  const shown = typed ?? String(Math.round(distIn(sum, units.dist)))
 
   const toggle = (rid: string) => setTicked(t => { const n = new Set(t); n.has(rid) ? n.delete(rid) : n.add(rid); return n })
   const done = () => {
-    const km = Number(shown.replace(',', '.'))
+    const typedN = Number(shown.replace(',', '.'))
+    const km = units.dist === 'mi' ? miToKm(typedN) : typedN
     const extra = typed === null ? 0 : (Number.isFinite(km) ? extraKm(km, sum) : 0)  // untouched field = no rounding km
     useRunStore.getState().setShoe([...ticked], shoe.id)  // runs the 90% / 100% check
     editShoe(shoe.id, { extra_km: extra })
@@ -42,15 +46,15 @@ export default function PastRuns() {
         <TouchableOpacity key={r.id} style={s.row} onPress={() => toggle(r.id)}>
           <View style={[s.box, ticked.has(r.id) && s.boxOn]}>{ticked.has(r.id) && <Text style={s.tick}>✓</Text>}</View>
           <Text style={s.rowText} numberOfLines={1}>{fmtDate(r.date)} · {r.typeId ? typeMap[r.typeId]?.name ?? 'Unclassified' : 'Unclassified'}</Text>
-          <Text style={s.km}>{fmtDistance(r.distanceKm, 'km')}</Text>
+          <Text style={s.km}>{fmtDistance(r.distanceKm, units.dist)}</Text>
         </TouchableOpacity>
       ))}
       <Text style={s.label}>Distance on this shoe</Text>
       <View style={s.input}>
         <TextInput style={[s.mono, { flex: 1 }]} value={shown} onChangeText={setTyped} keyboardType="number-pad" />
-        <Text style={s.mono}>km</Text>
+        <Text style={s.mono}>{units.dist}</Text>
       </View>
-      <Text style={s.hint}>From {ticked.size} run{ticked.size === 1 ? '' : 's'}. Change it to add km run without the app.</Text>
+      <Text style={s.hint}>From {ticked.size} run{ticked.size === 1 ? '' : 's'}. Change it to add {units.dist} run without the app.</Text>
       <TouchableOpacity style={[buttons.primary, s.done]} onPress={done}><Text style={buttons.primaryText}>Done</Text></TouchableOpacity>
     </ScrollView>
   )

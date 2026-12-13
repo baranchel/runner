@@ -2,16 +2,15 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useTypeMap } from '../../../src/store/useRunTypeStore'
 import { SEGMENT_DISPLAY } from '../../../src/components/SegmentsTable'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
-import { shownStep } from '../../../src/utils/step'
+import { shownStep, stepName } from '../../../src/utils/step'
 import { applyFilter, KIND_LABEL, kindsIn, NO_FILTER, totals, userEfforts, workOptions, type SegFilter } from '../../../src/utils/segFilter'
 import { EFFORT_LABEL } from '../../../src/subtypes/subtypes'
 import { buttons, colors, fonts, runTypeColor } from '../../../src/utils/tokens'
-
-const UNIT = 'km' as const
 
 const ROW_H = 54
 const HEADER_H = 38
@@ -25,6 +24,7 @@ export default function SegmentsScreen() {
   const insets = useSafeAreaInsets()
   const run = useRunStore(s => s.runs.find(r => r.id === id))
   const typeMap = useTypeMap()
+  const units = useUnits()
   const [filter, setFilter] = useState<SegFilter>(NO_FILTER)  // RA-47: not saved, resets on open
 
   if (!run || !run.segments) {
@@ -39,8 +39,8 @@ export default function SegmentsScreen() {
   const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
   const kinds = kindsIn(run.segments)
   const efforts = userEfforts(run.segments, run.subType)  // only what the user saved, never the app's guess
-  const work = workOptions(run.segments, efforts)
-  const rows = applyFilter(run.segments, filter, efforts)
+  const work = workOptions(run.segments, efforts, units.dist)
+  const rows = applyFilter(run.segments, filter, efforts, units.dist)
   const filtered = filter !== NO_FILTER
   const tot = filtered
     ? totals(rows.map(r => r.seg))
@@ -86,7 +86,7 @@ export default function SegmentsScreen() {
                 <View key={n} style={[s.pinRow, i > 0 && s.sep]}>
                   <Text style={s.idx}>{n}</Text>
                   <View style={[s.dot, { backgroundColor: dotColor }]} />
-                  <Text style={[s.name, { color: dotColor }]} numberOfLines={1}>{seg.label || display.label}</Text>
+                  <Text style={[s.name, { color: dotColor }]} numberOfLines={1}>{stepName(seg, units.dist) || display.label}</Text>
                 </View>
               )
             })}
@@ -109,17 +109,17 @@ export default function SegmentsScreen() {
                 const pace = km > 0 ? sec / km : 0
                 return (
                   <View key={n} style={[s.metricRow, i > 0 && s.sep]}>
-                    <Text style={[s.val, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(km, UNIT)}</Text>
+                    <Text style={[s.val, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(km, units.dist)}</Text>
                     <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(sec)}</Text>
-                    <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, UNIT) : '—'}</Text>
+                    <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, units.dist) : '—'}</Text>
                     <Text style={[s.val, { width: COL.hr, color: colors.hrLine }]}>{seg.avgHr != null ? `${seg.avgHr} bpm` : '—'}</Text>
                   </View>
                 )
               })}
               <View style={[s.metricRow, s.totalSep]}>
-                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(tot.km, UNIT)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(tot.km, units.dist)}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(tot.sec)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{tot.pace > 0 ? fmtPace(tot.pace, UNIT) : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{tot.pace > 0 ? fmtPace(tot.pace, units.dist) : '—'}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.hr, color: colors.hrLine }]}>{tot.avgHr != null ? `${tot.avgHr} bpm` : '—'}</Text>
               </View>
             </View>

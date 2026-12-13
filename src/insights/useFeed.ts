@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { runFacts } from '../facts/facts'
 import { useInsightsStore } from '../store/useInsightsStore'
-import { useZoneStarts } from '../store/useProfileStore'
+import { useUnits, useZoneStarts } from '../store/useProfileStore'
 import { useRunStore } from '../store/useRunStore'
 import { isoDate } from '../utils/profile'
 import { wordAll } from './phrases'
@@ -21,13 +21,14 @@ export const insightHref = (f: Finding): string =>
 export function useFeed() {
   const runs = useRunStore(s => s.runs)
   const starts = useZoneStarts()
+  const { weekStart, dist: unit } = useUnits()
   const health = useInsightsStore(s => s.data)
   const steps365 = useInsightsStore(s => s.steps365)
   const today = isoDate(new Date())
   const startsKey = starts.join(',')   // zoneStarts() returns a new array each render
   return useMemo(() => {
-    const feed = buildFeed(findings({ today, runs: runs.map(r => runFacts(r, starts)), starts, health, steps365 }))
+    const feed = buildFeed(findings({ today, runs: runs.map(r => runFacts(r, starts)), starts, health, steps365, weekStart, unit }))
     return { feed, words: wordAll(feedOrder(feed), today) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runs, startsKey, health, steps365, today])
+  }, [runs, startsKey, health, steps365, today, weekStart, unit])
 }

@@ -39,6 +39,7 @@ export default function RootLayout() {
           <Stack.Screen name="health-access" />
           <Stack.Screen name="personal-info" />
           <Stack.Screen name="hr-zones" />
+          <Stack.Screen name="preferences" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="run/[id]" />
           <Stack.Screen name="run/[id]/segments" options={{ presentation: 'modal' }} />

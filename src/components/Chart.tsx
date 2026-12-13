@@ -3,6 +3,7 @@ import { PanResponder, View } from 'react-native'
 import { Circle, Line, Path, Polyline, Rect, Svg, Text as SvgText } from 'react-native-svg'
 import { buildChartPaths } from '../utils/chart'
 import { fmtDate, fmtMMSS, fmtPace } from '../utils/format'
+import { distIn, type DistUnit } from '../utils/units'
 import { colors, fonts } from '../utils/tokens'
 
 const R_LABEL = 28   // right-side label column
@@ -199,7 +200,7 @@ export interface PaceBar { pace: number; kind: PaceKind; dist: number }
 export function PaceBarsChart({ bars, avgPace, unit }: {
   bars: PaceBar[]
   avgPace: number
-  unit: 'km' | 'mi'
+  unit: DistUnit   // the y-scale stays s/km; only the axis labels are in the user's unit
 }) {
   const [svgWidth, setSvgWidth] = useState(0)
   const [activeIdx, setActiveIdx] = useState<number | null>(null)
@@ -283,7 +284,7 @@ export function PaceBarsChart({ bars, avgPace, unit }: {
                   stroke={colors.borderSubtle} strokeOpacity={0.4} strokeWidth={0.5} />
                 <SvgText x={P_L_LABEL - 4} y={gy + 3}
                   textAnchor="end" fill={colors.textMuted} fontSize={9} fontFamily={fonts.mono}>
-                  {fmtMMSS(g)}
+                  {fmtMMSS(g / distIn(1, unit))}
                 </SvgText>
               </React.Fragment>
             )
@@ -316,7 +317,7 @@ export function PaceBarsChart({ bars, avgPace, unit }: {
           />
           <SvgText x={P_VW - 2} y={avgY + 3}
             textAnchor="end" fill={PACE_AVG_COLOR} fontSize={9} fontFamily={fonts.mono}>
-            {fmtMMSS(avgPace)}
+            {fmtMMSS(avgPace / distIn(1, unit))}
           </SvgText>
 
           {/* scrubber */}

@@ -1,10 +1,12 @@
 // RA-8 shoe card: logo, name, meter, km. Used by My Shoes and the shoe page.
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { displayName, level, type ShoeRow } from '../shoes/shoes'
+import { displayName, level, shoeKmText, type ShoeRow } from '../shoes/shoes'
+import { useUnits } from '../store/useProfileStore'
 import { colors, fonts } from '../utils/tokens'
 import { ShoeLogo } from './ShoeLogo'
 
 export function ShoeCard({ shoe, dist, defaults, onPress }: { shoe: ShoeRow; dist: number; defaults: string[]; onPress?: () => void }) {
+  const units = useUnits()
   const warn = !shoe.retired && level(dist, shoe.limit_km) > 0
   const pct = shoe.limit_km > 0 ? Math.min(1, dist / shoe.limit_km) : 0
   const sub = [shoe.brand + ' ' + shoe.model, defaults.length ? `default: ${defaults.join(', ')}` : null].filter(Boolean).join(' · ')
@@ -19,7 +21,7 @@ export function ShoeCard({ shoe, dist, defaults, onPress }: { shoe: ShoeRow; dis
         {warn && <Text style={s.tag}>{Math.floor((dist / shoe.limit_km) * 100)}%</Text>}
       </View>
       <View style={s.bar}><View style={[s.fill, { width: `${pct * 100}%` }, warn && s.fillWarn]} /></View>
-      <Text style={s.km}>{Math.round(dist)} / {Math.round(shoe.limit_km)} km</Text>
+      <Text style={s.km}>{shoeKmText(dist, shoe.limit_km, units.dist)}</Text>
     </TouchableOpacity>
   )
 }

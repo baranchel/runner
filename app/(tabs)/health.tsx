@@ -1,14 +1,15 @@
 // Health tab (was the RA-29 Insights tab): Apple Health metrics as grouped trend cards. Layout from the Figma
 // "01 Data & insights" heading + dark card style; one colour per group; lime marks the most important card on a screen (none here).
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { ActivityIndicator, AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Sparkline } from '../../src/components/Chart'
 import { GROUPS, type Metric } from '../../src/insights/metrics'
-import { addDays, cardText, hasData, isHidden, orderedMetrics, type MetricData } from '../../src/insights/summary'
+import { addDays, cardText, hasData, isHidden, orderedMetrics, shownData, type MetricData } from '../../src/insights/summary'
+import type { WeekStart } from '../../src/utils/units'
 import { useInsightsStore } from '../../src/store/useInsightsStore'
-import { useProfileStore } from '../../src/store/useProfileStore'
+import { useProfileStore, useUnits } from '../../src/store/useProfileStore'
 import { fmtHMM } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
 import { buttons, colors, fonts, groupColors, groupLabelColors, sleepColors } from '../../src/utils/tokens'
@@ -30,6 +31,10 @@ export default function Health() {
   }, [load])
 
   const now = new Date()
+  const { weekStart } = useUnits()
+  // the store buckets weeks with the week start it was loaded under: re-read when Preferences changes it (not on mount)
+  const lastWs = useRef(weekStart)
+  useEffect(() => { if (lastWs.current !== weekStart) { lastWs.current = weekStart; load(true) } }, [weekStart, load])
   const shown = orderedMetrics(layout).filter(m => !isHidden(layout, m.key) && hasData(data[m.key]))
   const noHealth = loadedAt > 0 && !Object.values(data).some(hasData)
 
@@ -76,7 +81,7 @@ export default function Health() {
               </View>
               <View style={s.grid}>
                 {ms.map(m => (
-                  <Card key={m.key} m={m} d={data[m.key]} now={now} onPress={() => router.push(`/insight/${m.key}`)} />
+                  <Card key={m.key} m={m} d={data[m.key]} now={now} ws={weekStart} onPress={() => router.push(`/insight/${m.key}`)} />
                 ))}
               </View>
             </View>
@@ -87,8 +92,9 @@ export default function Health() {
   )
 }
 
-function Card({ m, d, now, onPress }: { m: Metric; d: MetricData; now: Date; onPress: () => void }) {
-  const t = cardText(m, d, now)
+function Card({ m: m0, d: d0, now, ws, onPress }: { m: Metric; d: MetricData; now: Date; ws: WeekStart; onPress: () => void }) {
+  const { m, d } = shownData(m0, d0, useUnits())   // weight / walk + run distance in the user's unit
+  const t = cardText(m, d, now, ws)
   const color = groupColors[m.group]
   const from = addDays(isoDate(now), -29)
   const last30 = d.points.filter(p => p.date >= from)

@@ -21,7 +21,7 @@ export function RunCard({ run, unit, checked, onPress, disabled, extra }: {
   const typeMap = useTypeMap()
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
-  const sub = label(useEffectiveSubTypes()[run.id] ?? null)  // RA-42
+  const sub = label(useEffectiveSubTypes()[run.id] ?? null, unit)  // RA-42
 
   return (
     <TouchableOpacity
