@@ -2,7 +2,7 @@
 import type { Run, Segment, SubType } from '../types/index.ts'
 import {
   NONE, PRESETS, amount, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
-  singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual,
+  singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual, withPlanned,
 } from './subtypes.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
@@ -283,4 +283,15 @@ const mileGoals = (planned: boolean) => [0, 1, 2].map(it => gseg({ km: 1.61, eff
 eq(label(fromGoals(mileGoals(true))), '3 × 1 mi', 'fromGoals: mile plan labelled in miles')
 eq(key(fromGoals(mileGoals(true))!), key(fromGoals(mileGoals(false))!), 'fromGoals: planned never changes the key')
 
+// RA-6: a saved sub-type (no planned unit) borrows the Watch plan's unit for display; key unchanged
+{
+  const planSegs = [0, 1, 2].map(i => ({ type: 'rep', label: 'Work · 800 m', distanceKm: 0.8, timeSec: 180, avgHr: null,
+    goal: { km: 0.8, effort: 'work', kind: 'work', block: [0, i, 3, 1], planned: { value: 800, unit: 'm' } } })) as Segment[]
+  const saved: SubType = { blocks: [{ reps: 3, steps: [{ km: 0.8, effort: 'work' }] }] }
+  eq(label(saved, 'mi'), '3 × 0.5 mi', 'saved sub-type alone follows the user unit')
+  eq(label(withPlanned(saved, planSegs), 'mi'), '3 × 800 m', 'saved sub-type borrows the plan unit')
+  eq(key(withPlanned(saved, planSegs)), key(saved), 'borrowed unit never changes the key')
+  eq(withPlanned(saved, null), saved, 'no plan: unchanged')
+  eq(label(effectiveAll([run({ id: 'wp', typeId: 't', subType: saved, segments: planSegs })])['wp']!, 'mi'), '3 × 800 m', 'effectiveAll applies it')
+}
 console.log('subtypes.check: all passed')

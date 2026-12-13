@@ -276,13 +276,31 @@ export function defaultFor(runs: Run[], typeId: string): SubType | null {
 }
 
 /** Effective sub-type of every run (saved ?? detected), by id. Unclassified runs → null. fartlek = Fartlek type ids. */
+/** RA-6: a sub-type saved before steps carried a planned unit (or from Confirm) names its steps in the user's unit,
+ *  while the run's Watch plan says "800 m". Display only: a saved step without `planned` borrows the plan goal's unit
+ *  when their km match. Nothing is written; key() ignores `planned`. */
+export function withPlanned(sub: SubType, segs: Segment[] | null): SubType {
+  const byKm = new Map<number, PlannedDist>()
+  for (const s of segs ?? []) if (s.goal?.km != null && s.goal.planned) byKm.set(Math.round(s.goal.km * 100), s.goal.planned)
+  if (byKm.size === 0) return sub
+  return {
+    blocks: sub.blocks.map(b => ({
+      ...b,
+      steps: b.steps.map(st => {
+        const p = st.km != null && !st.planned ? byKm.get(Math.round(st.km * 100)) : undefined
+        return p ? { ...st, planned: p } : st
+      }),
+    })),
+  }
+}
+
 export function effectiveAll(runs: Run[], fartlek: ReadonlySet<string> = new Set()): Record<string, SubType | null> {
   const defaults: Record<string, SubType | null> = {}
   const out: Record<string, SubType | null> = {}
   for (const r of runs) {
     if (!r.typeId) { out[r.id] = null; continue }
     if (!(r.typeId in defaults)) defaults[r.typeId] = defaultFor(runs, r.typeId)
-    out[r.id] = r.subType ?? detect(r, defaults[r.typeId], fartlek.has(r.typeId))
+    out[r.id] = r.subType ? withPlanned(r.subType, r.segments) : detect(r, defaults[r.typeId], fartlek.has(r.typeId))
   }
   return out
 }
