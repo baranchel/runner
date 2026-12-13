@@ -4,7 +4,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ## Working rules (from Bar — always apply)
 
-- **Never run git commands.** Bar commits himself. When he says "ready to commit", write the commands for him to run: several commits split by subject, then push. Changes reach `main` through PRs, never a local merge. **No `Co-Authored-By` / AI attribution** in commit messages or PR descriptions.
+- **Git (since 2026-12-13):** Claude commits itself after Bar OKs the commit split + messages; push only when Bar says. Several commits split by subject. Changes reach `main` through PRs, never a local merge. **No `Co-Authored-By` / AI attribution** in commit messages or PR descriptions.
 - **Branch check first:** read `.git/HEAD` (file read, not git). Branch per task, `feature/<name>`. Wrong branch → stop and tell Bar.
 - **Subagents:** Sonnet minimum, never Haiku.
 - **Jira:** write a user story into a ticket only after Bar approves the draft.
@@ -25,6 +25,14 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **RA-40 Real Interval Step Names (`feature/step-names`):** merged to `main` 2026-11-29, device-checked (63 of 64 interval runs fit their plan).
 - **Effort levels (`feature/effort-levels`):** done 2026-11-29, committed and pushed; PR to `main` next. Not device-tested on purpose: Bar checks it on future Watch-plan runs (details in the bullet under RA-42 below).
 - **Jira open:** RA-43 cadence + stride on the run screen, RA-44 first-run tour, RA-35 Search, RA-15 auto-suggest type, RA-17 sub-filters / Group by, RA-23 targets, RA-6 units.
+
+### Current task: RA-43 Cadence + Stride — `feature/cadence-stride` (2026-12-13)
+
+Spec `docs/superpowers/specs/2026-12-13-cadence-stride-design.md`, plan `docs/superpowers/plans/2026-12-13-cadence-stride.md`.
+- **Decisions (Bar, 2026-12-13):** stride from Apple's `RunningStrideLength` samples (not distance ÷ steps); run screen = two stat cards (CADENCE, AVG STRIDE LENGTH); without data a card stays, says "No data" with a "Tap to see why ›" hint, tap = Alert with the reason (Bar changed this from hiding, 2026-12-13); per split = two Splits screen columns; one-off backfill for saved runs.
+- **Done:** implemented (Sonnet implementers, Opus review). tsc + all self-checks pass. Review fixes: steps walked while paused no longer count in cadence (run and split; the backfill rewrites `cadence` too); the backfill never replaces splits with fewer rows; it stops after 3 starts without any stride data (no Watch / access denied); a logout mid-backfill no longer marks it done.
+- **Device-tested by Bar 2026-12-13** (migration ran first; stride + cadence filled for all runs on the current dev build, no rebuild needed; to see the "No data" card: null `cadence` / `stride_m` of one run in the SQL Editor, pull to refresh, then restore). Committed on `feature/cadence-stride`; push + PR next. SQLite now **v11**.
+- **Known (pre-existing, not fixed):** a user who once tapped "Not now" and later connected from More won't be re-prompted for the new type, so imports pause until More → Connect. Jira RA-43 description rewritten 2026-12-13 (Bar approved).
 
 ### Current task: RA-36 Run Insights — `feature/run-insights` (2026-12-13)
 

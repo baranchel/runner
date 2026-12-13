@@ -11,7 +11,7 @@ const ROW_H = 54
 const HEADER_H = 38
 const PINNED_W = 52
 // scrollable metric columns
-const COL = { dist: 100, time: 84, pace: 108, hr: 112 }
+const COL = { dist: 100, time: 84, pace: 108, hr: 112, cad: 84, stride: 84 }
 
 export default function SplitsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -69,6 +69,8 @@ export default function SplitsScreen() {
                 <Text style={[s.hdr, { width: COL.time }]}>Time</Text>
                 <Text style={[s.hdr, { width: COL.pace }]}>Pace</Text>
                 <Text style={[s.hdr, { width: COL.hr }]}>Heart Rate</Text>
+                <Text style={[s.hdr, { width: COL.cad }]}>Cadence</Text>
+                <Text style={[s.hdr, { width: COL.stride }]}>Stride</Text>
               </View>
               {rows.map(({ split, segKm, pace }, i) => (
                 <View key={i} style={[s.metricRow, i > 0 && s.sep]}>
@@ -76,6 +78,8 @@ export default function SplitsScreen() {
                   <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(split.timeSec)}</Text>
                   <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, UNIT) : '—'}</Text>
                   <Text style={[s.val, { width: COL.hr, color: colors.hrLine }]}>{split.avgHr != null ? `${split.avgHr} bpm` : '—'}</Text>
+                  <Text style={[s.val, { width: COL.cad, color: colors.textPrimary }]}>{split.cadence != null ? `${split.cadence} spm` : '—'}</Text>
+                  <Text style={[s.val, { width: COL.stride, color: colors.textPrimary }]}>{split.strideM != null ? `${split.strideM.toFixed(2)} m` : '—'}</Text>
                 </View>
               ))}
               <View style={[s.metricRow, s.totalSep]}>
@@ -83,6 +87,8 @@ export default function SplitsScreen() {
                 <Text style={[s.val, s.totalVal, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(run.timeSec)}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{fmtPace(run.timeSec / run.distanceKm, UNIT)}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.hr, color: colors.hrLine }]}>{run.avgHr != null ? `${run.avgHr} bpm` : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.cad, color: colors.textPrimary }]}>{run.cadence != null ? `${Math.round(run.cadence)} spm` : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.stride, color: colors.textPrimary }]}>{run.strideM != null ? `${run.strideM.toFixed(2)} m` : '—'}</Text>
               </View>
             </View>
           </ScrollView>

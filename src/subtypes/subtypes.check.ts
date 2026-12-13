@@ -12,7 +12,7 @@ function eq(actual: unknown, expected: unknown, msg: string) {
 
 const base: Run = {
   id: 'r1', healthkitUuid: 'r1', typeId: 't1', name: 'x', date: '2026-11-01', startedAt: null,
-  distanceKm: 10.2, timeSec: 2900, avgHr: null, maxHr: null, minHr: null, elevGain: null, cadence: null,
+  distanceKm: 10.2, timeSec: 2900, avgHr: null, maxHr: null, minHr: null, elevGain: null, cadence: null, strideM: null,
   calories: null, source: 'apple_health', notes: null, segments: null, splits: [], weather: null,
   hrHist: null, hrCurve: null, needsType: false, shoeId: null, subType: null,
 }

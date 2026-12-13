@@ -12,7 +12,7 @@ function eq(actual: unknown, expected: unknown, msg: string) {
 }
 const run = (o: Partial<Run> = {}): Run => ({
   id: 'r1', healthkitUuid: 'r1', typeId: null, name: 'Run', date: '2026-12-01', startedAt: null,
-  distanceKm: 8, timeSec: 2400, avgHr: 140, maxHr: 170, minHr: 100, elevGain: null, cadence: null, calories: null,
+  distanceKm: 8, timeSec: 2400, avgHr: 140, maxHr: 170, minHr: 100, elevGain: null, cadence: null, strideM: null, calories: null,
   source: 'apple_health', notes: null, segments: null, splits: [], weather: null,
   hrHist: null, hrCurve: null, needsType: false, shoeId: null, subType: null, ...o,
 })

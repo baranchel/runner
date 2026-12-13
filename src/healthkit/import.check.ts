@@ -41,10 +41,11 @@ eq(run.name, 'Run: 2.5km', 'default name')
 eq(run.source, 'apple_health', 'source')
 eq([run.typeId, run.notes, run.segments], [null, null, null], 'unclassified, no notes, no steps → no segments')
 eq(run.splits, [
-  { km: 1, timeSec: 300, avgHr: 140 },
-  { km: 2, timeSec: 300, avgHr: 160 },
-  { km: 2.5, timeSec: 150, avgHr: 160 },
-], 'splits incl. partial')
+  { km: 1, timeSec: 300, avgHr: 140, cadence: 170, strideM: null },
+  { km: 2, timeSec: 300, avgHr: 160, cadence: 170, strideM: null },
+  { km: 2.5, timeSec: 150, avgHr: 160, cadence: 170, strideM: null },
+], 'splits incl. partial, cadence from the one step sample split by overlap')
+eq(run.strideM, null, 'no stride samples → null')
 eq([run.minHr, run.maxHr], [140, 160], 'min/max HR')
 eq(run.avgHr, 152, 'time-weighted avg HR (300 s @140 + 450 s @160)')
 eq(run.cadence, 170, 'cadence')
@@ -174,5 +175,20 @@ eq(needsType(null, signup), false, 'no start time → no')
 eq(needsType('2026-11-09T06:00:00.000Z', null), false, 'no account time → no')
 eq(needsType('2026-11-08T10:00:00.124Z', '2026-11-08T10:00:00.123456Z'), true, 'Supabase microseconds format')
 eq(run.needsType, false, 'mapWorkout leaves it to the import')
+
+// RA-43: stride = Apple's samples, weighted by duration; 1.0 m for the first 300 s, 1.2 m after
+const stride: Sample[] = [{ start: at(0), end: at(300), value: 1.0 }, { start: at(300), end: at(750), value: 1.2 }]
+const strode = mapWorkout(w, hr, dist, steps, stride)
+eq(strode.strideM, 1.12, 'run stride: (300 × 1.0 + 450 × 1.2) / 750')
+eq(strode.splits.map(s => s.strideM), [1, 1.2, 1.2], 'sample splits: stride per km')
+const appleSeg = (a: number, b: number) => ({ type: 7, start: at(a), end: at(b) })
+const ap = mapWorkout({ ...w, events: [appleSeg(0, 300), appleSeg(300, 600), appleSeg(600, 750)] }, [], dist, steps, stride)
+eq(ap.splits.map(s => [s.km, s.cadence, s.strideM]), [[1, 170, 1], [2, 170, 1.2], [2.5, 170, 1.2]], 'Apple splits: cadence + stride per km')
+eq(mapWorkout(w, [], dist, steps, [{ start: at(10), end: at(10), value: 1.5 }]).strideM, 1.5, 'zero-length stride sample still counts')
+eq(mapWorkout(w, [], dist, []).splits.map(s => s.cadence), [null, null, null], 'no steps → split cadence null')
+// Steps walked while paused (300–400 s, inside km 2) don't count: km 2 = 200 s active, 850 − 283.3 steps → 170, not 255
+const walkPause = [{ type: 1, start: at(300), end: at(300) }, { type: 2, start: at(400), end: at(400) }]
+eq(mapWorkout({ ...w, events: [appleSeg(0, 300), appleSeg(300, 600), appleSeg(600, 750), ...walkPause] }, [], dist, steps).splits.map(s => s.cadence),
+  [170, 170, 170], 'steps during a pause left out of split cadence')
 
 console.log('import.check OK')

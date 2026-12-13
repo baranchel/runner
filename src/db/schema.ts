@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite'
 
 export const db = SQLite.openDatabaseSync('chronodrom.db')
 
-const VERSION = 10 // bump + add an `if (v < N)` block to change the schema later
+const VERSION = 11 // bump + add an `if (v < N)` block to change the schema later
 
 const v = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
 if (v < 1) {
@@ -16,7 +16,7 @@ if (v < 1) {
       id TEXT PRIMARY KEY, healthkit_uuid TEXT, type_id TEXT, name TEXT NOT NULL, date TEXT NOT NULL,
       started_at TEXT, calories INTEGER,
       distance_km REAL NOT NULL, time_sec INTEGER NOT NULL,
-      avg_hr INTEGER, max_hr INTEGER, min_hr INTEGER, elev_gain INTEGER, cadence INTEGER,
+      avg_hr INTEGER, max_hr INTEGER, min_hr INTEGER, elev_gain INTEGER, cadence INTEGER, stride_m REAL,
       source TEXT NOT NULL, notes TEXT,
       splits TEXT NOT NULL, segments TEXT, zones TEXT, weather TEXT, edits TEXT NOT NULL DEFAULT '{}',
       updated_at TEXT
@@ -72,4 +72,6 @@ if (!hasColumn('runs', 'shoe_id')) db.execSync('ALTER TABLE runs ADD COLUMN shoe
 if (!hasColumn('run_types', 'default_shoe_id')) db.execSync('ALTER TABLE run_types ADD COLUMN default_shoe_id TEXT;')
 // RA-42: the run's sub-type (JSON text).
 if (!hasColumn('runs', 'sub_type')) db.execSync('ALTER TABLE runs ADD COLUMN sub_type TEXT;')
-if (v < 10) db.execSync(`PRAGMA user_version = ${VERSION};`)
+// RA-43: the run's stride length (m).
+if (!hasColumn('runs', 'stride_m')) db.execSync('ALTER TABLE runs ADD COLUMN stride_m REAL;')
+if (v < 11) db.execSync(`PRAGMA user_version = ${VERSION};`)

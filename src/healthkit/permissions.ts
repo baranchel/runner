@@ -10,6 +10,7 @@ const BASE = [
   'HKQuantityTypeIdentifierHeartRate',
   'HKQuantityTypeIdentifierDistanceWalkingRunning',
   'HKQuantityTypeIdentifierStepCount',
+  'HKQuantityTypeIdentifierRunningStrideLength',  // RA-43
   'HKCharacteristicTypeIdentifierDateOfBirth',
   'HKCharacteristicTypeIdentifierBiologicalSex',
   'HKQuantityTypeIdentifierHeight',

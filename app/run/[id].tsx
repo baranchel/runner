@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
-import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { RunCard } from '../../src/components/RunCard'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
@@ -102,20 +102,40 @@ interface StatCardProps {
   label: string
   value: string
   sub?: string
+  why?: [string, string]  // RA-43: no data → "No data" + tap hint; tap shows [title, reason]
 }
 
-function StatCard({ icon, label, value, sub }: StatCardProps) {
+function StatCard({ icon, label, value, sub, why }: StatCardProps) {
+  const head = (
+    <View style={s.statLabelRow}>
+      <Image source={icon} style={s.statIcon} />
+      <Text style={s.statLabel}>{label}</Text>
+    </View>
+  )
+  if (why) return (
+    <TouchableOpacity style={s.statCard} onPress={() => Alert.alert(...why)} accessibilityRole="button" accessibilityHint="Explains why there is no data">
+      {head}
+      <Text style={s.statNone}>No data</Text>
+      <Text style={s.statHint}>Tap to see why ›</Text>
+    </TouchableOpacity>
+  )
   return (
     <View style={s.statCard}>
-      <View style={s.statLabelRow}>
-        <Image source={icon} style={s.statIcon} />
-        <Text style={s.statLabel}>{label}</Text>
-      </View>
+      {head}
       <Text style={s.statValue}>{value}</Text>
       {sub ? <Text style={s.statSub}>{sub}</Text> : null}
     </View>
   )
 }
+
+// RA-43: why a run has no cadence / stride (shown when the card is tapped)
+const HEALTH_ACCESS = 'iPhone Settings → Health → Data Access & Devices → Chronodrom'
+const NO_CADENCE: [string, string] = ['No cadence data',
+  'Cadence comes from the steps recorded during the run. It is missing when the app that recorded the run did not save steps ' +
+  `to Apple Health, or when Chronodrom is not allowed to read Steps (${HEALTH_ACCESS}).`]
+const NO_STRIDE: [string, string] = ['No stride data',
+  'Stride length is measured by Apple Watch Series 6 or newer (or SE 2nd generation) with watchOS 9 or later, only on runs ' +
+  `recorded with the Watch. It is also missing when Chronodrom is not allowed to read Running Stride Length (${HEALTH_ACCESS}).`]
 
 function StatGrid({ run, unit }: { run: Run; unit: 'km' | 'mi' }) {
   const paceRange = getPaceRange(run.splits)
@@ -144,6 +164,13 @@ function StatGrid({ run, unit }: { run: Run; unit: 'km' | 'mi' }) {
       sub: zone ? `${zone.name} · ${Math.round(zone.timeSec / 60)}m` : undefined,
     },
   ]
+  // RA-43: no value → the card stays, says "No data" and explains why on tap
+  cards.push(run.cadence != null
+    ? { icon: ICONS.pace, label: 'CADENCE', value: `${Math.round(run.cadence)}`, sub: 'spm' }
+    : { icon: ICONS.pace, label: 'CADENCE', value: '', why: NO_CADENCE })
+  cards.push(run.strideM != null
+    ? { icon: ICONS.distance, label: 'AVG STRIDE LENGTH', value: run.strideM.toFixed(2), sub: 'm' }
+    : { icon: ICONS.distance, label: 'AVG STRIDE LENGTH', value: '', why: NO_STRIDE })
   return (
     <View style={s.grid}>
       {cards.map(c => <StatCard key={c.label} {...c} />)}
@@ -623,6 +650,8 @@ const s = StyleSheet.create({
   statLabel: { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.3 },
   statValue: { fontFamily: fonts.mono, fontSize: 18, fontWeight: '600', color: colors.textPrimary },
   statSub:   { fontFamily: fonts.body, fontSize: 10, color: colors.textMuted, marginTop: -2 },
+  statNone:  { fontFamily: fonts.body, fontSize: 15, fontWeight: '600', color: colors.textMuted },
+  statHint:  { fontFamily: fonts.body, fontSize: 10, color: colors.textGhost, marginTop: -2 },
 
   lime:     { backgroundColor: colors.lime, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
   limeText: { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },

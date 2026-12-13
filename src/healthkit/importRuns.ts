@@ -14,6 +14,8 @@ import { needsHealthPrompt } from './permissions'
 
 const ANCHOR = 'healthkit_anchor'
 const PLAN_BACKFILL = 'plan_backfill_5'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps; _5: Fast / Steady / Easy levels + goal.kind)
+const STRIDE_BACKFILL = 'stride_backfill_1'  // RA-43: saved runs got cadence + stride per split and the run's stride once
+const STRIDE_TRIES_KEY = 'stride_backfill_tries', STRIDE_TRIES = 3
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
@@ -75,38 +77,8 @@ async function run(epoch: number): Promise<number> {
 
   for (let i = 0; i < todo.length; i++) {
     const w = byUuid.get(todo[i].uuid)!
-    const range = { filter: { date: { startDate: w.startDate, endDate: w.endDate } }, limit: 0, ascending: true }
-    const src = w.sourceRevision.source.bundleIdentifier
-    const [hr, dist, steps, hrStat] = await Promise.all([
-      m.queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', { ...range, unit: 'count/min' }),
-      m.queryQuantitySamples('HKQuantityTypeIdentifierDistanceWalkingRunning', { ...range, unit: 'm' }),
-      m.queryQuantitySamples('HKQuantityTypeIdentifierStepCount', { ...range, unit: 'count' }),
-      // Apple's own HR summary for the workout (what Fitness shows); undefined for apps that don't record it
-      w.getStatistic('HKQuantityTypeIdentifierHeartRate', 'count/min').catch(() => undefined),
-    ])
+    const mapped = await readWorkout(m, w)
     if (stale()) return 0
-    // iPhone and Watch both log distance/steps for the same run → keep only the workout's own source.
-    // ponytail: a third-party workout whose app wrote no samples gets no splits/cadence; RA-12 may refine.
-    const own = <T extends { sourceRevision: { source: { bundleIdentifier: string } } }>(ss: readonly T[]) =>
-      ss.filter(s => s.sourceRevision.source.bundleIdentifier === src)
-    const mapped = mapWorkout(
-      {
-        uuid: w.uuid, start: w.startDate, end: w.endDate, duration: w.duration, totalDistance: w.totalDistance,
-        totalEnergyBurned: w.totalEnergyBurned,
-        events: (w.events ?? []).map(e => ({ type: e.type, start: e.startDate, end: e.endDate })),
-        activities: (w.activities ?? []).map(a => ({ start: a.startDate, end: a.endDate, durationSec: a.duration })),
-        hrSummary: hrStat?.averageQuantity && hrStat.minimumQuantity && hrStat.maximumQuantity
-          ? { avg: hrStat.averageQuantity.quantity, min: hrStat.minimumQuantity.quantity, max: hrStat.maximumQuantity.quantity }
-          : undefined,
-        metadata: {
-          HKTimeZone: typeof w.metadata?.HKTimeZone === 'string' ? w.metadata.HKTimeZone : undefined,
-          HKElevationAscended: quantity(w.metadata?.HKElevationAscended),
-          HKWeatherTemperature: quantity(w.metadata?.HKWeatherTemperature),
-          HKWeatherHumidity: quantity(w.metadata?.HKWeatherHumidity),
-        },
-      },
-      toSamples(hr), toSamples(own(dist)), toSamples(own(steps)),
-    )
     // RA-40: the Watch's own step distances, then real step names / goals from its plan (each unchanged when missing)
     const [plan, kms] = (w.activities?.length ?? 0) >= 2 ? await Promise.all([getPlan(w.uuid), getStepKm(w.uuid)]) : [null, null]
     if (stale()) return 0
@@ -127,6 +99,7 @@ async function run(epoch: number): Promise<number> {
     syncNow()
   }
   if (!getMeta(PLAN_BACKFILL)) backfillPlans(stale).catch(e => console.warn('[healthkit] plan backfill failed', e))
+  if (!getMeta(STRIDE_BACKFILL)) backfillStride(stale).catch(e => console.warn('[healthkit] stride backfill failed', e))
   return todo.length
 }
 
@@ -160,6 +133,39 @@ async function backfillPlans(stale: () => boolean) {
   } finally { backfilling = false }
 }
 
+/** RA-43, once per login: rebuild splits (now with cadence + stride) and the run's stride for runs saved before.
+ *  Writes only splits + stride_m (HealthKit-derived); type, notes, shoe, edits, sub-type and segments aren't touched.
+ *  Done once some run had stride samples, or after STRIDE_TRIES starts without any (no Watch, stride access denied,
+ *  only pre-watchOS 9 runs) so it doesn't re-read every run on every start. Expo Go doesn't count as a try. */
+let strideFilling = false
+async function backfillStride(stale: () => boolean) {
+  const m = await hk()
+  if (strideFilling || !m || stale()) return  // stale: logged out meanwhile, loadRuns() would see the next login's table
+  strideFilling = true
+  try {
+    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid)
+    let changed = 0, gotStride = false
+    for (const r of todo) {
+      const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [r.healthkitUuid.toUpperCase()] } })
+      if (stale()) return
+      if (!w) continue  // deleted from Health
+      const mapped = await readWorkout(m, w)
+      if (stale()) return
+      if (mapped.strideM != null) gotStride = true
+      // Fewer splits now (distance access off, samples missing on this phone) → keep the saved ones
+      const splits = mapped.splits.length >= r.splits.length ? mapped.splits : r.splits
+      if (canon(splits) !== canon(r.splits) || mapped.strideM !== r.strideM || mapped.cadence !== r.cadence) {
+        writeChange('runs', 'update', { id: r.id, splits, stride_m: mapped.strideM, cadence: mapped.cadence })
+        changed++
+      }
+    }
+    const tries = Number(getMeta(STRIDE_TRIES_KEY) ?? 0) + 1
+    if (todo.length === 0 || gotStride || tries >= STRIDE_TRIES) setMeta(STRIDE_BACKFILL, '1')
+    else setMeta(STRIDE_TRIES_KEY, String(tries))
+    if (changed > 0) { useRunStore.getState().load(); syncNow() }
+  } finally { strideFilling = false }
+}
+
 // Postgres jsonb reorders object keys: compare with sorted keys, or every pulled run looks changed
 const canon = (v: unknown) => JSON.stringify(v, (_, x) =>
   x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x)
@@ -168,6 +174,45 @@ const canon = (v: unknown) => JSON.stringify(v, (_, x) =>
 const quantity = (v: unknown): Q | undefined =>
   typeof v === 'object' && v !== null && typeof (v as Q).quantity === 'number' && typeof (v as Q).unit === 'string'
     ? (v as Q) : undefined
+
+type HK = NonNullable<Awaited<ReturnType<typeof hk>>>
+type Workout = Awaited<ReturnType<HK['queryWorkoutSamples']>>[number]
+
+/** One workout + its samples → Run (import and the RA-43 stride backfill). */
+async function readWorkout(m: HK, w: Workout) {
+  const range = { filter: { date: { startDate: w.startDate, endDate: w.endDate } }, limit: 0, ascending: true }
+  const src = w.sourceRevision.source.bundleIdentifier
+  const [hr, dist, steps, stride, hrStat] = await Promise.all([
+    m.queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', { ...range, unit: 'count/min' }),
+    m.queryQuantitySamples('HKQuantityTypeIdentifierDistanceWalkingRunning', { ...range, unit: 'm' }),
+    m.queryQuantitySamples('HKQuantityTypeIdentifierStepCount', { ...range, unit: 'count' }),
+    m.queryQuantitySamples('HKQuantityTypeIdentifierRunningStrideLength', { ...range, unit: 'm' }).catch(() => []),
+    // Apple's own HR summary for the workout (what Fitness shows); undefined for apps that don't record it
+    w.getStatistic('HKQuantityTypeIdentifierHeartRate', 'count/min').catch(() => undefined),
+  ])
+  // iPhone and Watch both log distance/steps for the same run → keep only the workout's own source.
+  // ponytail: a third-party workout whose app wrote no samples gets no splits/cadence; RA-12 may refine.
+  const own = <T extends { sourceRevision: { source: { bundleIdentifier: string } } }>(ss: readonly T[]) =>
+    ss.filter(s => s.sourceRevision.source.bundleIdentifier === src)
+  return mapWorkout(
+    {
+      uuid: w.uuid, start: w.startDate, end: w.endDate, duration: w.duration, totalDistance: w.totalDistance,
+      totalEnergyBurned: w.totalEnergyBurned,
+      events: (w.events ?? []).map(e => ({ type: e.type, start: e.startDate, end: e.endDate })),
+      activities: (w.activities ?? []).map(a => ({ start: a.startDate, end: a.endDate, durationSec: a.duration })),
+      hrSummary: hrStat?.averageQuantity && hrStat.minimumQuantity && hrStat.maximumQuantity
+        ? { avg: hrStat.averageQuantity.quantity, min: hrStat.minimumQuantity.quantity, max: hrStat.maximumQuantity.quantity }
+        : undefined,
+      metadata: {
+        HKTimeZone: typeof w.metadata?.HKTimeZone === 'string' ? w.metadata.HKTimeZone : undefined,
+        HKElevationAscended: quantity(w.metadata?.HKElevationAscended),
+        HKWeatherTemperature: quantity(w.metadata?.HKWeatherTemperature),
+        HKWeatherHumidity: quantity(w.metadata?.HKWeatherHumidity),
+      },
+    },
+    toSamples(hr), toSamples(own(dist)), toSamples(own(steps)), toSamples(own(stride)),
+  )
+}
 
 const toSamples = (ss: readonly { startDate: Date; endDate: Date; quantity: number }[]): Sample[] =>
   ss.map(s => ({ start: s.startDate, end: s.endDate, value: s.quantity }))

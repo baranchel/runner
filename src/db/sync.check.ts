@@ -13,7 +13,7 @@ const raw: Run = {
   id: 'r1', healthkitUuid: 'r1', typeId: null, name: 'Easy: 10km', date: '2026-11-01',
   startedAt: '2026-11-01T05:00:00.000Z',
   distanceKm: 10, timeSec: 3600, avgHr: 140, maxHr: 160, minHr: 120,
-  elevGain: 30, cadence: 170, calories: 600, source: 'apple_health', notes: null,
+  elevGain: 30, cadence: 170, strideM: null, calories: 600, source: 'apple_health', notes: null,
   segments: null, splits: [{ km: 1, timeSec: 360, avgHr: 140 }], weather: null, hrHist: null, hrCurve: null,
   needsType: false,
   shoeId: null,
@@ -64,6 +64,9 @@ eq(rowToRun({ ...runToRow(raw), shoe_id: undefined as unknown as null }).shoeId,
 eq('sub_type' in runToRow({ ...raw, subType: { blocks: [] } }), false, 'sub-type left out of the insert')
 eq(rowToRun({ ...runToRow(raw), sub_type: { blocks: [] } }).subType, { blocks: [] }, 'sub_type → subType')
 eq(rowToRun(runToRow(raw)).subType, null, 'missing sub_type → null')
+// RA-43: the run's stride round-trips; an old row without the column reads as null
+eq(rowToRun(runToRow({ ...raw, strideM: 1.12 })).strideM, 1.12, 'stride_m → strideM')
+eq(rowToRun({ ...runToRow(raw), stride_m: undefined as unknown as null }).strideM, null, 'missing stride_m → null')
 
 // Tripwire: if any of these change, a HealthKit re-import could overwrite the user's type.
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
