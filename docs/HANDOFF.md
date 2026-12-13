@@ -16,12 +16,12 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ### Open tasks (2026-12-13) — Bar picks the next one
 
-`main` has everything up to RA-43 (merged 2026-12-13). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to RA-6 units + week start (merged 2026-12-13). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
 | **Preview build** (`feature/preview-build`, no ticket) | Standalone build + `expo-updates` OTA (details in "Later task … preview-build" below). ~1.5–3 h wall clock, ~30–45 min of Bar's time (EAS queue). Bar: do it when he has the time. | Medium |
-| **RA-6 Preferences** | Units km/mi first (screens hardcode `'km'`), then week start, pace vs speed, °C/°F, default All Runs filter, language | Medium (units) / High (all) |
+| **RA-6 Preferences (rest)** | Units + week start done; left: pace vs speed, default All Runs filter, language | Medium / High (language) |
 | **RA-44 First-run tour** | Step-by-step overlay shown once after onboarding | Medium |
 | **RA-23 Personal targets** | Suggested + custom targets, auto progress, Dashboard target card (slot designed in the tab-layout spec), Goals screen, Mark done / Do it again; new table + migration | High |
 | **RA-31 rest** | Estimated VO2max (no Apple value) + race predictions 5K–marathon | High |
@@ -37,12 +37,14 @@ Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low);
 
 Jira housekeeping (needs Bar's OK): RA-15, RA-21, RA-22, RA-36, RA-42, RA-45 are built but still In Progress (RA-43 too, merged 2026-12-13); RA-19, RA-30, RA-32 can be closed; drafts waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
 
-### Current task: RA-6 Units + week start — `feature/units` (2026-12-13)
+### Done: RA-6 Units + week start — `feature/units` (merged 2026-12-13)
 
 Spec `docs/superpowers/specs/2026-12-13-units-design.md`, plan `docs/superpowers/plans/2026-12-13-units.md`, design in `architecture.md` → Units.
 - **Decisions (Bar, 2026-12-13):** this branch = units + week start (pace vs speed, default filter, language later). Separate switches for distance, temperature, weight, height; week start applies everywhere; defaults from the iPhone region (null in the DB); real Apple mile splits (+ backfill); Watch step names keep the plan's own unit, pace / distance follow the setting; without a plan unit, the user's setting at every length; 1 mi typed in the Builder = 1.61 km (same as the Watch).
-- **Done:** Tasks 1–10 implemented (Sonnet implementers, two Opus reviews; all findings fixed: mi steps couldn't be saved, untouched sub-types drifted on re-save, plan names ignored in sub-type labels, Compare weather in °C, km/mile chain mix-up on 1.6–2 km runs, …). `npx tsc --noEmit` + all 19 self-checks pass. Also fixed in passing: bare-seconds recovery ("90") in the sub-type sheet never parsed (regex typo, was on `main`). **Not committed, not device-tested.**
-- **Bar to do, in this order:** (1) run `supabase/migrations/2026-12-13-units.sql` in the SQL Editor **before** opening the new code (a push with unknown columns is marked failed for good); (2) test on the current dev build (everything but Watch-plan units); (3) `eas build --profile development --platform ios` for the Watch-plan unit (Swift change, uncompiled here — check the build log), then open once so `plan_backfill_6` runs.
+- **Done:** Tasks 1–10 implemented (Sonnet implementers, two Opus reviews; all findings fixed: mi steps couldn't be saved, untouched sub-types drifted on re-save, plan names ignored in sub-type labels, Compare weather in °C, km/mile chain mix-up on 1.6–2 km runs, …). `npx tsc --noEmit` + all 19 self-checks pass. Also fixed in passing: bare-seconds recovery ("90") in the sub-type sheet never parsed (regex typo, was on `main`); the Runs search text sat high in its box (`alignContent`).
+- **Device-tested by Bar 2026-12-13** (migration ran, new dev build with the Swift change built fine). Found on device + fixed: a sub-type confirmed before RA-6 named its steps in the user's unit ("3 × 0.5 mi") while the plan said 800 m → `withPlanned()` lends the plan's unit for display (nothing written). Merged to `main` 2026-12-13. SQLite now **v12**.
+- **Jira RA-6:** "Done (feature/units)" paragraph added 2026-12-13 (Bar approved); ticket stays In Progress for the other preferences.
+- **Setup that was needed (done):** (1) run `supabase/migrations/2026-12-13-units.sql` in the SQL Editor **before** opening the new code (a push with unknown columns is marked failed for good); (2) test on the current dev build (everything but Watch-plan units); (3) `eas build --profile development --platform ios` for the Watch-plan unit (Swift change, uncompiled here — check the build log), then open once so `plan_backfill_6` runs.
 - **Expect:** your profile only has `unit = 'km'` saved, so week start / °C / kg / cm follow the phone's region until you tap them in Preferences — Israel region → **Sunday weeks**; an English iPhone may report US → °F / lb / ft-in. Until the rebuild, the plan backfill re-reads plan runs on every start (no writes). Small visible changes in km mode: weather insight "29°C" (no space), search card "20°C", Builder names keep the typed unit ("0.8 km" no longer becomes "800 m").
 - **Device test:** plan Task 11 list. If Preferences defaults look wrong, `Intl` gave no region → switch to `expo-localization` (native, same rebuild).
 - **Known, left:** pace chart grid labels in mi mode aren't round numbers; Metro "Require cycle" warnings (`step.ts` ↔ `subtypes.ts`, `useRunStore` → `alerts` → `useProfileStore`) are harmless; yd / ft plan steps can't be edited in their unit (kept exact if untouched).
