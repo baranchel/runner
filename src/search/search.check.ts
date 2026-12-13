@@ -11,7 +11,7 @@ let n = 0
 const base: Run = {
   id: 'x', healthkitUuid: 'x', typeId: null, name: 'Run', date: '2026-11-14', startedAt: null,
   distanceKm: 10, timeSec: 3000, avgHr: 150, maxHr: null, minHr: null, elevGain: 200, cadence: 178, strideM: null,
-  calories: 600, source: 'apple_health', notes: null, segments: null, splits: [], weather: { tempC: 20, humidity: 0.5 },
+  calories: 600, source: 'apple_health', notes: null, segments: null, splits: [], splitsMi: null, weather: { tempC: 20, humidity: 0.5 },
   hrHist: null, hrCurve: null, needsType: false, shoeId: null, subType: null,
 }
 const run = (o: Partial<Run>): Run => ({ ...base, id: `r${++n}`, ...o })
@@ -21,6 +21,8 @@ const ctx: Ctx = {
 }
 const labels = (term: string) => candidates(term).map(t => t.label)
 const one = (term: string, metric: string) => candidates(term).find(t => t.metric === metric)!
+
+const MI = { dist: 'mi', temp: 'c' } as const, F = { dist: 'km', temp: 'f' } as const
 
 // candidates
 eq(labels('150'), ['150 km', '150 min', '150 bpm', '150 spm', '150 m climb', '150 kcal', '150°'], 'bare number')
@@ -58,6 +60,19 @@ eq([m({ date: '2024-11-14' }, '14 nov', 'day'), m({ date: '2026-11-15' }, '14 no
 eq([m({ name: 'Park loop' }, 'PARK', 'text'), m({ notes: 'windy at the park' }, 'park', 'text')], [true, true], 'text: name, notes, case')
 eq([matches(run({ typeId: 't' }), textToken('tempo'), ctx), matches(run({ id: 'sub' }), textToken('400'), ctx)], [true, true], 'text: type + sub-type')
 
+// RA-6 units: tokens stay metric, labels follow the user's unit
+eq(candidates('10 mi', MI).map(t => t.label), ['10 mi'], '"10 mi" is one distance reading in mi mode')
+eq(candidates('10', MI)[0].label, '10 mi', 'bare number → mi chip first in mi mode')
+eq(matches(run({ distanceKm: 16.1 }), candidates('10 mi', MI)[0], ctx), true, '10 mi matches 16.1 km')
+eq(candidates('5:30', MI)[0].label, '5:30 /mi', 'pace chip in /mi')
+eq(matches(run({ distanceKm: 1, timeSec: 205 }), candidates('5:30', MI)[0], ctx), true, '5:30 /mi = 205 s/km')
+eq(matches(run({ weather: { tempC: 21, humidity: 50 } }), candidates('70°', F)[0], ctx), true, '70° in °F mode matches 21 °C')
+eq(candidates('10 mi').some(t => t.metric === 'km'), true, 'km mode: "10 mi" still converts')
+eq(candidates('70 f', F).map(t => t.label), ['70°'], 'f suffix = temperature in °F')
+eq(candidates('70 f').map(t => t.label), ['70°F'], 'f suffix in °C mode keeps the letter')
+eq(candidates('10 km', MI).map(t => t.label), ['10 km'], 'km suffix in mi mode')
+eq(candidates('10 mil', MI).length, 7, 'half-typed "mile" keeps every reading')
+
 // suggest: only chips with matches, in table order (common metrics first), not by count
 const runs = [run({ avgHr: 150, distanceKm: 5 }), run({ avgHr: 152, distanceKm: 5 }), run({ distanceKm: 150, avgHr: 100, cadence: 150 })]
 eq(suggest('150', runs, ctx).map(c => [c.token.label, c.count]), [['150 km', 1], ['150 bpm', 2], ['150 spm', 1]], 'suggest')
@@ -94,6 +109,7 @@ eq(splitDraft('10 constructor '), { commits: ['10', 'constructor'], rest: '' }, 
 // matchedValue: only metrics the card doesn't show
 eq(matchedValue(run({ avgHr: 151.6 }), [one('5', 'km'), one('150', 'bpm')]), 'avg HR 152', 'HR line')
 eq(matchedValue(run({}), [one('5', 'km')]), null, 'card shows km')
-eq(matchedValue(run({}), [one('20', 'temp')]), '20°', 'temp line')
+eq(matchedValue(run({}), [one('20', 'temp')]), '20°C', 'temp line')
+eq(matchedValue(run({ weather: { tempC: 21, humidity: 0 } }), [one('20', 'temp')], 'f'), '70°F', 'temp line in °F rounds')
 
 console.log('search.check: all pass')

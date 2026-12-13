@@ -1,6 +1,7 @@
 // RA-17: All runs filters. Pure (no React Native): `node src/runs/filters.check.ts` imports it. Nothing stored.
 import { inUse, key } from '../subtypes/subtypes.ts'
 import type { Run, SubType } from '../types/index.ts'
+import { distIn, type DistUnit } from '../utils/units.ts'
 
 /** Type-filter value for runs with no type. */
 export const UNCLASSIFIED = 'unclassified'
@@ -21,12 +22,6 @@ export function keep(r: Run, f: RunFilters, subKey: (r: Run) => string | null): 
   return inRange(r.distanceKm, f.km) && inRange(r.timeSec, f.sec)
 }
 
-/** "8,5" / "8.5" → 8.5; empty or not a positive number → null. */
-export function parseKm(text: string): number | null {
-  const t = text.trim().replace(',', '.')
-  return /^\d+(\.\d+)?$/.test(t) && Number(t) > 0 ? Number(t) : null
-}
-
 /** "45" (minutes) / "45:00" / "1:05:00" → seconds; empty or bad → null. */
 export function parseTime(text: string): number | null {
   const p = text.trim().split(':')
@@ -45,7 +40,6 @@ export const fmtTime = (sec: number) => {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60)
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`
 }
-const fmtKm = (km: number) => String(+km.toFixed(2))
 
 export const activeCount = (f: RunFilters) =>
   [f.types.length > 0, f.subKeys.length > 0, set(f.km), set(f.sec)].filter(Boolean).length
@@ -56,14 +50,14 @@ function rangeLabel(r: Range, fmt: (v: number) => string, unit: string): string 
 }
 
 /** One chip per active group, in a fixed order. */
-export function chips(f: RunFilters, n: { typeName: (id: string) => string; subLabel: (key: string) => string }): { group: Group; label: string }[] {
+export function chips(f: RunFilters, n: { typeName: (id: string) => string; subLabel: (key: string) => string }, u: DistUnit = 'km'): { group: Group; label: string }[] {
   const out: { group: Group; label: string }[] = []
   if (f.types.length) {
     const names = f.types.map(n.typeName)
     out.push({ group: 'types', label: names.length <= 2 ? names.join(', ') : `${names[0]} +${names.length - 1}` })
   }
   if (f.subKeys.length) out.push({ group: 'subKeys', label: f.subKeys.length === 1 ? n.subLabel(f.subKeys[0]) : `${f.subKeys.length} sub-types` })
-  if (set(f.km)) out.push({ group: 'km', label: rangeLabel(f.km, fmtKm, ' km') })
+  if (set(f.km)) out.push({ group: 'km', label: rangeLabel(f.km, km => String(+distIn(km, u).toFixed(2)), ` ${u}`) })
   if (set(f.sec)) out.push({ group: 'sec', label: rangeLabel(f.sec, fmtTime, '') })
   return out
 }

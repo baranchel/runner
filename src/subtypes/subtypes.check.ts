@@ -1,7 +1,7 @@
 // Run: node src/subtypes/subtypes.check.ts
 import type { Run, Segment, SubType } from '../types/index.ts'
 import {
-  NONE, PRESETS, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
+  NONE, PRESETS, amount, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
   singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual,
 } from './subtypes.ts'
 
@@ -13,7 +13,7 @@ function eq(actual: unknown, expected: unknown, msg: string) {
 const base: Run = {
   id: 'r1', healthkitUuid: 'r1', typeId: 't1', name: 'x', date: '2026-11-01', startedAt: null,
   distanceKm: 10.2, timeSec: 2900, avgHr: null, maxHr: null, minHr: null, elevGain: null, cadence: null, strideM: null,
-  calories: null, source: 'apple_health', notes: null, segments: null, splits: [], weather: null,
+  calories: null, source: 'apple_health', notes: null, segments: null, splits: [], splitsMi: null, weather: null,
   hrHist: null, hrCurve: null, needsType: false, shoeId: null, subType: null,
 }
 const run = (o: Partial<Run>): Run => ({ ...base, ...o })
@@ -22,6 +22,16 @@ const f = (km: number) => ({ km, effort: 'fast' as const })
 const r = (sec: number) => ({ sec, effort: 'rest' as const })
 
 // ─── labels ───
+eq(amount({ km: 0.8, effort: 'work' }, 'mi'), '0.5 mi', 'no planned unit → user unit (mi)')
+eq(amount({ km: 0.8, effort: 'work' }), '800 m', 'km mode unchanged')
+eq(amount({ km: 0.8, effort: 'work', planned: { value: 800, unit: 'm' } }, 'mi'), '800 m', 'planned metres kept in mi mode')
+eq(amount({ km: 1.609344, effort: 'work', planned: { value: 1, unit: 'mi' } }, 'km'), '1 mi', 'planned mile kept in km mode')
+const miSub: SubType = { blocks: [{ reps: 3, steps: [{ km: 1.609344, effort: 'work', planned: { value: 1, unit: 'mi' } }] }] }
+eq(label(miSub), '3 × 1 mi', 'label uses planned')
+eq(key(miSub), key({ blocks: [{ reps: 3, steps: [{ km: 1.609344, effort: 'work' }] }] }), 'planned never changes the match key')
+eq(label(repsSub(6, { km: 0.8 }, undefined, 90), 'mi'), '6 × 0.5 mi / 90 s', 'mi mode names in miles')
+eq(label(repsSub(6, { km: 0.8 }, 225, 90), 'mi'), '6 × 0.5 mi @ 6:02 / 90 s', 'target pace per mile')
+eq(label({ blocks: [{ reps: 1, steps: [f(0.4), f(0.8)] }] }, 'mi'), '0.25–0.5 mi', 'mi mode joined list')
 eq(label(repsSub(6, { km: 0.8 }, 225, 90)), '6 × 800 m @ 3:45 / 90 s', 'classic with pace')
 eq(label(repsSub(5, { km: 1 }, undefined, 120)), '5 × 1 km / 2′', 'whole minutes')
 eq(label(singleSub({ km: 10 }, 270)), '10 km @ 4:30', 'single with pace')
@@ -84,7 +94,7 @@ eq(eff.d, def6, 'detected: no steps → most-used type default')
 eq(eff.e, NONE, 'None stays None')
 eq(eff.u, null, 'unclassified run has none')
 eq(key(defaultFor(runs, 't1')), key(def6), 'most used')
-eq(inUse(runs, eff, 't1').map(label), ['6 × 800 m / 90 s', '5 × 1 km / 2′'], 'distinct, newest first, None skipped')
+eq(inUse(runs, eff, 't1').map(s => label(s)), ['6 × 800 m / 90 s', '5 × 1 km / 2′'], 'distinct, newest first, None skipped')
 
 // ─── sheet tab ───
 eq([tabFor(null), tabFor(NONE), tabFor(singleSub({ km: 10 })), tabFor(def6), tabFor(fartlek)],
@@ -111,6 +121,9 @@ eq(targetVsActual(def6, planned), [{ n: 1, name: '800 m', target: 225, actual: 2
 eq(targetVsActual(null, planned).length, 2, 'plan paces need no sub-type')
 const mixed = [{ ...seg('rep', 0.8, 176), goal: g(225) }, { ...seg('rep', 0.4, 82), goal: { ...g(210), km: 0.4 } }, { ...seg('rep', 0.81, 200), goal: { ...g(240), km: undefined, sec: 200 } }]
 eq(targetVsActual(null, mixed).map(r => r.name), ['800 m', '400 m', '3′20″'], 'rows named by the planned step')
+// RA-6: a Watch step planned in metres keeps its name in mi mode; one without a planned unit follows the user's unit
+const pm = [{ ...seg('rep', 0.8, 176), goal: { ...g(225), planned: { value: 800, unit: 'm' as const } } }, { ...seg('rep', 0.4, 82), goal: { ...g(210), km: 0.4 } }]
+eq(targetVsActual(null, pm, 'mi').map(r => r.name), ['800 m', '0.25 mi'], 'mi mode: planned metres kept, unplanned in miles')
 
 // ─── review fixes: tolerant repeats, time reps, edge trim, all-steady, slow types, labels, validation ───
 const wr = (n: number, rests: number[], km = 0.812, sec = 180) => {  // n reps, rests between them
@@ -264,5 +277,10 @@ const fRuns = [run({ id: 'x', typeId: 'fk', segments: fsRun.segments }), run({ i
 const effF = effectiveAll(fRuns, new Set(['fk']))
 eq([label(effF.x), label(effF.y)], ['3 × (2′ F / 1′ E)', '3 × (2′ / 1′)'], 'effectiveAll: Fartlek type guesses, others plain')
 eq(effectiveAll([run({ id: 'z', subType: mixedFS })], new Set()).z, mixedFS, 'a saved sub-type is shown as saved (clean-up is the migration)')
+
+// I2: a mile-planned Watch goal keeps its planned unit (label), the match key still comes from km
+const mileGoals = (planned: boolean) => [0, 1, 2].map(it => gseg({ km: 1.61, effort: 'fast', block: [0, it, 3, 1], ...(planned ? { planned: { value: 1, unit: 'mi' as const } } : {}) }, 1.61, 480))
+eq(label(fromGoals(mileGoals(true))), '3 × 1 mi', 'fromGoals: mile plan labelled in miles')
+eq(key(fromGoals(mileGoals(true))!), key(fromGoals(mileGoals(false))!), 'fromGoals: planned never changes the key')
 
 console.log('subtypes.check: all passed')

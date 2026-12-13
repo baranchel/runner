@@ -1,6 +1,7 @@
 // Pure shoe logic (RA-8). No React Native imports: `node src/shoes/shoes.check.ts` runs it.
 // Distance and levels are never stored: they follow the runs, like HR zones follow hr_hist.
 import type { Run } from '../types/index.ts'
+import { distIn, type DistUnit } from '../utils/units.ts'
 
 export const COLOR_KEYS = ['black', 'white', 'grey', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'multi'] as const
 export type ColorKey = typeof COLOR_KEYS[number]
@@ -71,6 +72,10 @@ export function shoeProblem(p: Partial<ShoeRow>): string | null {
   if ('extra_km' in p && !(Number.isFinite(p.extra_km) && p.extra_km! >= 0)) return 'extra_km must be ≥ 0'
   return null
 }
+
+/** "412 / 700 km" in the user's unit (distance and limit are stored in km). */
+export const shoeKmText = (distKm: number, limitKm: number, u: DistUnit = 'km') =>
+  `${Math.round(distIn(distKm, u))} / ${Math.round(distIn(limitKm, u))} ${u}`
 
 /** Extra km from the edited "Distance on this shoe". */
 export const extraKm = (typedKm: number, assignedKm: number) => Math.max(0, typedKm - assignedKm)

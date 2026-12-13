@@ -3,7 +3,8 @@
 import { Alert } from 'react-native'
 import { useRunStore } from '../store/useRunStore'
 import { useShoeStore } from '../store/useShoeStore'
-import { displayName, lowerLevels, popupLevel, shoeDistance, type ShoeRow } from './shoes'
+import { unitsNow } from '../store/useProfileStore'
+import { displayName, lowerLevels, popupLevel, shoeDistance, shoeKmText, type ShoeRow } from './shoes'
 
 /** Save a shoe edit (Edit screen, past-runs step). A new limit / extra km lowers the remembered
  *  alert levels (so alerts can fire again later), then the 90% / 100% check runs. */
@@ -27,7 +28,7 @@ export function checkShoeAlerts() {
     if (!l) continue
     update(shoe.id, { alert_level: l })
     const name = displayName(shoe)
-    const km = `${Math.round(dist)} / ${Math.round(shoe.limit_km)} km`
+    const km = shoeKmText(dist, shoe.limit_km, unitsNow().dist)
     if (l === 90) {
       Alert.alert(`${name} is at ${Math.floor((dist / shoe.limit_km) * 100)}%`, `${km}. Time to get a new pair.`)
     } else {

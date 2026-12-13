@@ -2,6 +2,7 @@
 // Pure — `node src/insights/rules.check.ts`. Thresholds: docs/superpowers/specs/2026-11-28-smart-insights-design.md → Rules.
 import { bucketsBack, inDays, isZ2, mean, median, oldest, series, sum, z2Pct, type RunFacts } from '../facts/facts.ts'
 import { fmtDate, fmtDistance, fmtHMM, fmtPace } from '../utils/format.ts'
+import { distIn, type DistUnit, type WeekStart } from '../utils/units.ts'
 import type { Starts } from '../utils/zones.ts'
 import { addDays, fmtNum, inWindow, type MetricData, type Point } from './summary.ts'
 
@@ -32,6 +33,8 @@ export interface Inputs {
   starts: Starts
   health: Record<string, MetricData>   // useInsightsStore.data (91 days, daily)
   steps365?: Point[] | null            // daily steps, 365 days (H4 record)
+  weekStart?: WeekStart                // first weekday (RA-6); default Monday
+  unit?: DistUnit                      // distance unit for the words (RA-6); default km. RunFacts stay km / s per km
 }
 
 /** The value names each rule fills. phrases.ts placeholders must come from these. */
@@ -80,22 +83,22 @@ function vsNormal(d: MetricData | undefined, today: string) {
 
 // ─── running ─────────────────────────────────────────────────────────────────
 
-function efficiency({ today, runs, starts }: Inputs): Finding | null {
+function efficiency({ today, runs, starts, unit: u = 'km' }: Inputs): Finding | null {
   const ok = runs.filter(f => f.km >= 2 && f.pace != null && isZ2(f, starts))
   const now = inDays(ok, today, 0, 30), then = inDays(ok, today, 60, 30)
   if (now.length < 3 || then.length < 3) return null
   const a = median(then.map(f => f.pace!))!, b = median(now.map(f => f.pace!))!
   return {
     key: 'efficiency', side: 'running', ...change(b - a, 5), boost: false,
-    values: { period: '3 MONTHS', from: fmtPace(a, 'km'), to: fmtPace(b, 'km'), delta: `${Math.round(Math.abs(b - a))} s/km`, then: monthName(addDays(today, -75)) },
-    evidence: `${fmtPace(a, 'km')} → ${fmtPace(b, 'km')}`,
-    series: series(ok, today, 'month', 6, fs => median(fs.map(f => f.pace!))), seriesKind: 'line',
+    values: { period: '3 MONTHS', from: fmtPace(a, u), to: fmtPace(b, u), delta: `${Math.round(Math.abs(b - a) / distIn(1, u))} s/${u}`, then: monthName(addDays(today, -75)) },
+    evidence: `${fmtPace(a, u)} → ${fmtPace(b, u)}`,
+    series: series(ok, today, 'month', 6, fs => { const m = median(fs.map(f => f.pace!)); return m == null ? null : m / distIn(1, u) }), seriesKind: 'line',
     runIds: now.map(f => f.id),
-    method: `Median pace of runs of 2 km or more whose average HR was in your Z2 (${starts[0]}–${starts[1] - 1} bpm), last 30 days vs 60 to 89 days ago.`,
+    method: `Median pace of runs of ${+distIn(2, u).toFixed(1)} ${u} or more whose average HR was in your Z2 (${starts[0]}–${starts[1] - 1} bpm), last 30 days vs 60 to 89 days ago.`,
   }
 }
 
-function z2Share({ today, runs }: Inputs): Finding | null {
+function z2Share({ today, runs, weekStart }: Inputs): Finding | null {
   const hr = runs.filter(f => f.zones && sum(f.zones) > 0)
   const now = inDays(hr, today, 0, 30), prev = inDays(hr, today, 30, 30)
   if (now.length < 3 || prev.length < 3) return null
@@ -104,13 +107,13 @@ function z2Share({ today, runs }: Inputs): Finding | null {
     key: 'z2Share', side: 'running', ...change(b - a, 5), boost: false,
     values: { period: '30 DAYS', from: `${Math.round(a)}%`, to: `${Math.round(b)}%`, delta: `${Math.abs(Math.round(b) - Math.round(a))} points` },
     evidence: `${Math.round(a)}% → ${Math.round(b)}%`,
-    series: series(hr, today, 'week', 12, z2Pct), seriesKind: 'line',
+    series: series(hr, today, 'week', 12, z2Pct, weekStart), seriesKind: 'line',
     runIds: now.map(f => f.id),
     method: 'Share of your running time with heart rate in Z2, last 30 days vs the 30 days before.',
   }
 }
 
-function load({ today, runs }: Inputs): Finding | null {
+function load({ today, runs, weekStart }: Inputs): Finding | null {
   const hr = runs.filter(f => f.load != null)
   if (!hr.length || oldest(hr) > addDays(today, -34)) return null
   const last = inDays(hr, today, 0, 7), before = inDays(hr, today, 7, 28)
@@ -121,13 +124,13 @@ function load({ today, runs }: Inputs): Finding | null {
     key: 'load', side: 'running', ...change(p, 15), boost: false,
     values: { period: '7 DAYS', now: fmtNum(now, 0), avg: fmtNum(avg, 0), pct: `${Math.round(Math.abs(p))}%` },
     evidence: `${fmtNum(avg, 0)} → ${fmtNum(now, 0)}`,
-    series: series(hr, today, 'week', 12, fs => sum(fs.map(f => f.load!))), seriesKind: 'bars',
+    series: series(hr, today, 'week', 12, fs => sum(fs.map(f => f.load!)), weekStart), seriesKind: 'bars',
     runIds: last.map(f => f.id),
     method: 'Minutes in each heart-rate zone × the zone number (Z1 = 1 … Z5 = 5), last 7 days vs the weekly average of the 4 weeks before.',
   }
 }
 
-function longest({ today, runs }: Inputs): Finding | null {
+function longest({ today, runs, unit: u = 'km' }: Inputs): Finding | null {
   const recent = inDays(runs, today, 0, 30)
   if (!recent.length || oldest(runs) > addDays(today, -59)) return null
   const best = recent.reduce((a, b) => (b.km > a.km ? b : a))
@@ -136,17 +139,17 @@ function longest({ today, runs }: Inputs): Finding | null {
   const record = !prev || prev.date < addDays(best.date, -60)
   return {
     key: 'longest', side: 'running', direction: record ? 'record' : 'steady', score: record ? 2 : 0.5, boost: false,
-    values: { period: '30 DAYS', km: fmtDistance(best.km, 'km'), day: fmtDate(best.date), since: prev ? sinceMonth(prev.date, today) : 'you started tracking' },
-    evidence: `${fmtDistance(best.km, 'km')} · ${fmtDate(best.date)}`,
-    series: series(runs, today, 'month', 6, fs => (fs.length ? Math.max(...fs.map(f => f.km)) : null)), seriesKind: 'bars',
+    values: { period: '30 DAYS', km: fmtDistance(best.km, u), day: fmtDate(best.date), since: prev ? sinceMonth(prev.date, today) : 'you started tracking' },
+    evidence: `${fmtDistance(best.km, u)} · ${fmtDate(best.date)}`,
+    series: series(runs, today, 'month', 6, fs => (fs.length ? distIn(Math.max(...fs.map(f => f.km)), u) : null)), seriesKind: 'bars',
     runIds: [best.id],
     method: 'Your longest run in the last 30 days, compared with every earlier run.',
   }
 }
 
-function streak({ today, runs }: Inputs): Finding | null {
+function streak({ today, runs, weekStart }: Inputs): Finding | null {
   if (!runs.length || oldest(runs) > addDays(today, -27)) return null
-  const counts = series(runs, today, 'week', 53, fs => fs.length)       // last = this week
+  const counts = series(runs, today, 'week', 53, fs => fs.length, weekStart)       // last = this week
   const usual = median(counts.slice(-9, -1).map(p => p.value)) ?? 0
   const target = Math.max(1, Math.round(usual))
   const thisWeek = counts.at(-1)!.value >= target ? 1 : 0               // this week counts once it gets there
@@ -165,7 +168,7 @@ function streak({ today, runs }: Inputs): Finding | null {
     evidence: counts.slice(-8).map(p => p.value).join(' · '),
     series: counts.slice(-12), seriesKind: 'bars',
     runIds: runs.filter(f => f.date >= from).map(f => f.id),
-    method: `Weeks in a row (Monday to Sunday) with at least your usual ${target === 1 ? 'one run' : `${target} runs`}; usual = the median of the last 8 full weeks. This week counts once it gets there.`,
+    method: `Weeks in a row (${weekStart === 0 ? 'Sunday to Saturday' : 'Monday to Sunday'}) with at least your usual ${target === 1 ? 'one run' : `${target} runs`}; usual = the median of the last 8 full weeks. This week counts once it gets there.`,
   }
 }
 

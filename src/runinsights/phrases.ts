@@ -26,7 +26,7 @@ export const PHRASES: Record<RunKey, Partial<Record<Direction, string[]>>> = {
     up: ['Warmest run {since}: {temp}, {hum} humidity', 'Warmest run {since}, at {temp}'],
     down: ['Coldest run {since}: {temp}', 'Coldest run {since}, at {temp}'],
   },
-  fastestKm: { steady: ['Fastest km: km {km} · {pace}'] },
+  fastestKm: { steady: ['Fastest {unit}: {unit} {km} · {pace}'] },
 }
 
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m)

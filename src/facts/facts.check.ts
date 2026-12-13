@@ -11,7 +11,7 @@ const S: Starts = [130, 145, 160, 175]
 const run = (o: Partial<Run> = {}): Run => ({
   id: 'r1', healthkitUuid: 'r1', typeId: null, name: 'Run', date: '2026-11-27', startedAt: null,
   distanceKm: 8, timeSec: 2720, avgHr: 140, maxHr: 170, minHr: 100, elevGain: null, cadence: null, strideM: null, calories: null,
-  source: 'apple_health', notes: null, segments: null, splits: [], weather: null,
+  source: 'apple_health', notes: null, segments: null, splits: [], splitsMi: null, weather: null,
   hrHist: { '120': 600, '140': 600 }, hrCurve: null, needsType: false, shoeId: null, subType: null, ...o,
 })
 
@@ -46,5 +46,10 @@ eq(series([at('2026-11-24'), at('2026-11-25'), at('2026-11-10')], '2026-11-28', 
   [{ date: '2026-11-09', value: 1 }, { date: '2026-11-16', value: 0 }, { date: '2026-11-23', value: 2 }], 'series keeps empty weeks')
 eq(series([at('2026-11-24')], '2026-11-28', 'week', 2, fs => (fs.length ? fs.length : null)),
   [{ date: '2026-11-23', value: 1 }], 'series drops buckets where fn returns null')
+
+// RA-6: Sunday weeks. 2026-11-28 is a Saturday → its Sunday week starts 2026-11-22
+eq(bucketsBack('2026-11-28', 'week', 2, 0), ['2026-11-15', '2026-11-22'], 'weeks back, Sundays')
+eq(series([at('2026-11-22'), at('2026-11-21')], '2026-11-28', 'week', 2, fs => fs.length, 0),
+  [{ date: '2026-11-15', value: 1 }, { date: '2026-11-22', value: 1 }], 'a Sunday run opens the new Sunday week')
 
 console.log('facts.check: all passed')

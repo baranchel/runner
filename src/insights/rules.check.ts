@@ -66,6 +66,7 @@ eq(RULES.longest(inp({ runs: [f(d(5))] })), null, 'longest: under 60 days of his
 const weekRuns = Array.from({ length: 7 }, (_, w) => [0, 1, 2].map(k => f(addDays('2026-11-23', -7 * w + k)))).flat()
 const st = keep(RULES.streak(inp({ runs: weekRuns })), 'streak')
 eq([st.direction, st.values.weeks, st.values.target], ['streak', '7', '3 or more runs'], 'streak: 7 weeks of 3 runs')
+eq([st.method!.includes('Monday to Sunday'), keep(RULES.streak(inp({ runs: weekRuns, weekStart: 0 })), 'streak').method!.includes('Sunday to Saturday')], [true, true], 'streak method follows week start')
 eq(RULES.streak(inp({ runs: [f('2026-06-10'), f(d(27)), f(d(1))] })), null, 'streak: usual week is 0 runs → hidden')
 const mon = (k: number) => addDays('2026-11-23', -7 * k)
 const st2 = RULES.streak(inp({ runs: [2, 4, 6, 8].map(k => f(addDays(mon(k), 1))) }))!

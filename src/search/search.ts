@@ -2,25 +2,32 @@
 // A typed term → candidate tokens (one per metric it could mean) → chips with match counts.
 // Pills are tokens; a run must match every one. Spec: docs/superpowers/specs/2026-11-29-search-design.md
 import type { Run } from '../types/index.ts'
+import { fmtTemp } from '../utils/format.ts'
+import { miToKm, parseTempInput, type DistUnit, type TempUnit } from '../utils/units.ts'
 
 export type Metric =
   | 'km' | 'min' | 'pace' | 'time' | 'bpm' | 'spm' | 'climb' | 'kcal' | 'temp'
   | 'month' | 'year' | 'day' | 'text'
 export interface Token { metric: Metric; value: number; month?: number; text?: string; label: string }
+/** The user's distance + temperature units: what a typed number means and how chips read. Token values stay km / s per km / °C. */
+export interface UnitCtx { dist: DistUnit; temp: TempUnit }
+const KM: UnitCtx = { dist: 'km', temp: 'c' }
 export interface Chip { token: Token; count: number }
 export interface Ctx { typeName: (typeId: string | null) => string | null; subLabel: (runId: string) => string | null }
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june',
   'july', 'august', 'september', 'october', 'november', 'december']
-// Table order = chip order: most commonly searched first (km before °), never by match count. km / °C only until RA-6.
-const NUMBER_LABEL: [Metric, (n: number) => string][] = [
-  ['km', n => `${n} km`], ['min', n => `${n} min`], ['bpm', n => `${n} bpm`], ['spm', n => `${n} spm`],
-  ['climb', n => `${n} m climb`], ['kcal', n => `${n} kcal`], ['temp', n => `${n}°`],
+// Table order = chip order: most commonly searched first (km before °), never by match count.
+const NUMBER_LABEL: [Metric, string][] = [
+  ['km', ''], ['min', ' min'], ['bpm', ' bpm'], ['spm', ' spm'], ['climb', ' m climb'], ['kcal', ' kcal'], ['temp', ''],
 ]
 // Typed unit → metric ("150bpm", "10 km"). Bare "m" is left out: it could be metres of distance or climb.
 const ALIAS: Record<string, Metric> = {
-  km: 'km', k: 'km', min: 'min', bpm: 'bpm', hr: 'bpm', spm: 'spm', kcal: 'kcal', cal: 'kcal', '°': 'temp', c: 'temp', '°c': 'temp',
+  km: 'km', k: 'km', mi: 'km', mile: 'km', miles: 'km', min: 'min', bpm: 'bpm', hr: 'bpm', spm: 'spm', kcal: 'kcal', cal: 'kcal',
+  '°': 'temp', c: 'temp', '°c': 'temp', f: 'temp', '°f': 'temp',
 }
+const ALIAS_MI = new Set(['mi', 'mile', 'miles'])
+const ALIAS_F = new Set(['f', '°f'])
 const UNITS = Object.keys(ALIAS)
 const isAlias = (w: string) => Object.prototype.hasOwnProperty.call(ALIAS, w)
 // A trailing "." / "," is allowed: iOS turns a double space into ". ", and "10." is still being typed.
@@ -37,7 +44,7 @@ export const textToken = (term: string): Token => {
 }
 
 /** Every reading of a term, in table order (no run data needed). */
-export function candidates(term: string): Token[] {
+export function candidates(term: string, u: UnitCtx = KM): Token[] {
   const t = term.trim().toLowerCase().replace(/\s+/g, ' ')
   if (!t) return []
 
@@ -50,7 +57,7 @@ export function candidates(term: string): Token[] {
   if (mss) {
     const full = t.padEnd(t.indexOf(':') + 3, '0')
     const sec = clock(full)
-    return [{ metric: 'pace', value: sec, label: `${full} /km` }, { metric: 'time', value: sec, label: `${full} time` }]
+    return [{ metric: 'pace', value: u.dist === 'mi' ? sec / miToKm(1) : sec, label: `${full} /${u.dist}` }, { metric: 'time', value: sec, label: `${full} time` }]
   }
   if (/^\d{1,2}:\d{2}:\d{2}$/.test(t)) return [{ metric: 'time', value: clock(t), label: `${t} time` }]
 
@@ -63,7 +70,15 @@ export function candidates(term: string): Token[] {
     if (num[2] && !only && !typing) return [textToken(t)]
     const out: Token[] = []
     if (!only && /^(19|20)\d\d$/.test(num[1])) out.push({ metric: 'year', value: n, label: num[1] })
-    for (const [metric, lbl] of NUMBER_LABEL) if (!only || metric === only) out.push({ metric, value: n, label: lbl(n) })
+    // a typed unit wins over the user's setting ("10 mi" in km mode, "70 f" in °C mode)
+    const distU: DistUnit = ALIAS_MI.has(num[2]) ? 'mi' : num[2] === 'km' || num[2] === 'k' ? 'km' : u.dist
+    const tempU: TempUnit = ALIAS_F.has(num[2]) ? 'f' : num[2] === 'c' || num[2] === '°c' ? 'c' : u.temp
+    for (const [metric, suffix] of NUMBER_LABEL) {
+      if (only && metric !== only) continue
+      out.push(metric === 'km' ? { metric, value: distU === 'mi' ? miToKm(n) : n, label: `${n} ${distU}` }
+        : metric === 'temp' ? { metric, value: parseTempInput(n, tempU), label: `${n}°${tempU === u.temp ? '' : tempU.toUpperCase()}` }
+        : { metric, value: n, label: `${n}${suffix}` })
+    }
     return out
   }
 
@@ -98,8 +113,8 @@ export const search = (runs: Run[], tokens: Token[], ctx: Ctx): Run[] =>
   tokens.length ? runs.filter(r => tokens.every(t => matches(r, t, ctx))) : runs
 
 /** Chips for the term being typed: only readings with ≥ 1 run, in table order (most commonly searched first). */
-export function suggest(term: string, runs: Run[], ctx: Ctx): Chip[] {
-  return candidates(term)
+export function suggest(term: string, runs: Run[], ctx: Ctx, u: UnitCtx = KM): Chip[] {
+  return candidates(term, u)
     .map(token => ({ token, count: runs.filter(r => matches(r, token, ctx)).length }))
     .filter(c => c.count > 0)
 }
@@ -134,13 +149,13 @@ export function splitDraft(text: string): { commits: string[]; rest: string } {
 }
 
 /** Extra card line for a matched metric the run card doesn't show (HR, cadence, climb, kcal, temperature). */
-export function matchedValue(run: Run, tokens: Token[]): string | null {
+export function matchedValue(run: Run, tokens: Token[], unit: TempUnit = 'c'): string | null {
   for (const t of tokens) {
     if (t.metric === 'bpm' && run.avgHr != null) return `avg HR ${Math.round(run.avgHr)}`
     if (t.metric === 'spm' && run.cadence != null) return `cadence ${Math.round(run.cadence)} spm`
     if (t.metric === 'climb' && run.elevGain != null) return `climb ${Math.round(run.elevGain)} m`
     if (t.metric === 'kcal' && run.calories != null) return `${Math.round(run.calories)} kcal`
-    if (t.metric === 'temp' && run.weather) return `${Math.round(run.weather.tempC)}°`
+    if (t.metric === 'temp' && run.weather) return fmtTemp(run.weather.tempC, unit)
   }
   return null
 }

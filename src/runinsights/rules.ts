@@ -1,9 +1,10 @@
 // RA-36 run insights: one run + earlier runs → findings (numbers + formatted phrase slots, no sentences).
 // Pure — `node src/runinsights/runinsights.check.ts`. Thresholds: docs/superpowers/specs/2026-12-13-run-insights-design.md.
 import type { Run, Segment, Split } from '../types/index.ts'
-import { fmtDate, fmtPace } from '../utils/format.ts'
+import { fmtDate, fmtPace, fmtTemp } from '../utils/format.ts'
 import { kindOf } from '../utils/segFilter.ts'
 import { shownPace } from '../utils/step.ts'
+import type { DistUnit, TempUnit } from '../utils/units.ts'
 
 export type RunKey = 'split' | 'drift' | 'longest' | 'quickest' | 'reps' | 'weather' | 'fastestKm'
 export type Direction = 'up' | 'down' | 'steady'
@@ -19,7 +20,8 @@ export interface RunFinding {
 export type TypeNames = Record<string, { name: string }>   // useTypeMap() fits this shape
 
 // "within 0 s/km" reads oddly; "within 1" is still true for anything under 1
-const sPerKm = (x: number) => `${Math.max(1, Math.round(Math.abs(x)))} s/km`
+// x is s/km; a mile is 1.609344 km, so the same gap reads bigger per mile
+const perUnit = (x: number, u: DistUnit) => `${Math.max(1, Math.round(Math.abs(u === 'mi' ? x * 1.609344 : x)))} s/${u}`
 
 /** Watch-plan work steps (not the "Open" time after the last step). */
 const workSteps = (r: Run): Segment[] =>
@@ -53,7 +55,7 @@ export function kmAt(splits: Split[], t: number): number {
 // ─── rules ───────────────────────────────────────────────────────────────────
 
 /** 2nd half vs 1st half pace, by distance. */
-export function split(r: Run): RunFinding | null {
+export function split(r: Run, u: DistUnit = 'km'): RunFinding | null {
   const D = r.splits.length ? r.splits[r.splits.length - 1].km : 0
   if (D < 3 || isInterval(r)) return null
   const h = D / 2
@@ -61,7 +63,7 @@ export function split(r: Run): RunFinding | null {
   const score = Math.abs(delta) / 10
   return {
     key: 'split', direction: score < 1 ? 'steady' : delta < 0 ? 'down' : 'up', score,
-    values: { delta: sPerKm(delta) }, link: { to: 'splits' },
+    values: { delta: perUnit(delta, u) }, link: { to: 'splits' },
   }
 }
 
@@ -127,7 +129,7 @@ export function quickest(r: Run, prior: Run[], types: TypeNames): RunFinding | n
 }
 
 /** Warmest (up) or coldest (down) vs earlier runs with weather (needs ≥ 10). */
-export function weather(r: Run, prior: Run[], types: TypeNames): RunFinding | null {
+export function weather(r: Run, prior: Run[], types: TypeNames, tu: TempUnit = 'c'): RunFinding | null {
   const t = r.weather?.tempC
   if (t == null) return null
   const pool = prior.filter(o => o.weather)
@@ -138,42 +140,45 @@ export function weather(r: Run, prior: Run[], types: TypeNames): RunFinding | nu
   if (!s) return null
   return {
     key: 'weather', direction, score: s.score, link: s.link,
-    values: { since: s.since, temp: `${Math.round(t)} °C`, hum: `${Math.round(r.weather!.humidity)} %` },
+    values: { since: s.since, temp: fmtTemp(Math.round(t), tu), hum: `${Math.round(r.weather!.humidity)} %` },
   }
 }
 
 /** Work-step paces (as shown, via shownPace): range, and the last rep vs the first. */
-export function reps(r: Run): RunFinding | null {
+export function reps(r: Run, u: DistUnit = 'km'): RunFinding | null {
   if (!isInterval(r)) return null
   const w = workSteps(r)
   const p = w.map(shownPace), d = p[p.length - 1] - p[0]
   return {
     key: 'reps', direction: Math.abs(d) < 5 ? 'steady' : d < 0 ? 'down' : 'up', score: 1.5, link: { to: 'segments' },
-    values: { n: String(w.length), fast: fmtPace(Math.min(...p), 'km'), slow: fmtPace(Math.max(...p), 'km'), delta: sPerKm(d) },
+    values: { n: String(w.length), fast: fmtPace(Math.min(...p), u), slow: fmtPace(Math.max(...p), u), delta: perUnit(d, u) },
   }
 }
 
-/** Fastest full km (was fastestKm() in app/run/[id].tsx). Last-resort fact. */
-export function fastestKm(r: Run): RunFinding | null {
+/** Fastest full km, or mile in mi mode when the run has mile splits (was fastestKm() in app/run/[id].tsx). Last-resort fact. */
+export function fastestKm(r: Run, u: DistUnit = 'km'): RunFinding | null {
+  const mile = u === 'mi' && !!r.splitsMi?.length
+  const splits = mile ? r.splitsMi! : r.splits
+  const link = mile ? 1.609344 : 1
   let best: { km: number; pace: number } | null = null
   let prev = 0
-  for (let i = 0; i < r.splits.length; i++) {
-    const sp = r.splits[i], len = sp.km - prev
+  for (let i = 0; i < splits.length; i++) {
+    const sp = splits[i], len = sp.km - prev
     prev = sp.km
-    if (len < 0.99) continue // a partial last split
+    if (len < 0.99 * link) continue // a partial last split
     const pace = sp.timeSec / len
     if (!best || pace < best.pace) best = { km: i + 1, pace }
   }
   if (!best) return null
   return {
     key: 'fastestKm', direction: 'steady', score: 0.5,
-    values: { km: String(best.km), pace: fmtPace(best.pace, 'km') }, link: { to: 'splits' },
+    values: { km: String(best.km), pace: fmtPace(best.pace, u), unit: mile ? 'mile' : 'km' }, link: { to: 'splits' },
   }
 }
 
 /** Every rule that fires for r. `runs` = all runs (r may be among them); `types` = run type id → name. */
-export function findings(r: Run, runs: Run[], types: TypeNames): RunFinding[] {
+export function findings(r: Run, runs: Run[], types: TypeNames, u: DistUnit = 'km', t: TempUnit = 'c'): RunFinding[] {
   const prior = earlier(r, runs)
-  return [split(r), drift(r), longest(r, prior, types), quickest(r, prior, types), reps(r), weather(r, prior, types), fastestKm(r)]
+  return [split(r, u), drift(r), longest(r, prior, types), quickest(r, prior, types), reps(r, u), weather(r, prior, types, t), fastestKm(r, u)]
     .filter((f): f is RunFinding => f != null)
 }

@@ -1,6 +1,7 @@
 // Run: node src/runs/filters.check.ts
 import type { Run, SubType } from '../types/index.ts'
-import { activeCount, chips, clearGroup, fmtTime, keep, NO_FILTERS, parseKm, parseTime, subOptions, UNCLASSIFIED, type RunFilters } from './filters.ts'
+import { miToKm, parseDist } from '../utils/units.ts'
+import { activeCount, chips, clearGroup, fmtTime, keep, NO_FILTERS, parseTime, subOptions, UNCLASSIFIED, type RunFilters } from './filters.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
   const a = JSON.stringify(actual), e = JSON.stringify(expected)
@@ -25,7 +26,7 @@ eq(ids(F({ types: ['int', 'tmp'], km: [9, null] })), ['a'], 'groups combine with
 
 eq([parseTime('45'), parseTime('45:00'), parseTime('1:05:00'), parseTime(' 5:30 '), parseTime('')], [2700, 2700, 3900, 330, null], 'parseTime')
 eq([parseTime('1:7x'), parseTime('5:75'), parseTime('1:60:00'), parseTime('0')], [null, null, null, null], 'parseTime rejects bad input')
-eq([parseKm('8,5'), parseKm('12'), parseKm(''), parseKm('abc'), parseKm('0')], [8.5, 12, null, null, null], 'parseKm')
+eq([parseDist('8,5', 'km'), parseDist('12', 'km'), parseDist('', 'km'), parseDist('abc', 'km'), parseDist('0', 'km')], [8.5, 12, null, null, null], 'parseDist km')
 eq([fmtTime(2700), fmtTime(3900), fmtTime(330)], ['45:00', '1:05:00', '5:30'], 'fmtTime')
 
 eq([activeCount(NO_FILTERS), activeCount(F({ types: ['int'], km: [8, null], sec: [null, 3600] }))], [0, 3], 'activeCount = groups')
@@ -34,6 +35,8 @@ eq(chips(F({ types: ['int', 'tmp'], subKeys: ['K800'], km: [8, 12], sec: [2400, 
   ['Interval, Tempo', '6 × 800 m / 90 s', '8–12 km', '≥ 40:00'], 'chip labels')
 eq(chips(F({ types: ['int', 'tmp', 'long'], subKeys: ['x', 'y'], km: [null, 12], sec: [null, 3900] }), names).map(c => c.label),
   ['Interval +2', '2 sub-types', '≤ 12 km', '≤ 1:05:00'], 'chip labels, many')
+eq(chips(F({ km: [miToKm(3), null] }), names, 'mi')[0].label, '≥ 3 mi', 'distance chip in miles')
+eq(chips(F({ km: [5, 10] }), names, 'km')[0].label, '5–10 km', 'km chip unchanged')
 eq(clearGroup(F({ types: ['int'], km: [8, 12] }), 'km'), F({ types: ['int'] }), 'clearGroup')
 
 const s800: SubType = { blocks: [{ reps: 6, steps: [{ km: 0.8, effort: 'work' }, { sec: 90, effort: 'rest' }] }] }

@@ -2,6 +2,8 @@
 // (200 m, 2:30), not HealthKit's stored figure (209 m, 2:29 — distance chunks run past the step's end).
 // Display only: stored segments stay as imported. Pure — `node src/utils/step.check.ts` imports it.
 import type { Segment } from '../types/index.ts'
+import { amount } from '../subtypes/subtypes.ts'   // import cycle with subtypes.ts (it imports shownPace): fine, both only call at runtime
+import type { DistUnit } from './units.ts'
 
 export const TIME_TOL = 5      // s: a time goal counts as reached within ±5 s
 export const DIST_TOL = 0.1    // a distance goal within ±10 % (step distance = the Watch's own, withStepKm; sample-based
@@ -25,4 +27,12 @@ export function shownStep(s: Segment): { km: number; sec: number } {
 export const shownPace = (s: Segment): number => {
   const x = shownStep(s)
   return x.km > 0 ? x.sec / x.km : 0
+}
+
+/** RA-6: step names keep the plan's unit; figures use the user's. Warm-up, "Recovery · 90 s", Step N... stay as stored. */
+export function stepName(s: Segment, u: DistUnit = 'km'): string {
+  const g = s.goal
+  const i = s.label.indexOf(' · ')
+  if (!g || g.km == null || i < 0) return s.label
+  return `${s.label.slice(0, i)} · ${amount({ km: g.km, effort: g.effort, planned: g.planned }, u)}`
 }

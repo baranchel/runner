@@ -1,3 +1,5 @@
+import { cmToFtIn, cToF, kgToLb, type HeightUnit, type TempUnit, type WeightUnit } from './units.ts'
+
 export function fmtDuration(sec: number): string {
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
@@ -57,4 +59,15 @@ export function fmtMMSS(sec: number): string {
 export function fmtHMM(sec: number): string {
   const m = Math.round(sec / 60)
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+}
+
+/** Run weather: 21 → "21°C" / "69°F" (whole degrees: °C truncated like Fitness, °F rounded). */
+export const fmtTemp = (c: number, u: TempUnit) => (u === 'f' ? `${Math.round(cToF(c))}°F` : `${Math.trunc(c)}°C`)
+/** 70.4 → "70.4 kg" / "155.2 lb". */
+export const fmtWeight = (kg: number, u: WeightUnit) => (u === 'lb' ? `${kgToLb(kg).toFixed(1)} lb` : `${kg.toFixed(1)} kg`)
+/** 180 → "180 cm" / "5′11″". */
+export const fmtHeight = (cm: number, u: HeightUnit) => {
+  if (u === 'cm') return `${Math.round(cm)} cm`
+  const x = cmToFtIn(cm)
+  return `${x.ft}′${x.in}″`
 }
