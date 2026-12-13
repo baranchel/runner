@@ -12,9 +12,9 @@ export type OpKind = 'insert' | 'update' | 'delete'
 
 const COLS: Record<Table, readonly string[]> = {
   runs: ['id', 'healthkit_uuid', 'type_id', 'name', 'date', 'started_at', 'distance_km', 'time_sec', 'avg_hr', 'max_hr',
-    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'weather', 'edits', 'updated_at'],
+    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'weather', 'edits', 'updated_at'],
   run_types: ['id', 'name', 'hue', 'deleted', 'default_shoe_id', 'updated_at'],
-  profiles: ['id', 'unit', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
+  profiles: ['id', 'unit', 'temp_unit', 'weight_unit', 'height_unit', 'week_start', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
     'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'updated_at'],
   shoes: ['id', 'brand', 'model', 'name', 'color', 'in_use_from', 'limit_km', 'extra_km', 'retired',
     'alert_level', 'card_dismissed', 'updated_at'],
@@ -67,7 +67,7 @@ export const loadShoes = (): ShoeRow[] =>
 
 /** Offline before the first pull there is no local profile row yet; an update needs one. The cloud row always exists (signup trigger). */
 export const ensureProfileRow = (userId: string) =>
-  db.runSync('INSERT OR IGNORE INTO profiles (id, unit) VALUES (?, \'km\')', [userId])
+  db.runSync('INSERT OR IGNORE INTO profiles (id) VALUES (?)', [userId])
 
 function upsertLocal(tbl: Table, row: Record<string, unknown>) {
   const cols = COLS[tbl].filter(c => c in row)  // drops cloud-only columns such as user_id
