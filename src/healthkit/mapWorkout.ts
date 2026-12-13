@@ -118,9 +118,39 @@ function pauses(events: WorkoutEvent[], end: number): [number, number][] {
 const pausedIn = (p: [number, number][], from: number, to: number) =>
   p.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, to) - Math.max(a, from)), 0)
 
+/** Sum of sample values inside [from, to); a sample crossing an edge counts by its overlap. */
+function sumIn(dist: Sample[], from: number, to: number) {
+  return dist.reduce((sum, s) => {
+    const a = ms(s.start), b = ms(s.end)
+    if (b <= a) return sum + (a >= from && a < to ? s.value : 0)
+    return sum + s.value * Math.max(0, Math.min(b, to) - Math.max(a, from)) / (b - a)
+  }, 0)
+}
+
+/** RA-43: mean of stride samples (m) inside [from, to), weighted by overlap; a zero-length sample weighs 1 s. */
+function strideIn(stride: Sample[], from: number, to: number): number | null {
+  let sum = 0, weight = 0
+  for (const s of stride) {
+    const a = ms(s.start), b = ms(s.end)
+    const o = b <= a ? (a >= from && a < to ? 1000 : 0) : Math.max(0, Math.min(b, to) - Math.max(a, from))
+    sum += s.value * o; weight += o
+  }
+  return weight > 0 ? round2(sum / weight) : null
+}
+
+/** RA-43: steps inside [from, to) minus those taken while paused (the Watch keeps counting steps during a pause). */
+const activeSteps = (steps: Sample[], paused: [number, number][], from: number, to: number) =>
+  sumIn(steps, from, to) - paused.reduce((n, [a, b]) => n + (Math.min(b, to) > Math.max(a, from) ? sumIn(steps, Math.max(a, from), Math.min(b, to)) : 0), 0)
+
+/** RA-43: one split's cadence (active steps ÷ its active minutes, like the run's) and stride. */
+function form(steps: Sample[], stride: Sample[], paused: [number, number][], from: number, to: number, timeSec: number) {
+  const n = activeSteps(steps, paused, from, to)
+  return { cadence: n > 0 && timeSec > 0 ? Math.round(n / (timeSec / 60)) : null, strideM: strideIn(stride, from, to) }
+}
+
 /** Apple's own per-km splits: the Watch stores km and mile splits as two chains of segment events
  *  starting at the workout start. The km chain has ceil(km) links. Time excludes pauses (as in Fitness). */
-function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[]): Split[] | null {
+function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: Sample[], stride: Sample[]): Split[] | null {
   const segs = (w.events ?? []).filter(e => e.type === SEGMENT)
   if (segs.length === 0 || distanceKm <= 0) return null
   const want = Math.ceil(distanceKm - 0.005)
@@ -130,17 +160,20 @@ function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[]): Split[]
     while ((next = segs.find(e => ms(e.start) === ms(chain[chain.length - 1].end))) && chain.length <= want) chain.push(next)
     if (chain.length !== want) continue
     const p = pauses(w.events ?? [], ms(w.end))
-    return chain.map((e, i) => ({
-      km: i < chain.length - 1 ? i + 1 : round2(distanceKm),
-      timeSec: Math.round((ms(e.end) - ms(e.start) - pausedIn(p, ms(e.start), ms(e.end))) / 1000),
-      avgHr: meanHr(hr, ms(e.start), ms(e.end)),
-    }))
+    return chain.map((e, i) => {
+      const from = ms(e.start), to = ms(e.end)
+      const timeSec = Math.round((to - from - pausedIn(p, from, to)) / 1000)
+      return {
+        km: i < chain.length - 1 ? i + 1 : round2(distanceKm),
+        timeSec, avgHr: meanHr(hr, from, to), ...form(steps, stride, p, from, to, timeSec),
+      }
+    })
   }
   return null
 }
 
 /** Fallback splits from distance samples (m). Time = sum of sample durations, so pauses don't count. */
-function sampleSplits(dist: Sample[], hr: Sample[]): Split[] {
+function sampleSplits(dist: Sample[], hr: Sample[], steps: Sample[], stride: Sample[], paused: [number, number][]): Split[] {
   const out: Split[] = []
   if (dist.length === 0) return out
   let cum = 0, active = 0, lastActive = 0, lastWall = ms(dist[0].start), nextKm = 1
@@ -150,25 +183,18 @@ function sampleSplits(dist: Sample[], hr: Sample[]): Split[] {
       const f = (nextKm * 1000 - cum) / s.value
       const tActive = active + f * dur
       const wall = ms(s.start) + f * dur * 1000
-      out.push({ km: nextKm, timeSec: Math.round(tActive - lastActive), avgHr: meanHr(hr, lastWall, wall) })
+      const timeSec = Math.round(tActive - lastActive)
+      out.push({ km: nextKm, timeSec, avgHr: meanHr(hr, lastWall, wall), ...form(steps, stride, paused, lastWall, wall, timeSec) })
       lastActive = tActive; lastWall = wall; nextKm++
     }
     cum += s.value; active += dur
   }
   if (cum / 1000 - (nextKm - 1) >= 0.05) {
     const end = ms(dist[dist.length - 1].end) + 1
-    out.push({ km: round2(cum / 1000), timeSec: Math.round(active - lastActive), avgHr: meanHr(hr, lastWall, end) })
+    const timeSec = Math.round(active - lastActive)
+    out.push({ km: round2(cum / 1000), timeSec, avgHr: meanHr(hr, lastWall, end), ...form(steps, stride, paused, lastWall, end, timeSec) })
   }
   return out
-}
-
-/** Meters of distance samples inside [from, to); a sample crossing an edge counts by its overlap. */
-function distIn(dist: Sample[], from: number, to: number) {
-  return dist.reduce((sum, s) => {
-    const a = ms(s.start), b = ms(s.end)
-    if (b <= a) return sum + (a >= from && a < to ? s.value : 0)
-    return sum + s.value * Math.max(0, Math.min(b, to) - Math.max(a, from)) / (b - a)
-  }, 0)
 }
 
 const STEP_GAP = 30  // s/km: paces closer than this are one group (all "work")
@@ -186,7 +212,7 @@ function stepSegments(w: WorkoutInput, dist: Sample[], hr: Sample[]): Segment[] 
 
   const segs = rows.map(r => ({
     label: r.label, timeSec: r.timeSec,
-    distanceKm: Math.round(distIn(dist, r.from, r.to)) / 1000,
+    distanceKm: Math.round(sumIn(dist, r.from, r.to)) / 1000,
     avgHr: meanHr(hr, r.from, r.to),
   }))
   return typeByPace(segs.map(s => ({ type: 'main' as const, ...s })))
@@ -223,15 +249,15 @@ function weather(m: WorkoutInput['metadata']): Run['weather'] {
   return { tempC: Math.trunc(c), humidity: Math.round(pct) }
 }
 
-/** hr in bpm, dist in meters, steps in count; all sorted by start, all from this workout's time range. */
-export function mapWorkout(w: WorkoutInput, hr: Sample[], dist: Sample[], steps: Sample[]): Run {
+/** hr in bpm, dist in meters, steps in count, stride in m; all sorted by start, all from this workout's time range. */
+export function mapWorkout(w: WorkoutInput, hr: Sample[], dist: Sample[], steps: Sample[], stride: Sample[] = []): Run {
   const distM = w.totalDistance ? meters(w.totalDistance) : dist.reduce((a, s) => a + s.value, 0)
   const distanceKm = round2(distM / 1000)
   const timeSec = Math.floor(seconds(w.duration))
   const paused = pauses(w.events ?? [], ms(w.end))
   const stats = hrStats(hr, paused)
   const sum = w.hrSummary
-  const stepTotal = steps.reduce((a, s) => a + s.value, 0)
+  const stepTotal = activeSteps(steps, paused, ms(w.start), ms(w.end) + 1)  // RA-43: steps while paused left out
   const elev = w.metadata.HKElevationAscended
   const kcal = w.totalEnergyBurned ? w.totalEnergyBurned.quantity * (KCAL_PER[w.totalEnergyBurned.unit] ?? 1) : null
   return {
@@ -251,11 +277,12 @@ export function mapWorkout(w: WorkoutInput, hr: Sample[], dist: Sample[], steps:
     minHr: sum ? Math.round(sum.min) : stats?.min ?? null,
     elevGain: elev ? Math.floor(meters(elev)) : null,
     cadence: stepTotal > 0 && timeSec > 0 ? Math.round(stepTotal / (timeSec / 60)) : null,
+    strideM: strideIn(stride, ms(w.start), ms(w.end) + 1),
     calories: kcal != null ? Math.floor(kcal) : null,
     source: 'apple_health',
     notes: null,
     segments: stepSegments(w, dist, hr),
-    splits: appleSplits(w, distanceKm, hr) ?? sampleSplits(dist, hr),
+    splits: appleSplits(w, distanceKm, hr, steps, stride) ?? sampleSplits(dist, hr, steps, stride, paused),
     weather: weather(w.metadata),
     hrHist: stats?.hist ?? null,
     hrCurve: hrCurve(hr, ms(w.start), timeSec, paused),
