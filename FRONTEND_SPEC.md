@@ -398,6 +398,8 @@ hover: border-color + text-color → danger
 
 ---
 
+**Preferences (RA-6, built)** — More → App → Preferences (`app/preferences.tsx`): one `bgSurface` group, a row per setting (Distance km / mi, Temperature °C / °F, Weight kg / lb, Height cm / ft-in, Week starts Sunday / Monday), each with a segmented control on the right (`bgElevated` track, selected = `accent` fill + `ink` text). Note under the group: "Until you pick one, each setting follows your iPhone's region." The More row shows "km · °C". (Replaces the Units toggle above.)
+
 ### 7. Manage Run Types
 
 **Back link**: "‹ Back to settings"

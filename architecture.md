@@ -197,11 +197,22 @@ Supabase Postgres is the source of truth (`supabase/schema.sql`: `profiles`, `ru
 
 ### Profile (RA-11 / RA-10)
 
-`profiles` (one row per user, created by the signup trigger): `unit`, `first_name`, `last_name`, `dob`, `sex` (`female` / `male` / `undisclosed` = "Prefer not to say"), `height_cm`, `weight_kg`, `resting_hr`, `vo2max`, `hr_max`, `hr_max_manual`, `zone_method` / `lthr` / `zone_bounds` (RA-9, see HR zones), `insights_layout` (RA-29: `{hidden, order}` jsonb). Metric only until RA-6.
+`profiles` (one row per user, created by the signup trigger): `unit`, `first_name`, `last_name`, `dob`, `sex` (`female` / `male` / `undisclosed` = "Prefer not to say"), `height_cm`, `weight_kg`, `resting_hr`, `vo2max`, `hr_max`, `hr_max_manual`, `zone_method` / `lthr` / `zone_bounds` (RA-9, see HR zones), `insights_layout` (RA-29: `{hidden, order}` jsonb), plus the RA-6 preferences `unit` / `temp_unit` / `weight_unit` / `height_unit` / `week_start` (see Units). Height and weight are always stored in cm / kg.
 
 - **Form** (`app/personal-info.tsx`): required first name, last name, DOB (red `*`); the rest optional. Prefill per field: saved value → Apple Health (`readBodyData`) → sign-in name (`signInInfo`: `first_name`/`last_name` from signup or Apple, else the old `name` / Google `full_name` split at the first space).
 - **Shown** whenever `isComplete(profile)` is false (first name + last name + DOB). On a phone with no local profile row, `index` waits for one sync first, so a profile filled on another device skips the form.
 - **HRmax:** saved `hr_max` is either the user's own value (`hr_max_manual = true`) or the highest `max_hr` of all runs (never the 220 − age estimate). After each import a higher run raises it unless manual (`nextAutoHrMax`). Zones use `effectiveHrMax` = saved → highest from runs → 220 − age → 190.
+
+### Units + week start (RA-6)
+
+Spec `docs/superpowers/specs/2026-12-13-units-design.md`. **More → App → Preferences** (`app/preferences.tsx`): Distance km / mi, Temperature °C / °F, Weight kg / lb, Height cm / ft-in, Week starts Sunday / Monday.
+
+- **Storage never changes unit:** km, s/km, °C, kg, cm. Only display and input convert. Profile columns `unit`, `temp_unit` (`c`/`f`), `weight_unit` (`kg`/`lb`), `height_unit` (`cm`/`ftin`), `week_start` (0 = Sunday, 1 = Monday) are nullable: **null = the phone's region** (`Intl` locale → `regionDefaults()`; Israel → km, °C, kg, cm, Sunday). Tapping a value in Preferences saves it.
+- **Reading them:** `useUnits()` in React, `unitsNow()` elsewhere (`src/store/useProfileStore.ts`). Pure code (`src/utils/units.ts`, self-check `node src/utils/units.check.ts`; filters, search, sub-types, facts, insights, run insights, segFilter) takes the unit / week start as a parameter whose default is the old behaviour (km, °C, Monday).
+- **Week start everywhere:** Dashboard This week card + day letters, Insights weekly series + streak, Health weekly buckets + Workouts card (`weekOf` / `bucketKey` / `periodStart` / `rebucket`). The Health store reloads when the week start changes.
+- **Mile splits:** the import keeps Apple's mile chain of segment events as `runs.splits_mi` (`Split.km` = endpoint in km: 1.61, 3.22, …). One-off backfill `splits_mi_backfill_1` (writes only `splits_mi`, 3 tries). Screens use `splitsIn(run, unit)`: mile rows in mi mode, else km rows with /mi pace.
+- **Step names keep the planned unit:** a Watch plan distance goal carries `planned: { value, unit }` (Swift module returns `value` + `unit.symbol`; backfill `plan_backfill_6`, which keeps retrying while plans come back without a unit = old build). The Builder stores the unit the user typed the same way (1 mi saved as 1.61 km, same as the Watch). Names go through `stepName()` / `amount(step, unit)`: planned unit if present, else the user's setting. Pace and recorded distance always use the user's unit; the sub-type match key uses km only.
+- **Typed inputs** (Filters, Search incl. `mi` / `°F` suffixes, Builder, shoe limit, Edit run distance, Personal info lb / ft-in) convert to metric before saving; an untouched field keeps its stored value (no rounding drift).
 
 ### HR zones (RA-9)
 
