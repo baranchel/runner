@@ -19,6 +19,7 @@ export interface RunRow {
   min_hr: number | null
   elev_gain: number | null
   cadence: number | null
+  stride_m: number | null
   calories: number | null
   source: Run['source']
   notes: string | null
@@ -39,7 +40,7 @@ export function rowToRun(r: RunRow): Run {
   return {
     id: r.id, healthkitUuid: r.healthkit_uuid ?? '', typeId: r.type_id, name: r.name, date: r.date, startedAt: r.started_at ?? null,
     distanceKm: r.distance_km, timeSec: r.time_sec, avgHr: r.avg_hr, maxHr: r.max_hr, minHr: r.min_hr,
-    elevGain: r.elev_gain, cadence: r.cadence, calories: r.calories ?? null, source: r.source, notes: r.notes,
+    elevGain: r.elev_gain, cadence: r.cadence, strideM: r.stride_m ?? null, calories: r.calories ?? null, source: r.source, notes: r.notes,
     splits: r.splits, segments: r.segments, hrHist: r.hr_hist ?? null, hrCurve: r.hr_curve ?? null,
     needsType: (r.needs_type as unknown) === 1 || r.needs_type === true, weather: r.weather,
     shoeId: r.shoe_id ?? null,
@@ -54,7 +55,7 @@ export function runToRow(r: Run): RunRow {
   return {
     id: r.id, healthkit_uuid: r.healthkitUuid || null, type_id: r.typeId, name: r.name, date: r.date, started_at: r.startedAt,
     distance_km: r.distanceKm, time_sec: r.timeSec, avg_hr: r.avgHr, max_hr: r.maxHr, min_hr: r.minHr,
-    elev_gain: r.elevGain, cadence: r.cadence, calories: r.calories, source: r.source, notes: r.notes,
+    elev_gain: r.elevGain, cadence: r.cadence, stride_m: r.strideM, calories: r.calories, source: r.source, notes: r.notes,
     splits: r.splits, segments: r.segments, hr_hist: r.hrHist, hr_curve: r.hrCurve, needs_type: r.needsType, ...(r.shoeId ? { shoe_id: r.shoeId } : {}), weather: r.weather,
     edits: {},
   }

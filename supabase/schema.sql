@@ -65,6 +65,7 @@ create table public.runs (
   min_hr         double precision,
   elev_gain      double precision,
   cadence        double precision,
+  stride_m       double precision,
   calories       double precision,               -- active kcal from HealthKit (RA-3)
   source         text not null,
   notes          text,

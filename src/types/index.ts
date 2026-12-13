@@ -21,6 +21,8 @@ export interface Split {
   km: number       // 1, 2, … or partial endpoint e.g. 5.5
   timeSec: number  // time for that km (or partial km)
   avgHr: number | null
+  cadence?: number | null  // RA-43: steps/min in this split; absent on splits saved before RA-43 (backfill fills them)
+  strideM?: number | null  // RA-43: Apple's stride length (m), duration-weighted; null = not measured
 }
 
 /** RA-42: run structure. A sub-type is blocks; a block is reps × steps. Label + match key are computed. */
@@ -47,6 +49,7 @@ export interface Run {
   minHr: number | null          // lowest HR recorded
   elevGain: number | null
   cadence: number | null
+  strideM: number | null        // RA-43: Apple's stride length (m) for the run; null = not measured (pre-watchOS 9, no Watch)
   calories: number | null       // active kcal from HealthKit (RA-3); null for older rows
   source: 'apple_health' | 'strava' | 'garmin'
   notes: string | null
