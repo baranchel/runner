@@ -5,6 +5,10 @@ export interface RunType {
   defaultShoeId: string | null  // RA-8: shoe new runs of this type get
 }
 
+/** RA-6: a distance as the Watch plan (or the user, in the Builder) set it — names use this, figures use km. */
+export type PlanUnit = 'm' | 'km' | 'mi' | 'yd' | 'ft'
+export interface PlannedDist { value: number; unit: PlanUnit }
+
 export interface Segment {
   type: 'warmup' | 'rep' | 'rest' | 'main' | 'cooldown'
   label: string
@@ -14,7 +18,7 @@ export interface Segment {
   /** RA-40: the planned goal of a Watch workout step (from its WorkoutKit plan); absent = no plan / open goal.
    *  block = [blockIndex, iteration, iterations, stepsPerIteration]; kind = the plan step's purpose
    *  (absent on runs saved before effort levels, until the plan backfill rewrites them). */
-  goal?: { km?: number; sec?: number; paceSec?: number; effort: Effort; kind?: 'work' | 'recovery'; block: [number, number, number, number] }
+  goal?: { km?: number; sec?: number; paceSec?: number; effort: Effort; kind?: 'work' | 'recovery'; block: [number, number, number, number]; planned?: PlannedDist }
 }
 
 export interface Split {
@@ -27,7 +31,7 @@ export interface Split {
 
 /** RA-42: run structure. A sub-type is blocks; a block is reps × steps. Label + match key are computed. */
 export type Effort = 'work' | 'fast' | 'steady' | 'easy' | 'rest'  // work = a work step with no intensity (default; F/S/E only on Fartlek or set by hand)
-export interface SubStep { km?: number; sec?: number; effort: Effort; paceSec?: number }  // exactly one of km / sec; paceSec = target s/km
+export interface SubStep { km?: number; sec?: number; effort: Effort; paceSec?: number; planned?: PlannedDist }  // exactly one of km / sec; paceSec = target s/km
 export interface SubBlock { reps: number; steps: SubStep[] }
 export interface SubType { blocks: SubBlock[] }  // blocks: [] = the user chose "None"
 
@@ -55,6 +59,7 @@ export interface Run {
   notes: string | null
   segments: Segment[] | null
   splits: Split[]
+  splitsMi: Split[] | null  // RA-6: Apple's mile splits (km = endpoint in km); null = not read yet
   weather: { tempC: number; humidity: number } | null
   hrHist: Record<string, number> | null  // seconds at each bpm (rounded); zones are computed from it (RA-9)
   hrCurve: [number, number][] | null    // HR chart: [min, max] bpm per 1/80 of active time; null = no HR recorded

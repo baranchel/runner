@@ -6,6 +6,7 @@ import {
   type Bucket, type HrEvent, type MetricData, type Point,
 } from '../insights/summary'
 import { isoDate } from '../utils/profile'
+import type { WeekStart } from '../utils/units'
 import { seconds } from './mapWorkout'
 import { hk } from './native'
 
@@ -19,7 +20,7 @@ const EVENT_TYPE: Record<string, HrEvent['type']> = {
 const STOOD = 0  // HKCategoryValueAppleStandHour.stood
 
 /** One metric from `from` (bucket-aligned: periodStart) until now, in `bucket` steps. */
-export async function readMetric(metric: Metric, from: Date, bucket: Bucket): Promise<MetricData> {
+export async function readMetric(metric: Metric, from: Date, bucket: Bucket, ws: WeekStart = 1): Promise<MetricData> {
   const m = await hk()
   if (!m) return EMPTY
   const filter = { date: { startDate: from, endDate: new Date() } }
@@ -32,7 +33,7 @@ export async function readMetric(metric: Metric, from: Date, bucket: Bucket): Pr
         if (metric.hk[0].startsWith('HKCategory')) {  // stand hours: one sample per hour, value stood/idle
           const ss = await m.queryCategorySamples(metric.hk[0] as never, range)
           const daily = rebucket(ss.filter(s => (s.value as number) === STOOD).map(s => ({ date: isoDate(s.startDate), value: 1 })), 'day', 'sum')
-          return { points: rebucket(daily, bucket, 'sum') }
+          return { points: rebucket(daily, bucket, 'sum', ws) }
         }
         const rs = await m.queryStatisticsCollectionForQuantity(
           metric.hk[0] as never,
@@ -55,7 +56,7 @@ export async function readMetric(metric: Metric, from: Date, bucket: Bucket): Pr
           source: s.sourceRevision.source.bundleIdentifier,
           isWatch: s.sourceRevision.productType?.startsWith('Watch') ?? false,
         })))
-        return { nights, points: rebucket(nights.map(n => ({ date: n.date, value: n.asleep / 3600 })), bucket, 'avg') }
+        return { nights, points: rebucket(nights.map(n => ({ date: n.date, value: n.asleep / 3600 })), bucket, 'avg', ws) }
       }
       case 'events': {
         const lists = await Promise.all(metric.hk.map(id =>
@@ -65,16 +66,16 @@ export async function readMetric(metric: Metric, from: Date, bucket: Bucket): Pr
         return { points: [], events: lists.flat().sort((a, b) => a.start.getTime() - b.start.getTime()) }
       }
       case 'workouts': {
-        const ws = await m.queryWorkoutSamples(range as never)
-        const weeks = workoutWeeks(ws
+        const samples = await m.queryWorkoutSamples(range as never)
+        const weeks = workoutWeeks(samples
           .filter(w => w.workoutActivityType !== m.WorkoutActivityType.running)
           .map(w => ({
             start: w.startDate,
             seconds: seconds(w.duration as never),  // real duration, paused time excluded
             type: activityName(m.WorkoutActivityType[w.workoutActivityType] ?? 'other'),
-          })))
+          })), ws)
         const hours = weeks.map(w => ({ date: w.date, value: w.seconds / 3600 }))
-        return { weeks, points: rebucket(hours, bucket === 'day' ? 'week' : bucket, 'sum') }  // never finer than a week
+        return { weeks, points: rebucket(hours, bucket === 'day' ? 'week' : bucket, 'sum', ws) }  // never finer than a week
       }
     }
   } catch (e) {

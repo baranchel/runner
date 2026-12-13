@@ -60,7 +60,7 @@ Palette comes from the Strides Figma file (dark): https://www.figma.com/design/w
 
 ## Conventions
 
-- All monetary/distance/pace display respects `user.unit` ('km' | 'mi') (screens hardcode `'km'` until RA-6 adds the setting; the cloud `profiles.unit` column exists).
+- Units (RA-6): storage is always km / s/km / °C / kg / cm. Every distance, pace, temperature, weight, height and week shown or typed goes through the user's units from `useUnits()` (`unitsNow()` outside React, `src/store/useProfileStore.ts`; null = phone region). Pure modules take the unit / week start as a parameter (`src/utils/units.ts`, self-check `node src/utils/units.check.ts`). A Watch / Builder step's name keeps its planned unit (`stepName()`, `amount()`); its pace and distance use the user's. See `architecture.md` → Units.
 - Pace display: `fmtPace(secPerKm)` from `src/utils/format.ts`. A Watch plan step's distance / time / pace on screen always goes through `shownStep()` / `shownPace()` (`src/utils/step.ts`, self-check `node src/utils/step.check.ts`): a reached goal shows as planned, like Fitness.
 - Charts draw real stored data only, never generated series. The HR chart = `run.hrCurve` (80 × [min, max] bpm, built at import); no curve → no HR chart.
 - Run type colors: `oklch(0.66 0.17 <hue>)` where hue comes from `RunType.hue`.
@@ -71,7 +71,7 @@ Palette comes from the Strides Figma file (dark): https://www.figma.com/design/w
 
 Claude may run `git add` / `git commit` itself (Bar, 2026-12-13); no other git command changes anything without Bar asking (no push, checkout, merge, rebase, reset, `--amend`). Read-only commands (`status`, `diff`, `log`) are fine.
 
-When Bar says the work is ready to commit: split the changes into several commits by subject (data/schema, logic, screens, docs…), never one big commit. **First show Bar each commit's files and message and wait for his OK**, then commit. Commit messages never get a `Co-Authored-By` line or any other AI attribution (also not in PR descriptions). **Push only when Bar says so**. Branches reach `main` through a GitHub PR, never a local merge. With the push, always write the PR description too (title + body: what changed and why, anything Bar must do such as migrations, how it was tested), ready to paste into GitHub.
+When Bar says the work is ready to commit: split the changes into several commits by subject (data/schema, logic, screens, docs…), never one big commit. **First show Bar each commit's files and message and wait for his OK**, then commit. Commit messages never get a `Co-Authored-By` line or any other AI attribution (also not in PR descriptions). **Push only when Bar says so**. Branches reach `main` through a GitHub PR, never a local merge. The PR description is the **last** step: Bar merges right after it, so docs / `docs/HANDOFF.md` (task written as merged) / Jira are finished and committed before it. With the push, always write the PR description too (title + body: what changed and why, anything Bar must do such as migrations, how it was tested), ready to paste into GitHub.
 
 ## Branch-per-task rule
 

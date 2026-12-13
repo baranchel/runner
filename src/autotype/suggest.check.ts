@@ -15,7 +15,7 @@ let n = 0
 const base: Run = {
   id: 'x', healthkitUuid: 'x', typeId: null, name: 'Run', date: '2026-11-20', startedAt: null,
   distanceKm: 8, timeSec: 2840, avgHr: 142, maxHr: null, minHr: null, elevGain: null, cadence: null, strideM: null,
-  calories: null, source: 'apple_health', notes: null, segments: null, splits: [], weather: null,
+  calories: null, source: 'apple_health', notes: null, segments: null, splits: [], splitsMi: null, weather: null,
   hrHist: null, hrCurve: null, needsType: true, shoeId: null, subType: null,
 }
 const run = (o: Partial<Run>): Run => ({ ...base, id: `r${++n}`, ...o })

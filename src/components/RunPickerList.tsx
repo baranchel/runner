@@ -6,13 +6,13 @@ import { useRunTypeStore, useTypeMap } from '../store/useRunTypeStore'
 import type { Run } from '../types'
 import { fmtDistance, fmtDuration } from '../utils/format'
 import { buttons, colors, fonts, runTypeColor, zoneColor } from '../utils/tokens'
-import { useZoneStarts } from '../store/useProfileStore'
+import { useUnits, useZoneStarts } from '../store/useProfileStore'
+import type { DistUnit } from '../utils/units'
 import { sumZoneTimes, topZones, type HrHist } from '../utils/zones'
 
 // Shared month-grouped run list pieces — used by All runs and the compare run picker.
 
 // ponytail: hardcoded until useUserStore lands; replace with store selector
-const UNIT: 'km' | 'mi' = 'km'
 
 const MONTH_NAMES = ['January','February','March','April','May','June',
   'July','August','September','October','November','December']
@@ -82,8 +82,8 @@ export function buildSections(runs: Run[], keep: ((r: Run) => boolean) | null, s
   return sections
 }
 
-function fmtStats(stats: SectionStats): string {
-  return `${stats.runCount} runs · ${fmtDistance(stats.totalDistanceKm, UNIT)} · ${fmtDuration(stats.totalTimeSec)}`
+function fmtStats(stats: SectionStats, u: DistUnit): string {
+  return `${stats.runCount} runs · ${fmtDistance(stats.totalDistanceKm, u)} · ${fmtDuration(stats.totalTimeSec)}`
 }
 
 export type Badge = { name: string; color: string }
@@ -96,19 +96,20 @@ export function typeBadge(typeId: string | null, typeMap: Record<string, { name:
 
 export function MonthHeader({ section, badge }: { section: RunSection; badge: Badge | null }) {
   const starts = useZoneStarts()
+  const { dist } = useUnits()
   const zsec = sumZoneTimes(section.zoneHists, starts)
   const top = zsec ? topZones(zsec) : []
   return (
     <View style={s.monthHeader}>
       <View style={s.rowBetween}>
         <Text style={s.monthTitle}>{section.title}</Text>
-        <Text style={s.monthStats}>{fmtStats(section.allStats)}</Text>
+        <Text style={s.monthStats}>{fmtStats(section.allStats, dist)}</Text>
       </View>
       {section.filteredStats && badge && (
         <View style={s.filteredRow}>
           <View style={[s.dot, { backgroundColor: badge.color }]} />
           <Text style={[s.filteredLabel, { color: badge.color }]}>{badge.name}</Text>
-          <Text style={s.monthStats}>{fmtStats(section.filteredStats)}</Text>
+          <Text style={s.monthStats}>{fmtStats(section.filteredStats, dist)}</Text>
         </View>
       )}
       {top.length > 0 && (
@@ -171,6 +172,7 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null)
   const runs = useRunStore(s => s.runs)
   const typeMap = useTypeMap()
+  const units = useUnits()
   const sections = buildSections(runs, selectedTypeId ? r => matchesType(r, selectedTypeId) : null)
 
   return (
@@ -181,14 +183,14 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
       <SectionList
         sections={sections}
         keyExtractor={run => run.id}
-        extraData={disabledIds}
+        extraData={[disabledIds, units.dist]}
         stickySectionHeadersEnabled
         renderSectionHeader={({ section }) => (
           <MonthHeader section={section as RunSection} badge={typeBadge(selectedTypeId, typeMap)} />
         )}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
         renderItem={({ item }) => (
-          <RunCard run={item} unit={UNIT} onPress={() => onPressRun(item)} disabled={disabledIds.includes(item.id)} />
+          <RunCard run={item} unit={units.dist} onPress={() => onPressRun(item)} disabled={disabledIds.includes(item.id)} />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         contentContainerStyle={s.listContent}

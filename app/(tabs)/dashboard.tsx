@@ -4,24 +4,24 @@ import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { RunCard } from '../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../src/components/RunPickerList'
-import { useZoneStarts } from '../../src/store/useProfileStore'
+import { useUnits, useZoneStarts } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { suggestType } from '../../src/autotype/suggest'
-import { cardLevel, displayName, shoeDistance } from '../../src/shoes/shoes'
+import { cardLevel, displayName, shoeDistance, shoeKmText } from '../../src/shoes/shoes'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { blockLabels, defaultFor, detect, isFartlek, label, subProblem } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../src/utils/stats'
+import { daysIntoWeek, type DistUnit, type WeekStart } from '../../src/utils/units'
 import { colors, fonts, spacing, buttons, runTypeColor, zoneColor } from '../../src/utils/tokens'
 import { sumZoneTimes, zonePcts } from '../../src/utils/zones'
 
 // ─── Module-level constants ───────────────────────────────────────────────────
 
 const TODAY = new Date()
-const UNIT: 'km' | 'mi' = 'km'
 
 // Local-date ISO (toISOString would shift to UTC)
 const iso = (d: Date) =>
@@ -29,13 +29,13 @@ const iso = (d: Date) =>
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 
 // Split "24.8 km" into ["24.8", "km"] so the number and unit can be styled apart
-const splitDist = (km: number) => fmtDistance(km, UNIT).split(' ')
+const splitDist = (km: number, u: DistUnit) => fmtDistance(km, u).split(' ')
 
-// ─── Week stats (calendar week, Mon–Sun) ──────────────────────────────────────
+// ─── Week stats (calendar week, from the user's first weekday) ──────────────────────────────────────
 
-function getWeek(runs: Run[], today: Date) {
-  const monday = addDays(today, -((today.getDay() + 6) % 7))
-  const days = Array.from({ length: 7 }, (_, i) => iso(addDays(monday, i)))
+function getWeek(runs: Run[], today: Date, ws: WeekStart) {
+  const first = addDays(today, -daysIntoWeek(today, ws))
+  const days = Array.from({ length: 7 }, (_, i) => iso(addDays(first, i)))
   const inRange = (from: string, to: string) => runs.filter(r => r.date >= from && r.date <= to)
 
   const week = inRange(days[0], days[6])
@@ -43,7 +43,7 @@ function getWeek(runs: Run[], today: Date) {
   const dist = week.reduce((s, r) => s + r.distanceKm, 0)
   const time = week.reduce((s, r) => s + r.timeSec, 0)
   // Last week up to the same weekday, so mid-week isn't compared against a full week
-  const lastDist = inRange(iso(addDays(monday, -7)), iso(addDays(today, -7))).reduce((s, r) => s + r.distanceKm, 0)
+  const lastDist = inRange(iso(addDays(first, -7)), iso(addDays(today, -7))).reduce((s, r) => s + r.distanceKm, 0)
 
   return {
     days, dayKm, dist, time,
@@ -53,14 +53,16 @@ function getWeek(runs: Run[], today: Date) {
   }
 }
 
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+const DAY_LETTERS = (ws: WeekStart) => (ws === 0 ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
 const TRACK_H = 64
 
 function WeekCard() {
   const runs = useRunStore(s => s.runs)
-  const w = getWeek(runs, TODAY)
+  const units = useUnits()
+  const { weekStart } = units
+  const w = getWeek(runs, TODAY, weekStart)
   const max = Math.max(...w.dayKm)
-  const [num, unit] = splitDist(w.dist)
+  const [num, unit] = splitDist(w.dist, units.dist)
 
   return (
     <View style={s.weekCard}>
@@ -92,7 +94,7 @@ function WeekCard() {
                   <View style={[s.bar, { height: TRACK_H * km / max }, isMax && { backgroundColor: colors.lime }]} />
                 )}
               </View>
-              <Text style={[s.barLabel, isMax && { color: colors.ink }]}>{DAY_LETTERS[i]}</Text>
+              <Text style={[s.barLabel, isMax && { color: colors.ink }]}>{DAY_LETTERS(weekStart)[i]}</Text>
             </View>
           )
         })}
@@ -102,7 +104,7 @@ function WeekCard() {
       <View style={s.weekFooter}>
         <Text style={s.footerStrong}>{w.runCount} runs</Text>
         <Text style={s.footerText}>{fmtDuration(w.time)}</Text>
-        <Text style={s.footerText}>{w.pace > 0 ? fmtPace(w.pace, UNIT) : '—'} avg. pace</Text>
+        <Text style={s.footerText}>{w.pace > 0 ? fmtPace(w.pace, units.dist) : '—'} avg. pace</Text>
       </View>
     </View>
   )
@@ -163,6 +165,7 @@ function ThirtyDayCard() {
   const runs = useRunStore(s => s.runs)
   const [zoneType, setZoneType] = useState<string | null>(null)  // null = All types; resets on app restart
   const starts = useZoneStarts()
+  const { dist: du } = useUnits()
   const zoneRuns = inLast30Days(runs, TODAY).filter(r => !zoneType || matchesType(r, zoneType))
   const zoneSec = sumZoneTimes(zoneRuns.map(r => r.hrHist), starts)
   const { current: c, previous: p } = getPeriodStats(runs, TODAY)
@@ -175,10 +178,10 @@ function ThirtyDayCard() {
       ...d(deltaDir(c.totalTimeSec, p.totalTimeSec), fmtDelta(c.totalTimeSec, p.totalTimeSec, fmtDuration)) },
     { label: 'Runs', value: String(c.runCount),
       ...d(deltaDir(c.runCount, p.runCount, false, true), fmtDelta(c.runCount, p.runCount, n => String(Math.round(n)))) },
-    { label: 'Avg pace', value: c.avgPaceSecPerKm > 0 ? fmtPace(c.avgPaceSecPerKm, UNIT) : '—',
-      ...d(paceDir, `${paceDir === 'up' ? 'Faster' : 'Slower'} ${fmtPaceDelta(c.avgPaceSecPerKm, p.avgPaceSecPerKm, UNIT)}`) },
-    { label: 'Avg distance', value: fmtDistance(c.avgDistanceKm, UNIT),
-      ...d(deltaDir(c.avgDistanceKm, p.avgDistanceKm), fmtDelta(c.avgDistanceKm, p.avgDistanceKm, n => fmtDistance(n, UNIT))) },
+    { label: 'Avg pace', value: c.avgPaceSecPerKm > 0 ? fmtPace(c.avgPaceSecPerKm, du) : '—',
+      ...d(paceDir, `${paceDir === 'up' ? 'Faster' : 'Slower'} ${fmtPaceDelta(c.avgPaceSecPerKm, p.avgPaceSecPerKm, du)}`) },
+    { label: 'Avg distance', value: fmtDistance(c.avgDistanceKm, du),
+      ...d(deltaDir(c.avgDistanceKm, p.avgDistanceKm), fmtDelta(c.avgDistanceKm, p.avgDistanceKm, n => fmtDistance(n, du))) },
     { label: 'Avg time', value: fmtDuration(c.avgTimeSec),
       ...d(deltaDir(c.avgTimeSec, p.avgTimeSec), fmtDelta(c.avgTimeSec, p.avgTimeSec, fmtDuration)) },
   ]
@@ -192,8 +195,8 @@ function ThirtyDayCard() {
       <Text style={s.limeEyebrow}>LAST 30 DAYS</Text>
       <View style={s.limeHero}>
         <View>
-          <Text style={s.limeValue}>{fmtDistance(c.totalDistanceKm, UNIT)}</Text>
-          {hasPrev && <Text style={s.limeSub}>vs. {fmtDistance(p.totalDistanceKm, UNIT)} prev 30 days</Text>}
+          <Text style={s.limeValue}>{fmtDistance(c.totalDistanceKm, du)}</Text>
+          {hasPrev && <Text style={s.limeSub}>vs. {fmtDistance(p.totalDistanceKm, du)} prev 30 days</Text>}
         </View>
         {distPct != null && (
           <View style={s.limeRight}>
@@ -236,6 +239,7 @@ function ThirtyDayCard() {
 
 function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
   const recent = useRunStore(s => s.runs).slice(0, 4)  // store is newest first
+  const { dist } = useUnits()
   return (
     <View style={{ gap: 11 }}>
       <View style={s.rowBetween}>
@@ -248,7 +252,7 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
       </View>
       {recent.length === 0
         ? <Text style={s.emptyRuns}>Your first run from Apple Health will show up here.</Text>
-        : recent.map(run => <RunCard key={run.id} run={run} unit={UNIT} />)}
+        : recent.map(run => <RunCard key={run.id} run={run} unit={dist} />)}
     </View>
   )
 }
@@ -263,6 +267,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const setType = useRunStore(s => s.setType)
   const setSubType = useRunStore(s => s.setSubType)
   const eff = useEffectiveSubTypes()
+  const { dist: du } = useUnits()
   // RA-42 step 2: the run whose type was just chosen. Screen state only: leaving keeps the detected sub-type.
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const waiting = runs.filter(r => r.needsType)  // store is newest first
@@ -274,20 +279,20 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
     if (!run || !suggestion) return null
     const fartlek = isFartlek(types.find(t => t.id === suggestion.typeId)?.name)
     const sub = detect({ ...run, typeId: suggestion.typeId }, defaultFor(runs, suggestion.typeId), fartlek)
-    return sub && label(sub) && !subProblem(sub) ? sub : null
-  }, [run, runs, suggestion, types])
+    return sub && label(sub, du) && !subProblem(sub) ? sub : null
+  }, [run, runs, suggestion, types, du])
   // A run with no sub-type step goes straight to the next waiting run, whose Confirm sits in the same place:
   // a quick double tap must not type that run unseen.
   const lastChoice = useRef(0)
 
   const confirmRun = confirmId ? runs.find(r => r.id === confirmId) : undefined
   const sub = confirmRun ? eff[confirmRun.id] ?? null : null
-  if (confirmRun && label(sub) && sub && !subProblem(sub)) {
+  if (confirmRun && label(sub, du) && sub && !subProblem(sub)) {
     return (
       <View style={s.newRun}>
         <Text style={s.newRunKicker}>NEW RUN · SUB-TYPE</Text>
         <Text style={s.newRunName} numberOfLines={1}>{confirmRun.name}</Text>
-        <Text style={s.newRunSub}>{label(sub)}</Text>
+        <Text style={s.newRunSub}>{label(sub, du)}</Text>
         <View style={s.newRunActions}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity style={s.newRunBtn} onPress={() => { setSubType(confirmRun.id, sub); setConfirmId(null) }}>
@@ -328,7 +333,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
     setType([run.id], typeId)
     router.push(`/run/${run.id}/sub-type`)
   }
-  const lines = blockLabels(blocks)
+  const lines = blockLabels(blocks, du)
   return (
     <TouchableOpacity style={s.newRun} activeOpacity={0.8} onPress={() => router.push(`/run/${run.id}`)}>
       <View style={s.newRunKickerRow}>
@@ -336,7 +341,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
         {waiting.length > 1 && <Text style={s.newRunBadge}>1 of {waiting.length}</Text>}
       </View>
       <Text style={s.newRunName} numberOfLines={1}>{run.name}</Text>
-      <Text style={s.newRunMeta}>{fmtDate(run.date)} · {fmtDistance(run.distanceKm, UNIT)} · {fmtDuration(run.timeSec)}</Text>
+      <Text style={s.newRunMeta}>{fmtDate(run.date)} · {fmtDistance(run.distanceKm, du)} · {fmtDuration(run.timeSec)}</Text>
       {suggested && suggestion && (
         <>
           <View style={s.newRunTypeRow}>
@@ -387,6 +392,7 @@ function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
   const shoes = useShoeStore(s => s.shoes)
   const runs = useRunStore(s => s.runs)
   const { update, retire } = useShoeStore.getState()
+  const { dist: du } = useUnits()
   return (
     <>
       {shoes.map(shoe => {
@@ -405,7 +411,7 @@ function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
               </TouchableOpacity>
             </View>
             <Text style={s.shoeAlertText}>
-              {Math.round(dist)} / {Math.round(shoe.limit_km)} km · Time to get a new pair.{' '}
+              {shoeKmText(dist, shoe.limit_km, du)} · Time to get a new pair.{' '}
               <Text style={s.shoeAlertLink} onPress={() =>
                 Alert.alert(`Retire ${displayName(shoe)}?`, 'It keeps its runs and moves to the Retired list.', [
                   { text: 'Cancel', style: 'cancel' },

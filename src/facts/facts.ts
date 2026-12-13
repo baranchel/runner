@@ -3,6 +3,7 @@
 import type { Run } from '../types/index.ts'
 import { zoneTimes, type Starts, type ZoneSeconds } from '../utils/zones.ts'
 import { addDays, bucketKey, type Point } from '../insights/summary.ts'
+import type { WeekStart } from '../utils/units.ts'
 
 export interface RunFacts {
   id: string
@@ -45,23 +46,23 @@ export function inDays<T extends { date: string }>(xs: readonly T[], today: stri
 }
 export const oldest = (xs: readonly { date: string }[]): string => xs.reduce((m, x) => (x.date < m ? x.date : m), '9999-12-31')
 
-/** Start dates of the last `count` buckets (week = Monday, month = 1st), ascending, ending with today's bucket. */
-export function bucketsBack(today: string, b: 'week' | 'month', count: number): string[] {
+/** Start dates of the last `count` buckets (week = the user's first weekday, month = 1st), ascending, ending with today's bucket. */
+export function bucketsBack(today: string, b: 'week' | 'month', count: number, ws: WeekStart = 1): string[] {
   const out: string[] = []
-  let k = bucketKey(today, b)
+  let k = bucketKey(today, b, ws)
   for (let i = 0; i < count; i++) {
     out.unshift(k)
-    k = b === 'week' ? addDays(k, -7) : bucketKey(addDays(k, -1), 'month')
+    k = b === 'week' ? addDays(k, -7) : bucketKey(addDays(k, -1), 'month', ws)
   }
   return out
 }
 
 /** One point per bucket of bucketsBack(); fn gets that bucket's runs (maybe none); a null result drops the bucket. */
 export function series(fs: readonly RunFacts[], today: string, b: 'week' | 'month', count: number,
-  fn: (fs: RunFacts[]) => number | null): Point[] {
-  const keys = bucketsBack(today, b, count)
+  fn: (fs: RunFacts[]) => number | null, ws: WeekStart = 1): Point[] {
+  const keys = bucketsBack(today, b, count, ws)
   const by = new Map(keys.map(k => [k, [] as RunFacts[]]))
-  for (const f of fs) if (f.date >= keys[0]) by.get(bucketKey(f.date, b))?.push(f)
+  for (const f of fs) if (f.date >= keys[0]) by.get(bucketKey(f.date, b, ws))?.push(f)
   return keys.flatMap(k => { const v = fn(by.get(k)!); return v == null ? [] : [{ date: k, value: v }] })
 }
 

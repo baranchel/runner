@@ -7,18 +7,23 @@ import DateTimePicker from '@react-native-community/datetimepicker'
 import { signInInfo } from '../src/api/auth'
 import { readBodyData } from '../src/healthkit/bodyData'
 import { useAuthStore } from '../src/store/useAuthStore'
-import { useProfileStore } from '../src/store/useProfileStore'
+import { useProfileStore, useUnits } from '../src/store/useProfileStore'
 import { useRunStore } from '../src/store/useRunStore'
 import { autoHrMax, estimateHrMax, isoDate, parseNum, type Sex } from '../src/utils/profile'
 import { buttons, colors, fonts } from '../src/utils/tokens'
+import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '../src/utils/units'
 
-// RA-11 onboarding (after Health) and RA-10 edit from Settings (?mode=edit). Units: cm/kg until RA-6.
+// RA-11 onboarding (after Health) and RA-10 edit from Settings (?mode=edit). RA-6: height / weight are typed in the user's units, saved as cm / kg.
 const SEX_OPTIONS: { value: Sex; label: string }[] = [
   { value: 'male', label: 'Male' },
   { value: 'female', label: 'Female' },
   { value: 'undisclosed', label: 'Prefer not to say' },
 ]
 const str = (n: number | null | undefined) => (n == null ? '' : String(n))
+// RA-6: the boxes show the stored cm / kg in the user's unit; a box nobody touched never rewrites the stored value (180 cm → 5′11″ → 180.34 cm)
+const ftText = (cm: number | null | undefined) => (cm == null ? '' : String(cmToFtIn(cm).ft))
+const inText = (cm: number | null | undefined) => (cm == null ? '' : String(cmToFtIn(cm).in))
+const lbText = (kg: number | null | undefined) => (kg == null ? '' : String(+kgToLb(kg).toFixed(1)))
 const toDate = (iso: string) => new Date(`${iso}T00:00:00`)  // local midnight
 
 export default function PersonalInfo() {
@@ -28,13 +33,17 @@ export default function PersonalInfo() {
   const runs = useRunStore(s => s.runs)
   const saved = useProfileStore.getState().profile  // initial values only
   const info = session ? signInInfo(session) : null
+  const units = useUnits()
+  const ftin = units.height === 'ftin', lb = units.weight === 'lb'
 
   const [first,  setFirst]  = useState(saved?.first_name ?? info?.firstName ?? '')
   const [last,   setLast]   = useState(saved?.last_name ?? info?.lastName ?? '')
   const [dob,    setDob]    = useState<string | null>(saved?.dob ?? null)
   const [sex,    setSex]    = useState<Sex | null>(saved?.sex ?? null)
-  const [height, setHeight] = useState(str(saved?.height_cm))
-  const [weight, setWeight] = useState(str(saved?.weight_kg))
+  const [height, setHeight] = useState(ftin ? ftText(saved?.height_cm) : str(saved?.height_cm))  // cm, or feet
+  const [heightIn, setHeightIn] = useState(ftin ? inText(saved?.height_cm) : '')
+  const [weight, setWeight] = useState(lb ? lbText(saved?.weight_kg) : str(saved?.weight_kg))
+  const [start] = useState({ height, heightIn, weight })  // what the boxes showed on open
   const [restHr, setRestHr] = useState(str(saved?.resting_hr))
   const [vo2,    setVo2]    = useState(str(saved?.vo2max))
   const [hrText, setHrText] = useState(saved?.hr_max_manual ? str(saved.hr_max) : '')  // '' = auto
@@ -48,8 +57,9 @@ export default function PersonalInfo() {
       if (!alive) return
       setDob(v => v ?? h.dob)
       setSex(v => v ?? (h.sex === 'other' ? null : h.sex))
-      setHeight(v => v || str(h.heightCm))
-      setWeight(v => v || str(h.weightKg))
+      if (ftin) { setHeight(v => v || ftText(h.heightCm)); setHeightIn(v => v || inText(h.heightCm)) }
+      else setHeight(v => v || str(h.heightCm))
+      setWeight(v => v || (lb ? lbText(h.weightKg) : str(h.weightKg)))
       setRestHr(v => v || str(h.restingHr))
       setVo2(v => v || str(h.vo2max))
     })
@@ -60,8 +70,21 @@ export default function PersonalInfo() {
   const autoHr = fromRuns ?? estimateHrMax(dob, new Date())
   const hrNote = hrText ? null : fromRuns != null ? 'From your runs' : autoHr != null ? 'Estimated: 220 − age' : null
 
+  // ft + in → cm: empty both = none, empty one = 0, anything else not a number ≥ 0 (or all zero) = invalid
+  const heightCm = (): number | null | undefined => {
+    if (!ftin) return parseNum(height)
+    if (height === start.height && heightIn === start.heightIn) return saved?.height_cm ?? null
+    if (height.trim() === '' && heightIn.trim() === '') return null
+    const ft = height.trim() === '' ? 0 : Number(height.replace(',', '.')), inch = heightIn.trim() === '' ? 0 : Number(heightIn.replace(',', '.'))
+    return Number.isFinite(ft) && Number.isFinite(inch) && ft >= 0 && inch >= 0 && ft * 12 + inch > 0 ? Math.round(ftInToCm(ft, inch)) : undefined
+  }
+  const weightKg = (): number | null | undefined => {
+    const n = parseNum(weight)
+    if (!lb || !n) return n
+    return weight === start.weight ? saved?.weight_kg ?? lbToKg(n) : Math.round(lbToKg(n) * 10) / 10
+  }
   const nums = {
-    height_cm: parseNum(height), weight_kg: parseNum(weight), resting_hr: parseNum(restHr),
+    height_cm: heightCm(), weight_kg: weightKg(), resting_hr: parseNum(restHr),
     vo2max: parseNum(vo2), hr_max: parseNum(hrText),
   }
   const numsValid = Object.values(nums).every(v => v !== undefined)
@@ -142,8 +165,9 @@ export default function PersonalInfo() {
           )}
         </View>
 
-        <NumField label="Height" unit="cm" value={height} onChange={setHeight} />
-        <NumField label="Weight" unit="kg" value={weight} onChange={setWeight} decimal />
+        <NumField label="Height" unit={ftin ? 'ft' : 'cm'} value={height} onChange={setHeight}
+          second={ftin ? { value: heightIn, onChange: setHeightIn, unit: 'in' } : undefined} />
+        <NumField label="Weight" unit={units.weight} value={weight} onChange={setWeight} decimal />
         <NumField label="Resting HR" unit="bpm" value={restHr} onChange={setRestHr} />
         <NumField label="VO2max (if known)" unit="ml/kg/min" value={vo2} onChange={setVo2} decimal />
         <NumField label="HRmax" unit="bpm" value={hrText} onChange={setHrText}
@@ -174,18 +198,23 @@ function Label({ text, required }: { text: string; required?: boolean }) {
   )
 }
 
-function NumField({ label, unit, value, onChange, decimal, placeholder, note }: {
+function NumField({ label, unit, value, onChange, decimal, placeholder, note, second }: {
   label: string; unit: string; value: string; onChange: (t: string) => void
   decimal?: boolean; placeholder?: string; note?: string | null
+  second?: { value: string; onChange: (t: string) => void; unit: string }  // ft + in: two boxes side by side
 }) {
   return (
     <View style={s.field}>
       <Label text={label} />
-      <View style={s.inputWrap}>
-        <TextInput style={s.inputFlex} value={value} onChangeText={onChange}
-          keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
-          placeholder={placeholder} placeholderTextColor={colors.textGhost} />
-        <Text style={s.unit}>{unit}</Text>
+      <View style={second ? s.nameRow : undefined}>
+        {[{ value, onChange, unit }, ...(second ? [second] : [])].map(f => (
+          <View key={f.unit} style={[s.inputWrap, second && s.flex]}>
+            <TextInput style={s.inputFlex} value={f.value} onChangeText={f.onChange}
+              keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+              placeholder={placeholder} placeholderTextColor={colors.textGhost} />
+            <Text style={s.unit}>{f.unit}</Text>
+          </View>
+        ))}
       </View>
       {note && <Text style={s.note}>{note}</Text>}
     </View>

@@ -3,6 +3,7 @@
 import type { Effort, Segment, SubType } from '../types/index.ts'
 import { amount } from '../subtypes/subtypes.ts'
 import { shownStep } from './step.ts'
+import type { DistUnit } from './units.ts'
 
 export type Kind = 'work' | 'recovery' | 'warmup' | 'cooldown'
 export const KINDS: Kind[] = ['work', 'recovery', 'warmup', 'cooldown']
@@ -16,7 +17,8 @@ export const kindOf = (s: Segment): Kind =>
   : s.goal?.kind ? s.goal.kind
   : s.type === 'rest' ? 'recovery' : 'work'
 
-const amountOf = (s: Segment) => (s.goal && (s.goal.km != null || s.goal.sec != null) ? amount({ ...s.goal }) : null)
+// the pill text; a step the Watch plan set in metres keeps "800 m" in mi mode (goal.planned), others follow the user's unit
+const amountOf = (s: Segment, u: DistUnit) => (s.goal && (s.goal.km != null || s.goal.sec != null) ? amount({ ...s.goal }, u) : null)
 const distinct = <T,>(xs: (T | null)[]) => [...new Set(xs.filter((x): x is T => x != null))]
 const twoPlus = <T,>(xs: T[]) => (xs.length >= 2 ? xs : [])
 
@@ -36,20 +38,20 @@ export function userEfforts(segs: Segment[], saved: SubType | null): (Effort | n
 export const kindsIn = (segs: Segment[]): Kind[] => twoPlus(KINDS.filter(k => segs.some(s => kindOf(s) === k)))
 
 /** Work sub-filter pills: planned amounts (first-seen order) and efforts; a group needs 2+ values. */
-export function workOptions(segs: Segment[], efforts: (Effort | null)[]): { amounts: string[]; efforts: Effort[] } {
+export function workOptions(segs: Segment[], efforts: (Effort | null)[], u: DistUnit = 'km'): { amounts: string[]; efforts: Effort[] } {
   const isWork = (i: number) => kindOf(segs[i]) === 'work'
   const used: Effort[] = distinct(efforts.filter((_, i) => isWork(i)))
   return {
-    amounts: twoPlus(distinct(segs.filter((_, i) => isWork(i)).map(amountOf))),
+    amounts: twoPlus(distinct(segs.filter((_, i) => isWork(i)).map(s => amountOf(s, u)))),
     efforts: twoPlus((['fast', 'steady', 'easy'] as Effort[]).filter(e => used.includes(e))),
   }
 }
 
 /** The steps the filter keeps, each with its original 1-based number. */
-export const applyFilter = (segs: Segment[], f: SegFilter, efforts: (Effort | null)[]): { seg: Segment; n: number }[] =>
+export const applyFilter = (segs: Segment[], f: SegFilter, efforts: (Effort | null)[], u: DistUnit = 'km'): { seg: Segment; n: number }[] =>
   segs.map((seg, i) => ({ seg, n: i + 1, e: efforts[i] })).filter(({ seg, e }) =>
     (f.kind == null || kindOf(seg) === f.kind)
-    && (f.amount == null || amountOf(seg) === f.amount)
+    && (f.amount == null || amountOf(seg, u) === f.amount)
     && (f.effort == null || e === f.effort)).map(({ seg, n }) => ({ seg, n }))
 
 /** Totals of shown steps: distance + time summed, pace from them, HR weighted by time. */

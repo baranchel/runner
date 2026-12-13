@@ -7,7 +7,11 @@ export type ZoneMethod = 'hrmax' | 'hrr' | 'lthr' | 'manual'  // RA-9; hrmax = %
 /** A profile as stored (same snake_case columns locally and in the cloud; local id = user id). */
 export interface ProfileRow {
   id: string
-  unit: 'km' | 'mi'
+  unit: 'km' | 'mi' | null          // RA-6: null = phone region default (useUnits() resolves it)
+  temp_unit?: 'c' | 'f' | null
+  weight_unit?: 'kg' | 'lb' | null
+  height_unit?: 'cm' | 'ftin' | null
+  week_start?: 0 | 1 | null         // 0 = Sunday, 1 = Monday
   first_name: string | null
   last_name: string | null
   dob: string | null          // 'YYYY-MM-DD'

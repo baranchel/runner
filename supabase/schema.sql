@@ -6,7 +6,11 @@
 
 create table public.profiles (
   user_id       uuid primary key default auth.uid() references auth.users on delete cascade,
-  unit          text not null default 'km' check (unit in ('km', 'mi')),
+  unit          text check (unit in ('km', 'mi')),           -- RA-6: null = phone region default
+  temp_unit     text check (temp_unit in ('c', 'f')),
+  weight_unit   text check (weight_unit in ('kg', 'lb')),
+  height_unit   text check (height_unit in ('cm', 'ftin')),
+  week_start    smallint check (week_start in (0, 1)),       -- 0 = Sunday, 1 = Monday
   first_name    text,                                   -- RA-11: required by the form, not the DB
   last_name     text,
   dob           date,
@@ -70,6 +74,7 @@ create table public.runs (
   source         text not null,
   notes          text,
   splits         jsonb not null,
+  splits_mi      jsonb,                            -- RA-6: Apple's mile splits
   segments       jsonb,
   hr_hist        jsonb,                          -- seconds at each bpm; zones computed from it (RA-9)
   hr_curve       jsonb,                          -- HR chart: [min, max] bpm per 1/80 of active time

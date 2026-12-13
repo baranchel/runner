@@ -4,26 +4,27 @@ import { Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } f
 import { Circle, Line, Polyline, Svg, Text as SvgText } from 'react-native-svg'
 import { RunPickerList } from './RunPickerList'
 import { useTypeMap } from '../store/useRunTypeStore'
-import { useZoneStarts } from '../store/useProfileStore'
+import { useUnits, useZoneStarts } from '../store/useProfileStore'
 import type { Run } from '../types'
 import { COMPARE_METRICS, betterValue, distanceLabel, paceOf, paceTakeaway } from '../utils/compare'
 import { fmtDate, fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
 import { colors, fonts, runTypeColor } from '../utils/tokens'
+import { distIn, type DistUnit } from '../utils/units'
 
-// ponytail: hardcoded until useUserStore lands; replace with store selector
-const UNIT: 'km' | 'mi' = 'km'
 type Slot = 'a' | 'b'
 
-// per-split pace (sec/km); a partial last split uses its own length
-function splitPaces(run: Run): number[] {
-  return run.splits.map((sp, i) => {
-    const len = sp.km - (i === 0 ? 0 : run.splits[i - 1].km)
-    return len > 0 ? sp.timeSec / len : sp.timeSec
+// per-split pace in sec per `u` (km or mi); a partial last split uses its own length. `rows` = which splits to read.
+function splitPaces(run: Run, rows: 'km' | 'mi', u: DistUnit): number[] {
+  const splits = rows === 'mi' ? run.splitsMi! : run.splits
+  return splits.map((sp, i) => {
+    const len = sp.km - (i === 0 ? 0 : splits[i - 1].km)
+    return (len > 0 ? sp.timeSec / len : sp.timeSec) / distIn(1, u)
   })
 }
 
 function SlotCard({ slot, run, onPress }: { slot: Slot; run: Run | null; onPress: () => void }) {
   const typeMap = useTypeMap()
+  const { dist } = useUnits()
   const type = run?.typeId ? typeMap[run.typeId] : undefined
   return (
     <TouchableOpacity style={s.slot} activeOpacity={0.7} onPress={onPress}>
@@ -37,7 +38,7 @@ function SlotCard({ slot, run, onPress }: { slot: Slot; run: Run | null; onPress
       {run ? (
         <>
           <Text style={s.slotDate}>{fmtDate(run.date)}</Text>
-          <Text style={s.slotMeta}>{fmtDistance(run.distanceKm, UNIT)} · {fmtPace(paceOf(run), UNIT)}</Text>
+          <Text style={s.slotMeta}>{fmtDistance(run.distanceKm, dist)} · {fmtPace(paceOf(run), dist)}</Text>
         </>
       ) : (
         <Text style={s.slotEmpty}>Pick a run</Text>
@@ -54,8 +55,11 @@ const INK = colors.ink
 
 function PaceChart({ a, b }: { a: Run; b: Run }) {
   const [w, setW] = useState(0)
-  const pa = splitPaces(a)
-  const pb = splitPaces(b)
+  const { dist } = useUnits()
+  // real mile splits when both runs have them; else the km rows with their pace shown per mile
+  const rows = dist === 'mi' && a.splitsMi?.length && b.splitsMi?.length ? 'mi' : 'km'
+  const pa = splitPaces(a, rows, dist)
+  const pb = splitPaces(b, rows, dist)
   const n = Math.max(pa.length, pb.length)
   const all = [...pa, ...pb]
   // nice 20s bounds around the data; faster (lower sec) on top
@@ -71,11 +75,11 @@ function PaceChart({ a, b }: { a: Run; b: Run }) {
 
   return (
     <View style={s.chartCard}>
-      <Text style={s.chartTitle}>Pace by kilometre</Text>
+      <Text style={s.chartTitle}>Pace by {rows === 'mi' ? 'mile' : 'kilometre'}</Text>
       <View style={s.legend}>
         <View style={s.legendItem}><View style={[s.legendLine, { backgroundColor: INK }]} /><Text style={s.legendText}>{fmtDate(a.date)}</Text></View>
         <View style={s.legendItem}><View style={[s.legendLine, { backgroundColor: INK, opacity: 0.55 }]} /><Text style={s.legendText}>{fmtDate(b.date)}</Text></View>
-        <Text style={[s.legendText, s.legendUnit]}>min/km</Text>
+        <Text style={[s.legendText, s.legendUnit]}>{`min/${dist}`}</Text>
       </View>
       <View onLayout={e => setW(e.nativeEvent.layout.width)}>
         {w > 0 && (
@@ -99,7 +103,7 @@ function PaceChart({ a, b }: { a: Run; b: Run }) {
           </Svg>
         )}
       </View>
-      <Text style={s.axisTitle}>Kilometres</Text>
+      <Text style={s.axisTitle}>{rows === 'mi' ? 'Miles' : 'Kilometres'}</Text>
     </View>
   )
 }
@@ -108,6 +112,7 @@ function MetricsTable({ a, b }: { a: Run; b: Run }) {
   const [highlight, setHighlight] = useState(false)
   const router = useRouter()
   const starts = useZoneStarts()
+  const units = useUnits()
   return (
     <View style={s.tableWrap}>
       <View style={s.toggleRow}>
@@ -131,8 +136,8 @@ function MetricsTable({ a, b }: { a: Run; b: Run }) {
         return (
           <View key={m.label} style={[s.tRow, s.tDivider]}>
             <Text style={[s.tLabel, s.tLabelCol]}>{m.label}</Text>
-            <Text style={[s.tCol, s.tValA, better === 'a' && s.tBetter]}>{va == null ? '—' : m.fmt(va, UNIT)}</Text>
-            <Text style={[s.tCol, s.tValB, better === 'b' && s.tBetter]}>{vb == null ? '—' : m.fmt(vb, UNIT)}</Text>
+            <Text style={[s.tCol, s.tValA, better === 'a' && s.tBetter]}>{va == null ? '—' : m.fmt(va, units)}</Text>
+            <Text style={[s.tCol, s.tValB, better === 'b' && s.tBetter]}>{vb == null ? '—' : m.fmt(vb, units)}</Text>
           </View>
         )
       })}
@@ -149,6 +154,7 @@ export function CompareView({ initialA = null, initialB = null, topPad = 14 }: {
   const [slots, setSlots] = useState<Record<Slot, Run | null>>({ a: initialA, b: initialB })
   const [picking, setPicking] = useState<Slot | null>(null)
   const { a, b } = slots
+  const { dist } = useUnits()
   const other = picking === 'a' ? b : picking === 'b' ? a : null
 
   return (
@@ -173,7 +179,7 @@ export function CompareView({ initialA = null, initialB = null, topPad = 14 }: {
             <Text style={s.headline}>{fmtDate(a.date)} vs {fmtDate(b.date)}</Text>
             <MetricsTable a={a} b={b} />
             <View style={s.takeaway}>
-              <Text style={s.takeawayText}>{paceTakeaway(a, b)}</Text>
+              <Text style={s.takeawayText}>{paceTakeaway(a, b, dist)}</Text>
             </View>
           </>
         ) : (

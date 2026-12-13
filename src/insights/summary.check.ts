@@ -2,7 +2,7 @@
 import { METRICS } from './metrics.ts'
 import {
   activityName, addDays, baseline, bucketFor, bucketKey, cardText, compare, dailyAvg, fmtNum, hasData,
-  isHidden, moveTo, orderedMetrics, periodStart, rebucket, sleepNights, stats, toggleHidden, workoutWeeks,
+  isHidden, moveTo, orderedMetrics, periodStart, rebucket, shownMetric, sleepNights, stats, toggleHidden, workoutWeeks,
   type Point,
 } from './summary.ts'
 
@@ -112,5 +112,23 @@ eq([isHidden(hid, 'hrv'), isHidden(toggleHidden(hid, 'hrv'), 'hrv'), isHidden(nu
 eq(isHidden({ order: [] } as never, 'hrv'), false, 'layout without hidden')
 eq(keys({ hidden: [] } as never), METRICS.map(m => m.key), 'layout without order = catalogue order')
 eq(toggleHidden(moved, 'hrv').order, moved.order, 'toggle keeps order')
+
+eq(periodStart('year', NOW, 0).getDay(), 0, 'year starts on a Sunday with a Sunday week')
+eq(bucketKey('2026-11-29', 'week', 0), '2026-11-29', 'Sunday bucket key')
+eq(rebucket([{ date: '2026-11-25', value: 1 }], 'week', 'sum', 0), [{ date: '2026-11-22', value: 1 }], 'rebucket Sunday week')
+eq(workoutWeeks([{ start: new Date(2026, 10, 25, 8), seconds: 60, type: 'Yoga' }], 0)[0].date, '2026-11-22', 'workoutWeeks Sunday key')
+
+const W = METRICS.find(m => m.key === 'weight')!
+eq(shownMetric(W, 70, { weight: 'lb' }).unit, 'lb', 'weight shown in lb')
+eq(shownMetric(W, 70, { weight: 'kg' }), { value: 70, unit: 'kg' }, 'weight stays kg')
+eq(shownMetric(METRICS.find(m => m.key === 'walkRun')!, 10, { weight: 'kg', dist: 'mi' }).unit, 'mi', 'walk + run distance in mi')
+
+// wrist temperature: °C → °F, the card's change from baseline scales by 9/5 (no +32)
+const WT = metric('wristTemp')
+eq(shownMetric(WT, 36.5, { weight: 'kg', temp: 'f' }), { value: 97.7, unit: '°F' }, 'wrist temp in °F')
+eq(shownMetric(WT, 36.5, { weight: 'kg', temp: 'c' }), { value: 36.5, unit: '°C' }, 'wrist temp stays °C')
+const wp = (v: number[]) => v.map((value, i) => ({ date: addDays('2026-03-01', i), value }))
+const wc = baseline(wp([36.4, 36.4, 36.4, 36.7]), '2026-03-04')!, wf = baseline(wp([36.4, 36.4, 36.4, 36.7].map(v => shownMetric(WT, v, { weight: 'kg', temp: 'f' }).value)), '2026-03-04')!
+eq(Math.round((wf / wc) * 1000) / 1000, 1.8, 'baseline delta scales by 9/5')
 
 console.log('summary.check: all passed')

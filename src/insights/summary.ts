@@ -3,6 +3,7 @@
 import { GROUPS, METRICS, type InsightsLayout, type Metric } from './metrics.ts'
 import { fmtDate, fmtHMM } from '../utils/format.ts'
 import { isoDate } from '../utils/profile.ts'
+import { cToF, daysIntoWeek, distIn, kgToLb, type Units, type WeekStart } from '../utils/units.ts'
 
 export interface Point { date: string; value: number }   // 'YYYY-MM-DD' = start of the bucket
 export interface Night { date: string; asleep: number; core: number; deep: number; rem: number; awake: number }  // seconds
@@ -27,29 +28,29 @@ export const EVENT_LABEL: Record<HrEvent['type'], string> = { high: 'High heart 
 
 const parse = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d, 12) }  // noon: DST-safe
 export const addDays = (iso: string, n: number): string => { const d = parse(iso); d.setDate(d.getDate() + n); return isoDate(d) }
-const mondayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7))
+const weekOf = (d: Date, ws: WeekStart) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysIntoWeek(d, ws))
 
 /** Local midnight where a period starts, aligned to its bucket (HealthKit uses it as the statistics anchor). */
-export function periodStart(p: Period, today: Date): Date {
+export function periodStart(p: Period, today: Date, ws: WeekStart = 1): Date {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - PERIOD_DAYS[p] + 1)
-  if (bucketFor(p) === 'week') return mondayOf(d)
+  if (bucketFor(p) === 'week') return weekOf(d, ws)
   if (bucketFor(p) === 'month') return new Date(d.getFullYear(), d.getMonth(), 1)
   return d
 }
 
-export function bucketKey(iso: string, b: Bucket): string {
+export function bucketKey(iso: string, b: Bucket, ws: WeekStart = 1): string {
   if (b === 'day') return iso
   if (b === 'month') return iso.slice(0, 8) + '01'
-  return isoDate(mondayOf(parse(iso)))
+  return isoDate(weekOf(parse(iso), ws))
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 const mean = (xs: number[]): number | null => (xs.length ? sum(xs) / xs.length : null)
 
-export function rebucket(points: Point[], b: Bucket, how: 'sum' | 'avg'): Point[] {
+export function rebucket(points: Point[], b: Bucket, how: 'sum' | 'avg', ws: WeekStart = 1): Point[] {
   const by = new Map<string, number[]>()
   for (const p of points) {
-    const k = bucketKey(p.date, b)
+    const k = bucketKey(p.date, b, ws)
     by.set(k, [...(by.get(k) ?? []), p.value])
   }
   return [...by.keys()].sort().map(date => {
@@ -132,10 +133,10 @@ export function activityName(raw: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-export function workoutWeeks(items: WorkoutItem[]): WorkoutWeek[] {
+export function workoutWeeks(items: WorkoutItem[], ws: WeekStart = 1): WorkoutWeek[] {
   const by = new Map<string, WorkoutWeek>()
   for (const w of items) {
-    const date = bucketKey(isoDate(w.start), 'week')
+    const date = bucketKey(isoDate(w.start), 'week', ws)
     if (!by.has(date)) by.set(date, { date, seconds: 0, byType: {} })
     const wk = by.get(date)!
     wk.seconds += w.seconds
@@ -151,7 +152,7 @@ export const hasData = (d: MetricData | undefined): boolean => !!d && (d.points.
 export interface CardText { value: string; unit: string; meta: string }
 
 /** Big value + unit + dim line for a card. Call only when hasData(d). */
-export function cardText(m: Metric, d: MetricData, now: Date): CardText {
+export function cardText(m: Metric, d: MetricData, now: Date, ws: WeekStart = 1): CardText {
   const today = isoDate(now)
   switch (m.kind) {
     case 'sleep': {
@@ -166,7 +167,7 @@ export function cardText(m: Metric, d: MetricData, now: Date): CardText {
       return { value: String(ev.length), unit: 'in 90 days', meta: `${EVENT_LABEL[e.type]} · ${fmtDate(isoDate(e.start))}, ${hhmm(e.start)}` }
     }
     case 'workouts': {
-      const wk = d.weeks?.find(w => w.date === bucketKey(today, 'week'))
+      const wk = d.weeks?.find(w => w.date === bucketKey(today, 'week', ws))
       const top = wk
         ? Object.entries(wk.byType).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([t, s]) => `${t} ${fmtHMM(s)}`).join(' · ')
         : 'none this week'
@@ -213,4 +214,22 @@ export function moveTo(layout: InsightsLayout | null, key: string, to: number): 
   keys.splice(Math.max(0, Math.min(to, keys.length)), 0, key)
   const order = GROUPS.flatMap(g => (g.key === group ? keys : all.filter(m => m.group === g.key).map(m => m.key)))
   return { hidden: layout?.hidden ?? [], order }
+}
+
+// ─── display units (RA-6) ───────────────────────────────────────────────────
+
+/** A metric value in the user's unit. HealthKit data stays kg / km / °C; weight, walk + run distance and wrist temperature follow Preferences. */
+export function shownMetric(m: Pick<Metric, 'key' | 'unit'>, value: number, u: Pick<Units, 'weight'> & Partial<Pick<Units, 'dist' | 'temp'>>): { value: number; unit: string } {
+  if (m.key === 'weight' && u.weight === 'lb') return { value: kgToLb(value), unit: 'lb' }
+  // wrist temperature points are absolute °C (the card's change from baseline is a difference of two points, so it scales by 9/5 on its own)
+  if (m.unit === '°C' && u.temp === 'f') return { value: cToF(value), unit: '°F' }
+  if (m.unit === 'km' && u.dist) return { value: distIn(value, u.dist), unit: u.dist }
+  return { value, unit: m.unit }
+}
+
+/** The metric + its data in the user's unit (one pass over the points; same object back when nothing converts). */
+export function shownData(m: Metric, d: MetricData, u: Units): { m: Metric; d: MetricData } {
+  const { unit } = shownMetric(m, 0, u)
+  if (unit === m.unit) return { m, d }
+  return { m: { ...m, unit }, d: { ...d, points: d.points.map(p => ({ ...p, value: shownMetric(m, p.value, u).value })) } }
 }

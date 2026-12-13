@@ -1,7 +1,8 @@
 // Pure sub-type logic (RA-42). No React Native imports: `node src/subtypes/subtypes.check.ts` runs it.
 // Label and match key are computed, never stored. Detected sub-types are shown but never saved
 // (saved = Confirm on the New run card or Save in the sheet).
-import type { Effort, Run, Segment, SubBlock, SubStep, SubType } from '../types/index.ts'
+import type { Effort, PlannedDist, Run, Segment, SubBlock, SubStep, SubType } from '../types/index.ts'
+import { distIn, type DistUnit } from '../utils/units.ts'
 import { shownPace } from '../utils/step.ts'
 
 export type Amount = { km: number } | { sec: number }
@@ -42,43 +43,53 @@ export const PRESETS: SubType[] = [
 
 // ─── Label + key ─────────────────────────────────────────────────────────────
 
-const fmtKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${+km.toFixed(2)} km`)
+const fmtPlanned = (p: PlannedDist) => `${+p.value.toFixed(2)} ${p.unit}`
+/** No planned unit: km mode as before ("800 m" under 1 km), mi mode always miles. */
+const fmtKm = (km: number, u: DistUnit) =>
+  u === 'mi' ? `${+distIn(km, 'mi').toFixed(2)} mi` : km < 1 ? `${Math.round(km * 1000)} m` : `${+km.toFixed(2)} km`
 // 60 → 1′, 90 → 90 s, 150 → 2′30″
 export const fmtSec = (sec: number) =>
   sec >= 60 && sec % 60 === 0 ? `${sec / 60}′` : sec < 120 ? `${sec} s` : `${Math.floor(sec / 60)}′${String(sec % 60).padStart(2, '0')}″`
 const fmtPaceS = (p: number) => `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`
-export const amount = (s: SubStep) => (s.km != null ? fmtKm(s.km) : fmtSec(s.sec ?? 0))
-const pace = (s: SubStep) => (s.paceSec ? ` @ ${fmtPaceS(s.paceSec)}` : '')
+/** A step's name: its planned unit if the Watch plan / user set one, else the user's distance unit. */
+export const amount = (s: SubStep, u: DistUnit = 'km') =>
+  s.planned ? fmtPlanned(s.planned) : s.km != null ? fmtKm(s.km, u) : fmtSec(s.sec ?? 0)
+// target pace is stored per km; mi mode shows it per mile
+const pace = (s: SubStep, u: DistUnit) => (s.paceSec ? ` @ ${fmtPaceS(Math.round(u === 'mi' ? s.paceSec * 1.609344 : s.paceSec))}` : '')
 // any step under 1 km → all in metres ("400–800–1200 m"), else km ("1–2–3 km")
-const joinKm = (steps: SubStep[]) =>
-  steps.some(s => s.km! < 1) ? `${steps.map(s => Math.round(s.km! * 1000)).join('–')} m` : `${steps.map(s => +s.km!.toFixed(2)).join('–')} km`
+function joinKm(steps: SubStep[], u: DistUnit): string {
+  const unit = steps[0].planned?.unit
+  if (unit && steps.every(s => s.planned?.unit === unit)) return `${steps.map(s => +s.planned!.value.toFixed(2)).join('–')} ${unit}`
+  if (u === 'mi') return `${steps.map(s => +distIn(s.km!, 'mi').toFixed(2)).join('–')} mi`
+  return steps.some(s => s.km! < 1) ? `${steps.map(s => Math.round(s.km! * 1000)).join('–')} m` : `${steps.map(s => +s.km!.toFixed(2)).join('–')} km`
+}
 
-function blockLabel(b: SubBlock): string {
+function blockLabel(b: SubBlock, u: DistUnit): string {
   const works = b.steps.filter(s => s.effort !== 'rest')
   const rests = b.steps.filter(s => s.effort === 'rest')
   const alternating = b.steps.every((s, i) => (s.effort !== 'rest') === (i % 2 === 0))
   // "6 × 800 m / 90 s", "400–800–1200 m / 90 s", "10 km": one effort, equal rests between work steps
   const simple = works.length > 0
     && new Set(works.map(s => s.effort)).size === 1
-    && new Set(rests.map(amount)).size <= 1
+    && new Set(rests.map(s => amount(s, u))).size <= 1
     && (works.length === 1 || works.every(s => s.km != null))
     && (rests.length === 0 || alternating)
   const n = b.reps > 1 ? `${b.reps} × ` : ''
   if (simple) {
-    const w = works.length === 1 ? amount(works[0]) + pace(works[0]) : joinKm(works)
-    const body = rests.length ? `${w} / ${amount(rests[0])}` : w
+    const w = works.length === 1 ? amount(works[0], u) + pace(works[0], u) : joinKm(works, u)
+    const body = rests.length ? `${w} / ${amount(rests[0], u)}` : w
     return works.length > 1 && b.reps > 1 ? `${n}(${body})` : n + body
   }
-  const body = b.steps.map(s => (s.effort === 'rest' ? amount(s) : [amount(s), INITIAL[s.effort]].filter(Boolean).join(' '))).join(' / ')
+  const body = b.steps.map(s => (s.effort === 'rest' ? amount(s, u) : [amount(s, u), INITIAL[s.effort]].filter(Boolean).join(' '))).join(' / ')
   return b.reps > 1 ? `${n}(${body})` : body
 }
 
 /** Short label; null for no sub-type or "None". */
-export const label = (sub: SubType | null): string | null =>
-  !sub || sub.blocks.length === 0 ? null : sub.blocks.map(blockLabel).join(' + ')
+export const label = (sub: SubType | null, u: DistUnit = 'km'): string | null =>
+  !sub || sub.blocks.length === 0 ? null : sub.blocks.map(b => blockLabel(b, u)).join(' + ')
 
 /** One label per block (the New run card lists them line by line); [] for no sub-type or "None". */
-export const blockLabels = (sub: SubType | null): string[] => (sub ? sub.blocks.map(blockLabel) : [])
+export const blockLabels = (sub: SubType | null, u: DistUnit = 'km'): string[] => (sub ? sub.blocks.map(b => blockLabel(b, u)) : [])
 
 /** "Same sub-type" key: the structure without target paces. */
 export const key = (sub: SubType | null): string | null =>
@@ -206,7 +217,7 @@ export function fromGoals(segs: Segment[] | null): SubType | null {
     if (first.length === 0 || first.length !== first[0].block[3] || first[0].block[2] > 50) return null  // subProblem allows 1–50 reps
     blocks.push({
       reps: first[0].block[2],
-      steps: first.map(g => ({ ...(g.km != null ? { km: g.km } : { sec: g.sec }), effort: g.effort, ...(g.paceSec ? { paceSec: g.paceSec } : {}) })),
+      steps: first.map(g => ({ ...(g.km != null ? { km: g.km } : { sec: g.sec }), effort: g.effort, ...(g.paceSec ? { paceSec: g.paceSec } : {}), ...(g.planned ? { planned: g.planned } : {}) })),
     })
   }
   // A walk between the warm-up and the first rep isn't part of the session (Bar): drop rest steps before the
@@ -265,13 +276,31 @@ export function defaultFor(runs: Run[], typeId: string): SubType | null {
 }
 
 /** Effective sub-type of every run (saved ?? detected), by id. Unclassified runs → null. fartlek = Fartlek type ids. */
+/** RA-6: a sub-type saved before steps carried a planned unit (or from Confirm) names its steps in the user's unit,
+ *  while the run's Watch plan says "800 m". Display only: a saved step without `planned` borrows the plan goal's unit
+ *  when their km match. Nothing is written; key() ignores `planned`. */
+export function withPlanned(sub: SubType, segs: Segment[] | null): SubType {
+  const byKm = new Map<number, PlannedDist>()
+  for (const s of segs ?? []) if (s.goal?.km != null && s.goal.planned) byKm.set(Math.round(s.goal.km * 100), s.goal.planned)
+  if (byKm.size === 0) return sub
+  return {
+    blocks: sub.blocks.map(b => ({
+      ...b,
+      steps: b.steps.map(st => {
+        const p = st.km != null && !st.planned ? byKm.get(Math.round(st.km * 100)) : undefined
+        return p ? { ...st, planned: p } : st
+      }),
+    })),
+  }
+}
+
 export function effectiveAll(runs: Run[], fartlek: ReadonlySet<string> = new Set()): Record<string, SubType | null> {
   const defaults: Record<string, SubType | null> = {}
   const out: Record<string, SubType | null> = {}
   for (const r of runs) {
     if (!r.typeId) { out[r.id] = null; continue }
     if (!(r.typeId in defaults)) defaults[r.typeId] = defaultFor(runs, r.typeId)
-    out[r.id] = r.subType ?? detect(r, defaults[r.typeId], fartlek.has(r.typeId))
+    out[r.id] = r.subType ? withPlanned(r.subType, r.segments) : detect(r, defaults[r.typeId], fartlek.has(r.typeId))
   }
   return out
 }
@@ -319,11 +348,11 @@ export function subProblem(sub: SubType): string | null {
 
 /** Target pace vs what was run, per work step that has a target. Work steps matched to Watch steps in order.
  *  name = the step's planned amount ("800 m", "4′"), so a mixed session shows which rep is which; '' if unknown. */
-export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n: number; name: string; target: number; actual: number }[] {
+export function targetVsActual(sub: SubType | null, segs: Segment[] | null, u: DistUnit = 'km'): { n: number; name: string; target: number; actual: number }[] {
   // RA-40: the Watch plan's own target paces win (also when a sub-type saved before RA-40, or no type, has none)
   const plan = (segs ?? []).filter(g => g.goal?.paceSec && g.type !== 'rest' && g.distanceKm > 0)
   if (plan.length > 0) return plan.map((g, i) => ({
-    n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amount(g.goal!) : '',
+    n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amount(g.goal!, u) : '',
     target: g.goal!.paceSec!, actual: Math.round(shownPace(g)),  // on the planned distance, like Fitness
   }))
   if (!sub || !segs) return []
@@ -334,6 +363,6 @@ export function targetVsActual(sub: SubType | null, segs: Segment[] | null): { n
     done = done.slice(first ? 1 : 0, done.length - (last ? 1 : 0))
   }
   return planned.flatMap((p, i) => (p.paceSec && done[i]
-    ? [{ n: i + 1, name: amount(p), target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
+    ? [{ n: i + 1, name: amount(p, u), target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
     : []))
 }

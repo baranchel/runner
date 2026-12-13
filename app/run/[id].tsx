@@ -5,12 +5,12 @@ import { RunCard } from '../../src/components/RunCard'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRunStore } from '../../src/store/useRunStore'
-import { useZoneStarts } from '../../src/store/useProfileStore'
+import { useUnits, useZoneStarts } from '../../src/store/useProfileStore'
 import { useTypeMap } from '../../src/store/useRunTypeStore'
 import { displayName } from '../../src/shoes/shoes'
 import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
-import { fmtDateFull, fmtDistance, fmtDuration, fmtMMSS, fmtPace, parseMMSS } from '../../src/utils/format'
+import { fmtDateFull, fmtDistance, fmtDuration, fmtMMSS, fmtPace, fmtTemp, parseMMSS } from '../../src/utils/format'
 import { buttons, colors, fonts, runTypeColor, spacing } from '../../src/utils/tokens'
 import { computePrimaryZone } from '../../src/utils/zones'
 import { Chart, HrRangeBarsChart, PaceBarsChart } from '../../src/components/Chart'
@@ -20,9 +20,8 @@ import { SegmentsTable } from '../../src/components/SegmentsTable'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { key, label, targetVsActual } from '../../src/subtypes/subtypes'
 import { shownPace, shownStep } from '../../src/utils/step'
+import { distIn, parseDist, splitsIn, type DistUnit } from '../../src/utils/units'
 import { runInsights } from '../../src/runinsights/index'
-
-const UNIT = 'km' as const
 
 const SOURCE_LABEL: Record<string, string> = {
   apple_health: 'Apple Health',
@@ -37,14 +36,15 @@ function segKind(t: Segment['type']): PaceKind {
   return 'work'
 }
 
-function getPaceRange(splits: Split[]): { fastest: number; slowest: number } | null {
+// pace range in sec per `u` (km or mi)
+function getPaceRange(splits: Split[], u: DistUnit): { fastest: number; slowest: number } | null {
   if (splits.length === 0) return null
   let prevKm = 0
   const paces: number[] = []
   for (const s of splits) {
     const segKm = s.km - prevKm
     prevKm = s.km
-    if (segKm > 0) paces.push(s.timeSec / segKm)
+    if (segKm > 0) paces.push(s.timeSec / segKm / distIn(1, u))
   }
   if (paces.length === 0) return null
   return { fastest: Math.min(...paces), slowest: Math.max(...paces) }
@@ -63,7 +63,7 @@ const ICONS = {
 }
 
 // lavender card: big distance + the three headline stats (Dashboard week-card style)
-function Hero({ run, unit }: { run: Run; unit: 'km' | 'mi' }) {
+function Hero({ run, unit }: { run: Run; unit: DistUnit }) {
   const [num, unitLabel] = fmtDistance(run.distanceKm, unit).split(' ')
   const stats = [
     { icon: ICONS.time, label: 'Time',     value: fmtMMSS(run.timeSec) },
@@ -137,14 +137,15 @@ const NO_STRIDE: [string, string] = ['No stride data',
   'Stride length is measured by Apple Watch Series 6 or newer (or SE 2nd generation) with watchOS 9 or later, only on runs ' +
   `recorded with the Watch. It is also missing when Chronodrom is not allowed to read Running Stride Length (${HEALTH_ACCESS}).`]
 
-function StatGrid({ run, unit }: { run: Run; unit: 'km' | 'mi' }) {
-  const paceRange = getPaceRange(run.splits)
+function StatGrid({ run, unit }: { run: Run; unit: DistUnit }) {
+  const { temp } = useUnits()
+  const paceRange = getPaceRange(splitsIn(run, unit), unit)
   const zone = computePrimaryZone(run.hrHist, useZoneStarts())
   const cards: StatCardProps[] = [
     {
       icon: ICONS.pace, label: 'PACE RANGE',
       value: paceRange ? `${fmtMMSS(paceRange.fastest)}–${fmtMMSS(paceRange.slowest)}` : '—',
-      sub: unit === 'km' ? 'min/km' : 'min/mi',
+      sub: `min/${unit}`,
     },
     {
       icon: ICONS.hr, label: 'HR RANGE',
@@ -155,7 +156,7 @@ function StatGrid({ run, unit }: { run: Run; unit: 'km' | 'mi' }) {
     { icon: ICONS.calories,  label: 'CALORIES',  value: run.calories != null ? `${run.calories} kcal` : '—' },
     {
       icon: ICONS.weather, label: 'WEATHER',
-      value: run.weather != null ? `${run.weather.tempC}°C` : '—',
+      value: run.weather != null ? fmtTemp(run.weather.tempC, temp) : '—',
       sub: run.weather != null ? `Humidity ${run.weather.humidity}%` : undefined,
     },
     {
@@ -193,7 +194,7 @@ function SectionTitle({ title, link, onPress }: { title: string; link?: string; 
 
 // ─── Charts Section ──────────────────────────────────────────────────────────
 
-function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: string; unit: 'km' | 'mi'; onHrY: (y: number) => void }) {
+function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: string; unit: DistUnit; onHrY: (y: number) => void }) {
   const router = useRouter()
   const avgPace = run.timeSec / run.distanceKm
 
@@ -203,7 +204,7 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
     ? run.segments
         .filter(seg => seg.distanceKm > 0)
         .map(seg => ({ pace: shownPace(seg), kind: segKind(seg.type), dist: shownStep(seg).km }))
-    : run.splits.map(sp => {
+    : splitsIn(run, unit).map(sp => {
         const segKm = sp.km - pacePrevKm
         pacePrevKm = sp.km
         return { pace: segKm > 0 ? sp.timeSec / segKm : avgPace, kind: 'work' as const, dist: segKm }
@@ -241,7 +242,8 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
 
 function TargetSection({ run }: { run: Run }) {
   const eff = useEffectiveSubTypes()
-  const rows = targetVsActual(eff[run.id] ?? null, run.segments)
+  const { dist } = useUnits()
+  const rows = targetVsActual(eff[run.id] ?? null, run.segments, dist)
   if (rows.length === 0) return null
   return (
     <View>
@@ -253,8 +255,8 @@ function TargetSection({ run }: { run: Run }) {
         {rows.map(r => (
           <View key={r.n} style={s.targetRow}>
             <Text style={[s.targetCell, s.targetStep]} numberOfLines={1}>{r.name ? `${r.n} · ${r.name}` : r.n}</Text>
-            <Text style={s.targetCell}>{fmtPace(r.target, UNIT)}</Text>
-            <Text style={s.targetCell}>{fmtPace(r.actual, UNIT)}</Text>
+            <Text style={s.targetCell}>{fmtPace(r.target, dist)}</Text>
+            <Text style={s.targetCell}>{fmtPace(r.actual, dist)}</Text>
           </View>
         ))}
       </View>
@@ -264,7 +266,7 @@ function TargetSection({ run }: { run: Run }) {
 
 // ─── Segments Section ────────────────────────────────────────────────────────
 
-function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string; unit: 'km' | 'mi' }) {
+function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string; unit: DistUnit }) {
   const router = useRouter()
   if (!run.segments) return null
   return (
@@ -307,9 +309,10 @@ function EditRunModal({ run, onClose, onSave }: {
   onClose: () => void
   onSave: (patch: RunEdits) => void
 }) {
+  const { dist } = useUnits()   // the Distance field is typed in the user's unit, saved as km
   const prefill = {
     name:     run.name,
-    distance: String(run.distanceKm),
+    distance: String(+distIn(run.distanceKm, dist).toFixed(2)),
     time:     fmtMMSS(run.timeSec),
     avgHr:    run.avgHr?.toString() ?? '',
     minHr:    run.minHr?.toString() ?? '',
@@ -320,7 +323,7 @@ function EditRunModal({ run, onClose, onSave }: {
   const [f, setF] = useState(prefill)
   const set = (k: keyof typeof f) => (v: string) => setF(prev => ({ ...prev, [k]: v }))
 
-  const distanceKm = Number(f.distance.replace(',', '.'))
+  const distanceKm = parseDist(f.distance, dist) ?? NaN
   const timeSec = parseMMSS(f.time)
   const ints = { avgHr: optInt(f.avgHr), minHr: optInt(f.minHr), maxHr: optInt(f.maxHr), elevGain: optInt(f.elevGain) }
 
@@ -366,11 +369,11 @@ function EditRunModal({ run, onClose, onSave }: {
         <ScrollView contentContainerStyle={ed.body} keyboardShouldPersistTaps="handled">
           {field('Name', 'name')}
           <View style={ed.row}>
-            {field('Distance (km)', 'distance', { keyboardType: 'decimal-pad' })}
+            {field(`Distance (${dist})`, 'distance', { keyboardType: 'decimal-pad' })}
             {field('Time', 'time', { keyboardType: 'numbers-and-punctuation', placeholder: 'h:mm:ss' })}
           </View>
           <Text style={ed.pace}>
-            Avg pace: {distanceKm > 0 && timeSec ? fmtPace(timeSec! / distanceKm, UNIT) : '—'}
+            Avg pace: {distanceKm > 0 && timeSec ? fmtPace(timeSec! / distanceKm, dist) : '—'}
           </Text>
           <View style={ed.row}>
             {field('Avg HR', 'avgHr', { keyboardType: 'number-pad', placeholder: '—' })}
@@ -393,6 +396,7 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
   const typeMap = useTypeMap()
   const runs = useRunStore(s => s.runs)
   const eff = useEffectiveSubTypes()
+  const { dist } = useUnits()
   const typeName = run.typeId ? (typeMap[run.typeId]?.name ?? 'Unclassified') : 'unclassified'
   const k = key(eff[run.id] ?? null)
   const sameType = runs
@@ -419,7 +423,7 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
           renderItem={({ item }) => (
             <RunCard
               run={item}
-              unit={UNIT}
+              unit={dist}
               onPress={() => {
                 onClose()
                 router.push({ pathname: '/compare/result', params: { a: run.id, b: item.id } })
@@ -460,7 +464,8 @@ export default function RunDetail() {
   const shoes = useShoeStore(s => s.shoes)
   const typeMap = useTypeMap()
   const runs = useRunStore(s => s.runs)
-  const facts = useMemo(() => (run ? runInsights(run, runs, typeMap) : []), [run, runs, typeMap])
+  const units = useUnits()
+  const facts = useMemo(() => (run ? runInsights(run, runs, typeMap, units.dist, units.temp) : []), [run, runs, typeMap, units.dist, units.temp])
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const hrY = useRef(0)
 
@@ -509,7 +514,7 @@ export default function RunDetail() {
             {/* RA-42: saved or detected sub-type; tap to confirm / edit */}
             {run.typeId && (
               <TouchableOpacity style={s.subPill} activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
-                <Text style={s.subPillText} numberOfLines={1}>{label(eff[run.id] ?? null) ?? 'Add sub-type'} ▾</Text>
+                <Text style={s.subPillText} numberOfLines={1}>{label(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'} ▾</Text>
               </TouchableOpacity>
             )}
             <Text style={s.kicker}>{fmtDateFull(run.date).toUpperCase()}</Text>
@@ -523,8 +528,8 @@ export default function RunDetail() {
 
         {/* summary */}
         <View style={s.summary}>
-          <Hero run={run} unit={UNIT} />
-          <StatGrid run={run} unit={UNIT} />
+          <Hero run={run} unit={units.dist} />
+          <StatGrid run={run} unit={units.dist} />
           {facts.map((f, i) => (
             <TouchableOpacity
               key={f.key}
@@ -544,15 +549,15 @@ export default function RunDetail() {
         {/* splits — tap to open the full splits screen */}
         <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/splits`)}>
           <SectionTitle title="Splits" link="See all" onPress={() => router.push(`/run/${run.id}/splits`)} />
-          <SplitsTable run={run} unit={UNIT} limit={5} />
+          <SplitsTable run={run} unit={units.dist} limit={5} />
         </TouchableOpacity>
 
         {/* segments */}
         <TargetSection run={run} />
-        {run.segments && <SegmentsSection run={run} typeColor={typeColor} unit={UNIT} />}
+        {run.segments && <SegmentsSection run={run} typeColor={typeColor} unit={units.dist} />}
 
         {/* charts */}
-        <ChartsSection run={run} typeColor={typeColor} unit={UNIT} onHrY={y => { hrY.current = y }} />
+        <ChartsSection run={run} typeColor={typeColor} unit={units.dist} onHrY={y => { hrY.current = y }} />
         <MapPlaceholder />
       </ScrollView>
 

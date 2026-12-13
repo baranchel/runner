@@ -1,11 +1,11 @@
 import { ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { colors, fonts } from '../../../src/utils/tokens'
-
-const UNIT = 'km' as const
+import { splitsIn } from '../../../src/utils/units'
 
 const ROW_H = 54
 const HEADER_H = 38
@@ -18,6 +18,7 @@ export default function SplitsScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const run = useRunStore(s => s.runs.find(r => r.id === id))
+  const units = useUnits()
 
   if (!run) {
     return (
@@ -29,7 +30,7 @@ export default function SplitsScreen() {
 
   // each split's own distance is the gap since the previous marker (not the cumulative km)
   let prevKm = 0
-  const rows = run.splits.map((split) => {
+  const rows = splitsIn(run, units.dist).map((split) => {
     const segKm = split.km - prevKm
     const pace = segKm > 0 ? split.timeSec / segKm : 0
     prevKm = split.km
@@ -74,18 +75,18 @@ export default function SplitsScreen() {
               </View>
               {rows.map(({ split, segKm, pace }, i) => (
                 <View key={i} style={[s.metricRow, i > 0 && s.sep]}>
-                  <Text style={[s.val, { width: COL.dist, color: colors.accent }]}>{fmtDistance(segKm, UNIT)}</Text>
+                  <Text style={[s.val, { width: COL.dist, color: colors.accent }]}>{fmtDistance(segKm, units.dist)}</Text>
                   <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(split.timeSec)}</Text>
-                  <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, UNIT) : '—'}</Text>
+                  <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, units.dist) : '—'}</Text>
                   <Text style={[s.val, { width: COL.hr, color: colors.hrLine }]}>{split.avgHr != null ? `${split.avgHr} bpm` : '—'}</Text>
                   <Text style={[s.val, { width: COL.cad, color: colors.textPrimary }]}>{split.cadence != null ? `${split.cadence} spm` : '—'}</Text>
                   <Text style={[s.val, { width: COL.stride, color: colors.textPrimary }]}>{split.strideM != null ? `${split.strideM.toFixed(2)} m` : '—'}</Text>
                 </View>
               ))}
               <View style={[s.metricRow, s.totalSep]}>
-                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.accent }]}>{fmtDistance(run.distanceKm, UNIT)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.accent }]}>{fmtDistance(run.distanceKm, units.dist)}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(run.timeSec)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{fmtPace(run.timeSec / run.distanceKm, UNIT)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{fmtPace(run.timeSec / run.distanceKm, units.dist)}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.hr, color: colors.hrLine }]}>{run.avgHr != null ? `${run.avgHr} bpm` : '—'}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.cad, color: colors.textPrimary }]}>{run.cadence != null ? `${Math.round(run.cadence)} spm` : '—'}</Text>
                 <Text style={[s.val, s.totalVal, { width: COL.stride, color: colors.textPrimary }]}>{run.strideM != null ? `${run.strideM.toFixed(2)} m` : '—'}</Text>

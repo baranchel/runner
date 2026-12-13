@@ -7,12 +7,13 @@ import { signOut, deleteAccount } from '../../src/api/auth'
 import { clearAll, pendingCount } from '../../src/db/queries'
 import { syncNow } from '../../src/db/sync'
 import { needsHealthPrompt } from '../../src/healthkit/permissions'
-import { useProfileStore } from '../../src/store/useProfileStore'
+import { useProfileStore, useUnits } from '../../src/store/useProfileStore'
 import { colors, fonts } from '../../src/utils/tokens'
 
 export default function More() {
   const router = useRouter()
   const profile = useProfileStore(s => s.profile)
+  const units = useUnits()
   const name = [profile?.first_name, profile?.last_name].map(n => n?.trim()).filter(Boolean).join(' ')
   const initials = [profile?.first_name, profile?.last_name].map(n => n?.trim()[0] ?? '').join('').toUpperCase()
 
@@ -90,6 +91,10 @@ export default function More() {
         <Group label="Connections">
           <Row label="Apple Health" icon={require('../../assets/apple-health.png')} keepColors value={canConnect ? 'Connect' : 'Connected'}
             onPress={canConnect ? () => router.push('/health-access') : healthHelp} />
+        </Group>
+
+        <Group label="App">
+          <Row label="Preferences" value={`${units.dist} · ${units.temp === 'f' ? '°F' : '°C'}`} onPress={() => router.push('/preferences')} />
         </Group>
 
         <Group label="Account">

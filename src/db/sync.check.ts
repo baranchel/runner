@@ -14,7 +14,7 @@ const raw: Run = {
   startedAt: '2026-11-01T05:00:00.000Z',
   distanceKm: 10, timeSec: 3600, avgHr: 140, maxHr: 160, minHr: 120,
   elevGain: 30, cadence: 170, strideM: null, calories: 600, source: 'apple_health', notes: null,
-  segments: null, splits: [{ km: 1, timeSec: 360, avgHr: 140 }], weather: null, hrHist: null, hrCurve: null,
+  segments: null, splits: [{ km: 1, timeSec: 360, avgHr: 140 }], splitsMi: null, weather: null, hrHist: null, hrCurve: null,
   needsType: false,
   shoeId: null,
   subType: null,
@@ -67,11 +67,15 @@ eq(rowToRun(runToRow(raw)).subType, null, 'missing sub_type → null')
 // RA-43: the run's stride round-trips; an old row without the column reads as null
 eq(rowToRun(runToRow({ ...raw, strideM: 1.12 })).strideM, 1.12, 'stride_m → strideM')
 eq(rowToRun({ ...runToRow(raw), stride_m: undefined as unknown as null }).strideM, null, 'missing stride_m → null')
+// RA-6: mile splits round-trip; an old row / cloud payload without the column reads as null (never clears local data on its own)
+eq(rowToRun(runToRow({ ...raw, splitsMi: [{ km: 1.61, timeSec: 580, avgHr: 150 }] })).splitsMi, [{ km: 1.61, timeSec: 580, avgHr: 150 }], 'splits_mi → splitsMi')
+eq(rowToRun({ ...runToRow(raw), splits_mi: undefined as unknown as null }).splitsMi, null, 'missing splits_mi → null')
 
-// Tripwire: if any of these change, a HealthKit re-import could overwrite the user's type.
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+// Tripwire: if any of these change, a HealthKit re-import could overwrite the user's type.
 eq(src('../healthkit/importRuns.ts').includes("writeChange('runs', 'insert'"), true, 'import is insert-only')
 eq(src('./queries.ts').includes('INSERT OR IGNORE INTO ${tbl}'), true, 'local insert ignores existing rows')
+eq(src('./queries.ts').includes('splits_mi'), true, 'splits_mi is a synced runs column')
 eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert ignores existing rows')
 
 console.log('sync.check: all passed')

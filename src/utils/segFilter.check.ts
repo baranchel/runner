@@ -51,4 +51,10 @@ const plainSaved: SubType = { blocks: [{ reps: 1, steps: [
   { km: 0.8, effort: 'work' }, { sec: 90, effort: 'rest' }, { km: 0.4, effort: 'work' }, { km: 0.4, effort: 'work' }] }] }
 eq(workOptions(run, userEfforts(run, plainSaved)).efforts, [], 'plain Work saved → no effort pills')
 
+// RA-6: mi mode pill text; a step planned in metres keeps its name, filtering matches the same text
+const plannedM = run.map((s, i) => (i === 1 ? { ...s, goal: { ...s.goal!, planned: { value: 800, unit: 'm' as const } } } : s))
+eq(workOptions(plannedM, eff, 'mi').amounts, ['800 m', '0.25 mi'], 'mi mode: Watch metres kept, others in miles')
+eq(workOptions(run, eff, 'mi').amounts, ['0.5 mi', '0.25 mi'], 'mi mode pills')
+eq(applyFilter(run, { kind: 'work', amount: '0.25 mi', effort: null }, eff, 'mi').map(r => r.n), [4, 6], 'mi pill filters the same steps')
+
 console.log('segFilter.check: all passed')

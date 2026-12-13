@@ -148,13 +148,17 @@ function form(steps: Sample[], stride: Sample[], paused: [number, number][], fro
   return { cadence: n > 0 && timeSec > 0 ? Math.round(n / (timeSec / 60)) : null, strideM: strideIn(stride, from, to) }
 }
 
-/** Apple's own per-km splits: the Watch stores km and mile splits as two chains of segment events
- *  starting at the workout start. The km chain has ceil(km) links. Time excludes pauses (as in Fitness). */
-function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: Sample[], stride: Sample[]): Split[] | null {
+const KM_PER_MI = 1.609344
+/** Apple's own splits: the Watch stores km and mile splits as two chains of segment events from the workout start.
+ *  link = 1 (km chain, ceil(km) links) or KM_PER_MI (mile chain). Time excludes pauses (as in Fitness).
+ *  Split.km is always the endpoint in km (mile rows end at 1.61, 3.22, …, run distance). */
+function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: Sample[], stride: Sample[], link = 1): Split[] | null {
   const segs = (w.events ?? []).filter(e => e.type === SEGMENT)
   if (segs.length === 0 || distanceKm <= 0) return null
-  const want = Math.ceil(distanceKm - 0.005)
-  for (const first of segs.filter(e => ms(e.start) === ms(w.start))) {
+  const want = Math.ceil(distanceKm / link - 0.005)
+  // the km chain has the shorter first link; with both chains the same length (1.61–2 km) only this tells them apart
+  const firsts = segs.filter(e => ms(e.start) === ms(w.start)).sort((a, b) => (ms(a.end) - ms(b.end)) * (link === 1 ? 1 : -1))
+  for (const first of firsts) {
     const chain = [first]
     let next: WorkoutEvent | undefined
     while ((next = segs.find(e => ms(e.start) === ms(chain[chain.length - 1].end))) && chain.length <= want) chain.push(next)
@@ -164,7 +168,7 @@ function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: S
       const from = ms(e.start), to = ms(e.end)
       const timeSec = Math.round((to - from - pausedIn(p, from, to)) / 1000)
       return {
-        km: i < chain.length - 1 ? i + 1 : round2(distanceKm),
+        km: i < chain.length - 1 ? round2((i + 1) * link) : round2(distanceKm),
         timeSec, avgHr: meanHr(hr, from, to), ...form(steps, stride, p, from, to, timeSec),
       }
     })
@@ -283,6 +287,7 @@ export function mapWorkout(w: WorkoutInput, hr: Sample[], dist: Sample[], steps:
     notes: null,
     segments: stepSegments(w, dist, hr),
     splits: appleSplits(w, distanceKm, hr, steps, stride) ?? sampleSplits(dist, hr, steps, stride, paused),
+    splitsMi: appleSplits(w, distanceKm, hr, steps, stride, KM_PER_MI),
     weather: weather(w.metadata),
     hrHist: stats?.hist ?? null,
     hrCurve: hrCurve(hr, ms(w.start), timeSec, paused),

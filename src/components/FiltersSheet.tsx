@@ -1,12 +1,14 @@
 // RA-17: one sheet for all All runs filters. Edits apply live (the list behind updates); Done closes. Nothing stored.
 import { useEffect, useState } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { fmtTime, NO_FILTERS, parseKm, parseTime, UNCLASSIFIED, type Range, type RunFilters } from '../runs/filters'
+import { fmtTime, NO_FILTERS, parseTime, UNCLASSIFIED, type Range, type RunFilters } from '../runs/filters'
 import { key, label } from '../subtypes/subtypes'
 import type { RunType, SubType } from '../types'
 import { colors, fonts } from '../utils/tokens'
+import { distIn, parseDist, type DistUnit } from '../utils/units'
+import { useUnits } from '../store/useProfileStore'
 
-const kmText = (v: number | null) => (v == null ? '' : String(v))
+const kmText = (v: number | null, u: DistUnit) => (v == null ? '' : String(+distIn(v, u).toFixed(2)))
 const secText = (v: number | null) => (v == null ? '' : fmtTime(v))
 const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x])
 
@@ -14,10 +16,12 @@ export function FiltersSheet({ visible, filters, types, subs, onChange, onClose 
   visible: boolean; filters: RunFilters; types: RunType[]; subs: SubType[]
   onChange: (f: RunFilters) => void; onClose: () => void
 }) {
+  const units = useUnits()
+  const parseKm = (t: string) => parseDist(t, units.dist)
   // text boxes keep what is typed ("8," / "1:0") until it parses; reloaded from the filters on open
   const [text, setText] = useState({ km0: '', km1: '', sec0: '', sec1: '' })
   useEffect(() => {
-    if (visible) setText({ km0: kmText(filters.km[0]), km1: kmText(filters.km[1]), sec0: secText(filters.sec[0]), sec1: secText(filters.sec[1]) })
+    if (visible) setText({ km0: kmText(filters.km[0], units.dist), km1: kmText(filters.km[1], units.dist), sec0: secText(filters.sec[0]), sec1: secText(filters.sec[1]) })
   }, [visible])
 
   const setTypes = (ts: string[]) => onChange({ ...filters, types: ts, subKeys: ts.length ? filters.subKeys : [] })
@@ -52,12 +56,12 @@ export function FiltersSheet({ visible, filters, types, subs, onChange, onClose 
               <Text style={s.section}>SUB-TYPE</Text>
               {subs.map(sub => {
                 const k = key(sub)!
-                return <Check key={k} label={label(sub) ?? ''} on={filters.subKeys.includes(k)} onPress={() => onChange({ ...filters, subKeys: toggle(filters.subKeys, k) })} />
+                return <Check key={k} label={label(sub, units.dist) ?? ''} on={filters.subKeys.includes(k)} onPress={() => onChange({ ...filters, subKeys: toggle(filters.subKeys, k) })} />
               })}
             </>
           )}
 
-          <Text style={s.section}>DISTANCE (KM)</Text>
+          <Text style={s.section}>DISTANCE ({units.dist.toUpperCase()})</Text>
           <View style={s.rangeRow}>
             <Box value={text.km0} onChange={v => editRange('km0', v)} placeholder="min" bad={bad(text.km0, parseKm)} keyboard="decimal-pad" />
             <Text style={s.to}>to</Text>

@@ -13,7 +13,7 @@ function eq(actual: unknown, expected: unknown, msg: string) {
 const run = (o: Partial<Run> = {}): Run => ({
   id: 'r1', healthkitUuid: 'r1', typeId: null, name: 'Run', date: '2026-12-01', startedAt: null,
   distanceKm: 8, timeSec: 2400, avgHr: 140, maxHr: 170, minHr: 100, elevGain: null, cadence: null, strideM: null, calories: null,
-  source: 'apple_health', notes: null, segments: null, splits: [], weather: null,
+  source: 'apple_health', notes: null, segments: null, splits: [], splitsMi: null, weather: null,
   hrHist: null, hrCurve: null, needsType: false, shoeId: null, subType: null, ...o,
 })
 /** Whole-km splits from a list of s/km paces (+ optional partial last km). */
@@ -42,7 +42,7 @@ eq(split(run({ splits: kms([300, 300, 300, 300, 300]) }))?.values, { delta: '1 s
 eq(Math.round(split(run({ splits: kms([300, 300, 300, 300, 300], { km: 0.5, sec: 150 }) }))!.score * 10), 0, '5.5 km all 300 s/km → even')
 
 // ─── fastestKm ───────────────────────────────────────────────────────────────
-eq(fastestKm(run({ splits: kms([300, 280, 310], { km: 0.4, sec: 100 }) }))?.values, { km: '2', pace: '4:40/km' }, 'km 2 is fastest; partial ignored')
+eq(fastestKm(run({ splits: kms([300, 280, 310], { km: 0.4, sec: 100 }) }))?.values, { km: '2', pace: '4:40/km', unit: 'km' }, 'km 2 is fastest; partial ignored')
 eq(fastestKm(run({ splits: [] })), null, 'no splits → none')
 eq(fastestKm(run({ splits: kms([300]) }))?.score, 0.5, 'fixed low score')
 
@@ -103,7 +103,7 @@ eq(quickest(me, [...similar, sim('q', '2026-06-01', 12.5, 3600)], T)?.link, { to
 const w = (t: number) => ({ tempC: t, humidity: 60 })
 const ten = Array.from({ length: 10 }, (_, i) => old(`w${i}`, `2026-11-${String(10 + i).padStart(2, '0')}`, { weather: w(15) }))
 eq(weather(run({ id: 'me', date: '2026-12-01', weather: { tempC: 29, humidity: 70 } }), ten, T)?.values,
-  { since: 'yet', temp: '29 °C', hum: '70 %' }, 'warmest yet')
+  { since: 'yet', temp: '29°C', hum: '70 %' }, 'warmest yet')
 eq(weather(run({ id: 'me', date: '2026-12-01', weather: w(2) }), ten, T)?.direction, 'down', 'coldest')
 eq(weather(run({ id: 'me', date: '2026-12-01', weather: w(15) }), ten.slice(0, 9), T), null, 'under 10 → none')
 eq(weather(run({ id: 'me', date: '2026-12-01', weather: w(20) }), [...ten, old('h', '2026-11-25', { weather: w(25) })], T),
@@ -127,6 +127,18 @@ eq(reps(run({ segments: [rep(250), rep(250), rep(250)] })), null, 'no recovery �
 eq(findings(run({ splits: kms([300, 300, 300, 290, 290, 290]) }), [], {}).map(f => f.key), ['split', 'fastestKm'],
   'plain 6 km run with no history: split + fastest km')
 
+// RA-6 units
+const withMileSplits = run({ splits: kms([300, 280, 310]), splitsMi: [{ km: 1.609344, timeSec: 400, avgHr: null }, { km: 3.218688, timeSec: 390, avgHr: null }] })
+const mi = findings(withMileSplits, [], {}, 'mi').find(f => f.key === 'fastestKm')!
+eq(mi.values.unit, 'mile', 'fastest mile in mi mode')
+eq(mi.values.km, '2', 'mile 2 is fastest')
+eq(findings(withMileSplits, [], {}).find(f => f.key === 'fastestKm')!.values.unit, 'km', 'km mode unchanged')
+eq(findings(run({ splits: kms([300, 280, 310]) }), [], {}, 'mi').find(f => f.key === 'fastestKm')!.values.unit, 'km', 'no mile splits yet → km')
+eq(findings(run({ splits: kms([300, 280, 310]) }), [], {}, 'mi').find(f => f.key === 'fastestKm')!.values.pace, '7:31/mi', 'km rows, pace per mile')
+eq(word(mi, 'r1'), 'Fastest mile: mile 2 · 6:30/mi', 'mile text')
+eq(split(run({ splits: kms([300, 300, 300, 315, 315, 315]) }), 'mi')?.values, { delta: '24 s/mi' }, 'pace gap per mile')
+eq(weather(run({ id: 'me', date: '2026-12-01', weather: { tempC: 29, humidity: 70 } }), ten, T, 'f')?.values.temp, '84°F', '°F weather')
+
 // ─── ranking ─────────────────────────────────────────────────────────────────
 const f = (key: RunFinding['key'], score: number): RunFinding => ({ key, direction: 'steady', score, values: {}, link: { to: 'splits' } })
 eq(pickShown([f('fastestKm', 0.5), f('split', 1.2), f('reps', 1.5), f('drift', 1), f('weather', 1.9)]).map(x => x.key),
@@ -138,7 +150,7 @@ eq(pickShown([]), [], 'nothing → no card')
 
 // ─── phrases ─────────────────────────────────────────────────────────────────
 const SLOTS: Record<string, string> = { delta: '6 s/km', pct: '4 %', since: 'since Aug 3 (a Long run)', n: '6', fast: '4:10/km',
-  slow: '4:18/km', temp: '29 °C', hum: '70 %', km: '4', pace: '4:32/km' }
+  slow: '4:18/km', temp: '29°C', hum: '70 %', km: '4', pace: '4:32/km', unit: 'km' }
 const banned = new RegExp(`\\b(${BANNED.join('|')})\\b`, 'i')
 for (const [key, byDir] of Object.entries(PHRASES))
   for (const [dir, ts] of Object.entries(byDir))

@@ -7,37 +7,41 @@ import { TrendChart } from '../../src/components/Chart'
 import { readMetric } from '../../src/healthkit/insights'
 import { METRICS } from '../../src/insights/metrics'
 import {
-  bucketFor, cardText, EVENT_LABEL, fmtNum, hasData, PERIODS, periodStart, stats,
+  bucketFor, cardText, EVENT_LABEL, fmtNum, hasData, PERIODS, periodStart, shownData, stats,
   type MetricData, type Period,
 } from '../../src/insights/summary'
 import { useInsightsStore } from '../../src/store/useInsightsStore'
+import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDate, fmtHMM } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
 import { colors, fonts, groupColors } from '../../src/utils/tokens'
 
 export default function InsightDetail() {
   const { key } = useLocalSearchParams<{ key: string }>()
-  const metric = METRICS.find(m => m.key === key)
+  const metric0 = METRICS.find(m => m.key === key)
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const cached = useInsightsStore(s => s.data[key])
   const [period, setPeriod] = useState<Period>('3m')
   const [d, setD] = useState<MetricData | null>(null)
+  const units = useUnits()
+  const { weekStart } = units
 
   useEffect(() => {
-    if (!metric) return
+    if (!metric0) return
     let live = true
     setD(null)
-    readMetric(metric, periodStart(period, new Date()), bucketFor(period)).then(r => { if (live) setD(r) })
+    readMetric(metric0, periodStart(period, new Date(), weekStart), bucketFor(period), weekStart).then(r => { if (live) setD(r) })
     return () => { live = false }
-  }, [metric, period])
+  }, [metric0, period, weekStart])
 
-  if (!metric) return <Redirect href="/health" />
+  if (!metric0) return <Redirect href="/health" />
+  const { m: metric, d: dShown } = shownData(metric0, d ?? { points: [] }, units)   // weight / walk + run distance in the user's unit
   const color = groupColors[metric.group]
-  const head = hasData(cached) ? cardText(metric, cached, new Date()) : null
+  const head = hasData(cached) ? cardText(metric, shownData(metric0, cached, units).d, new Date(), weekStart) : null
   const hours = metric.kind === 'sleep' || metric.kind === 'workouts'   // points are hours → show h:mm
   const format = (v: number) => (hours ? fmtHMM(v * 3600) : fmtNum(v, metric.decimals))
-  const st = d && metric.kind !== 'events' ? stats(d.points) : null
+  const st = d && metric.kind !== 'events' ? stats(dShown.points) : null
   const typeTotals = metric.kind === 'workouts' && d?.weeks
     ? Object.entries(d.weeks.reduce<Record<string, number>>((acc, w) => {
         for (const [t, s] of Object.entries(w.byType)) acc[t] = (acc[t] ?? 0) + s
@@ -85,7 +89,7 @@ export default function InsightDetail() {
         <Text style={s.none}>No data in this period.</Text>
       ) : (
         <View style={s.chartBox}>
-          <TrendChart points={d.points} kind={metric.kind === 'line' ? 'line' : 'bars'} color={color} format={format} />
+          <TrendChart points={dShown.points} kind={metric.kind === 'line' ? 'line' : 'bars'} color={color} format={format} />
         </View>
       )}
 

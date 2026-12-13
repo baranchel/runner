@@ -1,6 +1,6 @@
 // RA-40: the WorkoutKit plan a Watch workout was started from, as plain JSON for JS.
 // getPlan(uuid) → { warmup?, blocks: [{ iterations, steps: [{ purpose, goal, paceSec? }] }], cooldown? } | nil
-// goal = { km } | { sec } | { open: true }; paceSec = target pace s/km (middle of a speed-range alert).
+// goal = { km, value, unit } | { sec } | { open: true }; paceSec = target pace s/km (middle of a speed-range alert).
 // getStepKm(uuid) → km per step (workout activities by start time), the Watch's own figure as Fitness shows it | nil
 // Read-only: HealthKit is never written.
 import ExpoModulesCore
@@ -45,7 +45,7 @@ public class WorkoutPlanModule: Module {
 @available(iOS 17.0, *)
 private func goal(_ g: WorkoutGoal) -> [String: Any] {
   switch g {
-  case .distance(let v, let unit): return ["km": Measurement(value: v, unit: unit).converted(to: .kilometers).value]
+  case .distance(let v, let unit): return ["km": Measurement(value: v, unit: unit).converted(to: .kilometers).value, "value": v, "unit": unit.symbol]
   case .time(let v, let unit): return ["sec": Measurement(value: v, unit: unit).converted(to: .seconds).value]
   default: return ["open": true]  // open, energy, pool swim
   }

@@ -10,7 +10,7 @@ const base: Run = {
   id: 'x', healthkitUuid: 'x', typeId: null, name: 'x', date: '2026-01-01', startedAt: null,
   distanceKm: 10, timeSec: 3000, avgHr: 150, maxHr: 170, minHr: 120,
   elevGain: 50, cadence: 170, strideM: null, calories: 600, source: 'apple_health', notes: null,
-  segments: null, splits: [], weather: null, hrHist: null, hrCurve: null,
+  segments: null, splits: [], splitsMi: null, weather: null, hrHist: null, hrCurve: null,
   needsType: false,
   shoeId: null,
   subType: null,
@@ -31,7 +31,8 @@ eq(betterValue(metric('Avg HR'), run({ avgHr: 150 }), run({ avgHr: 150 }), S), n
 eq(betterValue(metric('Calories'), run({ calories: 300 }), run({ calories: 600 }), S), null, 'none rule')
 eq(betterValue(metric('Avg HR'), run({ avgHr: null }), run({ avgHr: 140 }), S), null, 'missing value')
 eq(metric('Avg Pace').get(run({ distanceKm: 0 }), S), null, 'zero distance pace')
-eq(metric('Time').fmt(2892, 'km'), '48:12', 'time format')
+eq(metric('Time').fmt(2892, { dist: 'km', temp: 'c' }), '48:12', 'time format')
+eq([metric('Weather').fmt(20, { dist: 'km', temp: 'c' }), metric('Weather').fmt(20, { dist: 'mi', temp: 'f' })], ['20°C', '68°F'], 'weather follows the temperature unit')
 
 eq(distanceLabel(run({ distanceKm: 8.02 }), run({ distanceKm: 7.98 })), 'SAME DISTANCE · A FAIR COMPARISON', 'same at 0.1 km')
 eq(distanceLabel(run({ distanceKm: 8 }), run({ distanceKm: 8.5 })), 'SIMILAR DISTANCE', 'within 10%')

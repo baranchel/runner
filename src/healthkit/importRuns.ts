@@ -13,9 +13,11 @@ import { applyPlan, historyFor } from './plan'
 import { needsHealthPrompt } from './permissions'
 
 const ANCHOR = 'healthkit_anchor'
-const PLAN_BACKFILL = 'plan_backfill_5'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps; _5: Fast / Steady / Easy levels + goal.kind)
+const PLAN_BACKFILL = 'plan_backfill_6'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps; _5: Fast / Steady / Easy levels + goal.kind; _6: planned unit kept on goals, RA-6)
 const STRIDE_BACKFILL = 'stride_backfill_1'  // RA-43: saved runs got cadence + stride per split and the run's stride once
 const STRIDE_TRIES_KEY = 'stride_backfill_tries', STRIDE_TRIES = 3
+const MILE_BACKFILL = 'splits_mi_backfill_1'  // RA-6: saved runs got Apple's mile splits once
+const MILE_TRIES_KEY = 'splits_mi_backfill_tries', MILE_TRIES = 3
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
@@ -100,6 +102,7 @@ async function run(epoch: number): Promise<number> {
   }
   if (!getMeta(PLAN_BACKFILL)) backfillPlans(stale).catch(e => console.warn('[healthkit] plan backfill failed', e))
   if (!getMeta(STRIDE_BACKFILL)) backfillStride(stale).catch(e => console.warn('[healthkit] stride backfill failed', e))
+  if (!getMeta(MILE_BACKFILL)) backfillMiles(stale).catch(e => console.warn('[healthkit] mile backfill failed', e))
   return todo.length
 }
 
@@ -117,18 +120,21 @@ async function backfillPlans(stale: () => boolean) {
     // oldest first, so each run's effort history (the runs before it) already has its new levels
     const todo = all.filter(r => r.source === 'apple_health' && (r.segments?.length ?? 0) >= 2)
       .sort((a, b) => (a.startedAt ? parseIso(a.startedAt) : 0) - (b.startedAt ? parseIso(b.startedAt) : 0))
-    let changed = 0, gotData = false
+    let changed = 0, gotData = false, noUnit = false
     for (const r of todo) {
       const [plan, kms] = await Promise.all([getPlan(r.healthkitUuid), getStepKm(r.healthkitUuid)])
       if (stale()) return
       if (plan || kms) gotData = true
+      if (plan && [plan.warmup, plan.cooldown, ...plan.blocks.flatMap(x => x.steps)].some(s => s && 'km' in s.goal && s.goal.unit == null)) noUnit = true
       const real = withStepKm(r.segments, kms)
       const segments = applyPlan(real, plan, historyFor(all, r.startedAt))
       if (canon(segments) !== canon(r.segments)) { writeChange('runs', 'update', { id: r.id, segments }); changed++ }
       r.segments = segments  // the later runs' history sees the new levels
     }
-    // nothing came back (iOS 16, failed queries) → try again next start
-    if (todo.length === 0 || gotData) setMeta(PLAN_BACKFILL, '1')
+    // nothing came back (iOS 16, failed queries) → try again next start. RA-6 (_6): also while a distance goal comes back
+    // without its `unit` (an older module build): the flag would be set with nothing learned and never run on the new build.
+    // Time-only / open-only plans have no such goal, so they finish after one pass.
+    if (todo.length === 0 || (gotData && !noUnit)) setMeta(PLAN_BACKFILL, '1')
     if (changed > 0) { useRunStore.getState().load(); syncNow() }
   } finally { backfilling = false }
 }
@@ -166,6 +172,35 @@ async function backfillStride(stale: () => boolean) {
   } finally { strideFilling = false }
 }
 
+/** RA-6, once per login: Apple's mile splits for runs saved before. Writes only splits_mi (HealthKit-derived);
+ *  type, notes, shoe, edits, sub-type, splits and segments aren't touched. Done once some run had a mile chain,
+ *  or after MILE_TRIES starts without any (no Watch runs) so it doesn't re-read every run on every start. */
+let milesFilling = false
+async function backfillMiles(stale: () => boolean) {
+  const m = await hk()
+  if (milesFilling || !m || stale()) return
+  milesFilling = true
+  try {
+    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.splitsMi)
+    let changed = 0, got = false
+    for (const r of todo) {
+      const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [r.healthkitUuid.toUpperCase()] } })
+      if (stale()) return
+      if (!w) continue
+      const mapped = await readWorkout(m, w)
+      if (stale()) return
+      if (!mapped.splitsMi) continue
+      got = true
+      writeChange('runs', 'update', { id: r.id, splits_mi: mapped.splitsMi })
+      changed++
+    }
+    const tries = Number(getMeta(MILE_TRIES_KEY) ?? 0) + 1
+    if (todo.length === 0 || got || tries >= MILE_TRIES) setMeta(MILE_BACKFILL, '1')
+    else setMeta(MILE_TRIES_KEY, String(tries))
+    if (changed > 0) { useRunStore.getState().load(); syncNow() }
+  } finally { milesFilling = false }
+}
+
 // Postgres jsonb reorders object keys: compare with sorted keys, or every pulled run looks changed
 const canon = (v: unknown) => JSON.stringify(v, (_, x) =>
   x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x)
@@ -178,7 +213,7 @@ const quantity = (v: unknown): Q | undefined =>
 type HK = NonNullable<Awaited<ReturnType<typeof hk>>>
 type Workout = Awaited<ReturnType<HK['queryWorkoutSamples']>>[number]
 
-/** One workout + its samples → Run (import and the RA-43 stride backfill). */
+/** One workout + its samples → Run (import and the RA-43 / RA-6 backfills). */
 async function readWorkout(m: HK, w: Workout) {
   const range = { filter: { date: { startDate: w.startDate, endDate: w.endDate } }, limit: 0, ascending: true }
   const src = w.sourceRevision.source.bundleIdentifier

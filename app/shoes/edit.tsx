@@ -10,17 +10,20 @@ import { ListPicker } from '../../src/components/ListPicker'
 import { ColorDot, ShoeLogo } from '../../src/components/ShoeLogo'
 import { confirmDeleteShoe, editShoe } from '../../src/shoes/alerts'
 import { COLOR_KEYS, GENERIC_KM, pastRunCandidates, type ColorKey } from '../../src/shoes/shoes'
+import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
 import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { distIn, miToKm } from '../../src/utils/units'
 
 const today = () => isoDate(new Date())
 
 export default function EditShoe() {
   const router = useRouter()
+  const u = useUnits().dist
   const { id } = useLocalSearchParams<{ id?: string }>()
   const existing = useShoeStore(s => s.shoes.find(x => x.id === id))
   const { add, retire, unretire } = useShoeStore.getState()
@@ -35,9 +38,11 @@ export default function EditShoe() {
   const [name, setName] = useState(existing?.name ?? '')
   const [from, setFrom] = useState(existing?.in_use_from ?? today())
   const [showDate, setShowDate] = useState(false)
-  const [limit, setLimit] = useState(existing ? String(Math.round(existing.limit_km)) : '')
+  const [limit, setLimit] = useState(existing ? String(Math.round(distIn(existing.limit_km, u))) : '')
+  const [limit0] = useState(limit)  // as shown on open: unchanged text keeps the stored km exactly (no mi rounding)
   const [limitTouched, setLimitTouched] = useState(!!existing)  // user's own number is never overwritten
   const [hint, setHint] = useState('')
+  const [prefilled, setPrefilled] = useState<{ text: string; km: number } | null>(null)  // catalogue limit as shown + its exact km
   const [picker, setPicker] = useState<'brand' | 'model' | null>(null)
 
   useEffect(() => { fetchCatalogue().then(c => {
@@ -52,22 +57,23 @@ export default function EditShoe() {
 
   const prefill = (km: number, text: string) => {
     setHint(text)
-    if (!limitTouched) setLimit(String(km))
+    if (!limitTouched) { const text = String(Math.round(distIn(km, u))); setLimit(text); setPrefilled({ text, km }) }
   }
   const pickBrand = (b: CatalogueBrand) => { setBrand(b.name); setTypedBrand(false); setModel(''); setTypedModel(false); setHint(''); setPicker(null) }
   const pickModel = (m: { name: string; km: number }) => {
     setModel(m.name); setTypedModel(false); setPicker(null)
-    prefill(m.km, `Recommended for ${m.name}: ${m.km} km`)
+    prefill(m.km, `Recommended for ${m.name}: ${Math.round(distIn(m.km, u))} ${u}`)
   }
   const otherModel = () => {
     setModel(''); setTypedModel(true); setPicker(null)
-    prefill(GENERIC_KM, `Typical for running shoes: ${GENERIC_KM} km`)
+    prefill(GENERIC_KM, `Typical for running shoes: ${Math.round(distIn(GENERIC_KM, u))} ${u}`)
   }
 
   const save = () => {
-    const limitKm = Number(limit.replace(',', '.'))
+    const typed = Number(limit.replace(',', '.'))
+    const limitKm = existing && limit === limit0 ? existing.limit_km : !existing && prefilled && limit === prefilled.text ? prefilled.km : u === 'mi' ? miToKm(typed) : typed
     if (!brand.trim() || !model.trim()) return Alert.alert('Brand and model are needed.')
-    if (!(limitKm > 0)) return Alert.alert('Set a limit in km.')
+    if (!(limitKm > 0)) return Alert.alert(`Set a limit in ${u}.`)
     const fields = { brand: brand.trim(), model: model.trim(), name: name.trim() || null, color, in_use_from: from, limit_km: limitKm }
     if (existing) {
       editShoe(existing.id, fields)  // lowers remembered alert levels + runs the 90% / 100% check
@@ -117,7 +123,7 @@ export default function EditShoe() {
       {modelField ? (
         <TextInput style={s.input} value={model} onChangeText={setModel} placeholder="Model"
           placeholderTextColor={colors.textGhost}
-          onFocus={() => { if (!hint) prefill(GENERIC_KM, `Typical for running shoes: ${GENERIC_KM} km`) }} />
+          onFocus={() => { if (!hint) prefill(GENERIC_KM, `Typical for running shoes: ${Math.round(distIn(GENERIC_KM, u))} ${u}`) }} />
       ) : (
         <TouchableOpacity style={s.input} onPress={() => setPicker('model')} disabled={!brand}>
           <Text style={model ? s.value : s.placeholder}>{model || 'Choose model'}</Text>
@@ -151,7 +157,7 @@ export default function EditShoe() {
       <View style={s.input}>
         <TextInput style={[s.value, s.mono, { flex: 1 }]} value={limit} keyboardType="number-pad"
           onChangeText={t => { setLimit(t); setLimitTouched(t !== '') }} placeholder="700" placeholderTextColor={colors.textGhost} />
-        <Text style={s.value}>km</Text>
+        <Text style={s.value}>{u}</Text>
       </View>
       {!!hint && <Text style={s.hint}>{hint}</Text>}
 
@@ -182,7 +188,7 @@ export default function EditShoe() {
             left={b => <ShoeLogo brand={b.name} size={28} />} onPick={pickBrand}
             onOther={() => {
               setBrand(''); setTypedBrand(true); setModel(''); setTypedModel(true); setPicker(null)
-              prefill(GENERIC_KM, `Typical for running shoes: ${GENERIC_KM} km`)
+              prefill(GENERIC_KM, `Typical for running shoes: ${Math.round(distIn(GENERIC_KM, u))} ${u}`)
             }}
             onClose={() => setPicker(null)} />
           <ListPicker visible={picker === 'model'} title={brand} items={brandEntry?.models ?? []} label={m => m.name}

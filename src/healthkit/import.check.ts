@@ -79,6 +79,7 @@ eq(mapWorkout(w, [], dist, []).hrCurve, null, 'no HR → no curve')
 // ─── Real Apple Watch run (Bar, 17 Nov 2026, interval workout with a 30 s pause) ──────────────
 // Expected split times are what the Fitness app shows for this run.
 const T = (s: string) => new Date(`2026-11-17T${s}Z`)
+const appleSegAt = (a: number, b: number) => ({ type: 7, start: at(a), end: at(b) })
 const seg = (a: string, b: string) => ({ type: 7, start: T(a), end: T(b) })
 const km = ['16:25:57.330', '16:33:57.133', '16:41:15.880', '16:48:30.982', '16:54:21.984', '16:59:47.930',
   '17:05:34.123', '17:11:03.951', '17:18:38.383', '17:28:30.189', '17:30:34.113']
@@ -104,6 +105,14 @@ const real = mapWorkout({
 eq(real.splits.map(s => s.timeSec), [480, 439, 405, 351, 326, 346, 330, 454, 592, 124], 'Apple km splits, pause excluded (Fitness: 8:00 7:19 6:45 5:51 5:26 5:46 5:30 7:34 9:52 2:04)')
 eq(real.splits.map(s => s.km), [1, 2, 3, 4, 5, 6, 7, 8, 9, 9.07], 'split km labels, last partial')
 eq([real.distanceKm, real.timeSec, real.calories, real.elevGain, real.avgHr], [9.07, 3846, 796, 14, 158], 'Fitness: 9.07 km, 1:04:06, 796 cal, 14 m, 158 bpm')
+eq(real.splitsMi?.length, Math.ceil(real.distanceKm / 1.609344 - 0.005), 'mile chain kept: one row per started mile')
+eq(real.splitsMi![0].km, 1.61, 'first mile split ends at 1.61 km')
+eq(real.splitsMi!.at(-1)!.km, real.splits.at(-1)!.km, 'last mile split ends at the run distance')
+eq(real.splitsMi!.map(s => s.km), [1.61, 3.22, 4.83, 6.44, 8.05, 9.07], 'mile split km labels')
+eq(real.splitsMi!.reduce((n, s) => n + s.timeSec, 0), real.splits.reduce((n, s) => n + s.timeSec, 0), 'mile and km splits cover the same active time')
+eq(mapWorkout({ ...w, events: [] }, [], [], []).splitsMi, null, 'no segment events → no mile splits (no sample fallback)')
+const under = mapWorkout({ ...w, totalDistance: { unit: 'm', quantity: 1200 }, events: [appleSegAt(0, 300), appleSegAt(300, 750), appleSegAt(0, 750)] }, [], [], [])
+eq([under.splits.map(s => s.km), under.splitsMi?.map(s => s.km)], [[1, 1.2], [1.2]], 'run under 1 mile: one mile link ending at the run distance')
 eq(real.weather, { tempC: 19, humidity: 80 }, 'Fitness: 19°, 80%')
 eq(real.date, '2026-11-17', "date in the run's time zone")
 eq(mapWorkout({ ...w, start: T('22:30:00.000'), metadata: { HKTimeZone: 'Asia/Jerusalem' } }, [], [], []).date,
@@ -190,5 +199,12 @@ eq(mapWorkout(w, [], dist, []).splits.map(s => s.cadence), [null, null, null], '
 const walkPause = [{ type: 1, start: at(300), end: at(300) }, { type: 2, start: at(400), end: at(400) }]
 eq(mapWorkout({ ...w, events: [appleSeg(0, 300), appleSeg(300, 600), appleSeg(600, 750), ...walkPause] }, [], dist, steps).splits.map(s => s.cadence),
   [170, 170, 170], 'steps during a pause left out of split cadence')
+
+// M1: 1.8 km has two links in both chains (km: 1 + 0.8, mile: 1.61 + 0.19) — each chain must still be told apart
+const km18 = [appleSegAt(0, 300), appleSegAt(300, 540)], mi18 = [appleSegAt(0, 480), appleSegAt(480, 540)]
+for (const [name, events] of [['km first', [...km18, ...mi18]], ['mile first', [...mi18, ...km18]]] as const) {
+  const both = mapWorkout({ ...w, end: at(540), totalDistance: { unit: 'm', quantity: 1800 }, events: [...events] }, [], [], [])
+  eq([both.splits.map(s => s.timeSec), both.splitsMi?.map(s => s.timeSec)], [[300, 240], [480, 60]], `1.8 km, both chains, ${name}`)
+}
 
 console.log('import.check OK')
