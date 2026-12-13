@@ -324,7 +324,7 @@ const s = StyleSheet.create({
   selectText:  { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.lime },
   searchRow:   { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   search:      { flex: 1, minHeight: 44, borderRadius: 15, backgroundColor: colors.bgSurface, flexDirection: 'row', flexWrap: 'wrap',
-                 alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
+                 alignItems: 'center', alignContent: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },  // alignContent: a wrapping box packs its lines at the top otherwise, so the text sat high
   searchInput: { flex: 1, minWidth: 80, fontFamily: fonts.body, fontSize: 12, color: colors.textPrimary, paddingVertical: 4 },
   pill:        { backgroundColor: colors.bgElevated, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 8 },
   pillText:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textPrimary },
