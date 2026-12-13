@@ -4,9 +4,9 @@
 import { amount } from '../subtypes/subtypes.ts'
 import { parseIso } from './mapWorkout.ts'
 import { DIST_MIN, DIST_TOL, TIME_TOL } from '../utils/step.ts'
-import type { Effort, Segment } from '../types/index.ts'
+import type { Effort, PlanUnit, Segment } from '../types/index.ts'
 
-export type Goal = { km: number } | { sec: number } | { open: true }
+export type Goal = { km: number; value?: number; unit?: string } | { sec: number } | { open: true }
 export interface PlanStep { goal: Goal; paceSec?: number }  // paceSec = target pace (middle of a pace-alert range)
 export interface Plan {
   warmup?: PlanStep
@@ -20,6 +20,7 @@ export interface Planned extends PlanStep {
   pos?: string                              // "block:step": the same step in every iteration
 }
 
+const UNITS: readonly string[] = ['m', 'km', 'mi', 'yd', 'ft']  // RA-6: the unit the plan shows (old module builds send none)
 const LEVEL_GAP = 20    // s/km: sorted work paces jumping by this much or more start a new effort group
 const STEADY_MAX = 65   // s/km: with two groups, the slower is steady when within this of fast, else easy (Bar 2026-11-29)
 const WINDOW_DAYS = 56  // history: work steps of plan runs in the 8 weeks before the run
@@ -132,7 +133,11 @@ function toSegment(s: Segment, p: Planned, effort: Effort): Segment {
   // subProblem() allows km to 2 decimals and whole seconds only
   const amt = 'km' in p.goal ? { km: Math.round(p.goal.km * 100) / 100 } : { sec: Math.round(p.goal.sec) }
   const pace = p.paceSec && effort !== 'rest' ? { paceSec: Math.round(p.paceSec) } : {}
-  return { ...s, type, label: `${kind} · ${amount({ ...amt, effort })}`, goal: { ...amt, ...pace, effort, kind: p.kind === 'work' ? 'work' : 'recovery', block: p.block! } }
+  // RA-6: keep the plan's own figure + unit ("1 mi", "800 m") so the name doesn't turn into "1.61 km"
+  const planned = 'km' in p.goal && p.goal.value != null && UNITS.includes(p.goal.unit ?? '')
+    ? { planned: { value: Math.round(p.goal.value * 100) / 100, unit: p.goal.unit as PlanUnit } } : {}
+  return { ...s, type, label: `${kind} · ${amount({ ...amt, ...planned, effort })}`,
+    goal: { ...amt, ...planned, ...pace, effort, kind: p.kind === 'work' ? 'work' : 'recovery', block: p.block! } }
 }
 
 /** Lay the plan over the recorded steps. Doesn't fit (more steps than planned, or 2+ finished steps

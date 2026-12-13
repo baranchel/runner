@@ -110,6 +110,17 @@ eq(label(fromGoals(ready)!), '2 × 800 m @ 3:45 / 90 s', 'get-ready block: sub-t
 const pMi: Plan = { blocks: [{ iterations: 2, steps: [{ purpose: 'work', goal: { km: 1.609344 } }, { purpose: 'recovery', goal: { sec: 90 } }] }] }
 const mi = applyPlan([seg(1.61, 360), seg(0.2, 90), seg(1.6, 360), seg(0.2, 90)], pMi)
 eq([mi![0].label, mi![0].goal!.km], ['Work · 1.61 km', 1.61], 'mile goal rounded')
+eq(mi![0].goal!.planned, undefined, 'no unit from an old module: no planned')
+
+// RA-6: the planned unit rides along on the goal; the label keeps it
+const pmi = applyPlan([seg(1.61, 360)], { blocks: [{ iterations: 1, steps: [{ purpose: 'work', goal: { km: 1.609344, value: 1, unit: 'mi' } }] }] })
+eq(pmi![0].goal!.planned, { value: 1, unit: 'mi' }, 'planned unit stored')
+eq(pmi![0].label, 'Work · 1 mi', 'label in the plan unit')
+const pm8 = applyPlan([seg(0.8, 180)], { blocks: [{ iterations: 1, steps: [{ purpose: 'work', goal: { km: 0.8, value: 800, unit: 'm' } }] }] })
+eq(pm8![0].label, 'Work · 800 m', 'metres plan unchanged')
+eq(pm8![0].goal!.planned, { value: 800, unit: 'm' }, 'metres planned')
+const pbad = applyPlan([seg(0.8, 180)], { blocks: [{ iterations: 1, steps: [{ purpose: 'work', goal: { km: 0.8, value: 800, unit: 'furlong' } }] }] })
+eq(pbad![0].goal!.planned, undefined, 'unknown unit: no planned')
 
 // two blocks: warm-up + 2 × (400 m / 60 s) + 2 × (200 m / 60 s) + cool-down
 const p2: Plan = { warmup: { goal: { open: true } }, blocks: [
