@@ -49,7 +49,7 @@ Every reached target is in the Reached list from the moment it is reached, also 
 
 **Stop.** A target can be stopped at any time, after a confirmation. If it was ever reached it keeps its medals in the Reached list; otherwise it is removed.
 
-**Edit.** Never reached: the target is changed in place. Already reached: the old one is stopped and a new one takes its place in the list, so old medals keep the amount they were earned for.
+**Edit.** Never reached: the target is changed in place. A Distance or Runs target then counts from the current period, so a lower amount gives no medals for past ones; a one-run target keeps its start day. Already reached: the old one is stopped and a new one takes its place in the list, so old medals keep the amount they were earned for.
 
 **Already reached when saved.** A period target can be made after its total was passed. It is saved as Reached with its medal, without a full-screen moment. The form says so before saving.
 
@@ -84,7 +84,7 @@ Shown on the New target screen, calculated from the runs. Tapping one fills in t
 **Targets** `app/targets/index.tsx`, opened from the Dashboard card and from a new row in More → Progress ("Targets", with the number running).
 - *Running:* every target the Dashboard could show, main one first with a lime outline. Tap a card → Edit, Make main, Stop.
 - *Date passed:* with the two actions above.
-- *Reached:* medal, name, "last in November" or the date, and "3×" for repeating ones. Tap → the runs of the last reached period (RA-37's `app/achievements/runs.tsx`) or the run itself. Remove (with confirmation) deletes the target and its medals.
+- *Reached:* medal, name, "last in November" or the date, and "3×" for repeating ones. Tap → the runs of the last reached period (RA-37's `app/achievements/runs.tsx`) or the run itself. Remove (with confirmation) deletes the target and its medals. It shows only on targets that are over; a running one is stopped first.
 - *No targets yet:* one line and a "New target" button.
 
 **New / edit target** `app/targets/edit.tsx`. Suggestions (new only), then Distance / Runs / One run, the amount, Week / Month / Year, Once / Repeat. For One run: chips 5K, 10K, Half, Marathon or a typed distance, an optional time, an optional date. A line under the form shows what it means now: "Already 68 km this month", or the pace for a timed distance ("5:00/km").
