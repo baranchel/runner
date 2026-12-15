@@ -1,3 +1,5 @@
+import type { Bests } from '../healthkit/bests.ts'
+
 export interface RunType {
   id: string
   name: string
@@ -59,6 +61,7 @@ export interface Run {
   notes: string | null
   segments: Segment[] | null
   splits: Split[]
+  bests?: Bests | null      // RA-37: fastest seconds per badge distance anywhere in the run; null / absent = not measured (splits are used)
   splitsMi: Split[] | null  // RA-6: Apple's mile splits (km = endpoint in km); null = not read yet
   weather: { tempC: number; humidity: number } | null
   hrHist: Record<string, number> | null  // seconds at each bpm (rounded); zones are computed from it (RA-9)
