@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type ImageSourcePropType } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useAchievements } from '../../src/achievements/useAchievements'
 import { signOut, deleteAccount } from '../../src/api/auth'
 import { clearAll, pendingCount } from '../../src/db/queries'
 import { syncNow } from '../../src/db/sync'
@@ -14,6 +15,7 @@ export default function More() {
   const router = useRouter()
   const profile = useProfileStore(s => s.profile)
   const units = useUnits()
+  const { earnedCount, list } = useAchievements()
   const name = [profile?.first_name, profile?.last_name].map(n => n?.trim()).filter(Boolean).join(' ')
   const initials = [profile?.first_name, profile?.last_name].map(n => n?.trim()[0] ?? '').join('').toUpperCase()
 
@@ -78,6 +80,11 @@ export default function More() {
           </View>
           <Text style={s.profileChevron}>›</Text>
         </TouchableOpacity>
+
+        <Group label="Progress">
+          <Row label="Achievements" icon={require('../../assets/badges/trophy.png')} value={`${earnedCount} of ${list.length}`}
+            onPress={() => router.push('/achievements')} />
+        </Group>
 
         <Group label="Training">
           <Row label="Heart-rate zones" icon={require('../../assets/heart-rate.png')}

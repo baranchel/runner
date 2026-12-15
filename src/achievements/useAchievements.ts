@@ -1,0 +1,55 @@
+// RA-37: one shared result for every screen (run cards sit in long lists), and the waiting full-screen moment.
+import { create } from 'zustand'
+import { getMeta } from '../db/queries'
+import { unitsNow, useProfileStore, useUnits } from '../store/useProfileStore'
+import { useRunStore } from '../store/useRunStore'
+import type { Run } from '../types'
+import { isoDate } from '../utils/profile'
+import type { WeekStart } from '../utils/units'
+import { achievements, type Achievements } from './badges'
+import { momentOf, newsOf, sameSeen, seenNow, type Moment, type Seen } from './news'
+
+let cache: { runs: Run[]; ws: WeekStart; today: string; out: Achievements } | null = null
+function compute(runs: Run[], ws: WeekStart): Achievements {
+  const today = isoDate(new Date())
+  if (cache?.runs !== runs || cache.ws !== ws || cache.today !== today) cache = { runs, ws, today, out: achievements(runs, ws, today) }
+  return cache.out
+}
+
+export function useAchievements(): Achievements {
+  const runs = useRunStore(s => s.runs)
+  return compute(runs, useUnits().weekStart)
+}
+
+type News = {
+  moment: Moment | null
+  seen: Seen | null     // goes to the profile when the moment opens (null = already saved)
+  hold: boolean         // a sheet is open over the tabs: wait
+  /** After sync + import + bests backfill: queue a moment, or store changed values silently. */
+  check: () => void
+  /** The moment is on screen: remember it as seen and empty the queue. */
+  opened: () => void
+  reset: () => void
+}
+
+export const useNews = create<News>((set, get) => ({
+  moment: null, seen: null, hold: false,
+
+  check: () => {
+    const profile = useProfileStore.getState().profile
+    if (!profile || !getMeta('synced')) return   // before the first full pull the phone doesn't know the history
+    const a = compute(useRunStore.getState().runs, unitsNow().weekStart)
+    const seen = seenNow(a), moment = momentOf(newsOf(a, profile.badges_seen))
+    if (moment) return set({ moment, seen })
+    if (get().seen) set({ moment: null, seen: null })   // queued but no longer true (run deleted meanwhile)
+    if (!sameSeen(profile.badges_seen, seen)) useProfileStore.getState().save(profile.id, { badges_seen: seen })
+  },
+
+  opened: () => {
+    const { seen } = get(), profile = useProfileStore.getState().profile
+    set({ moment: null, seen: null })
+    if (seen && profile) useProfileStore.getState().save(profile.id, { badges_seen: seen })
+  },
+
+  reset: () => set({ moment: null, seen: null, hold: false }),
+}))

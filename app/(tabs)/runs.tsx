@@ -6,6 +6,7 @@ import { RunCard } from '../../src/components/RunCard'
 import {
   FilterPill, MonthHeader, SORTS, buildSections, pick, pickRunType, type RunSection, type SortKey,
 } from '../../src/components/RunPickerList'
+import { useNews } from '../../src/achievements/useAchievements'
 import { FiltersSheet } from '../../src/components/FiltersSheet'
 import { activeCount, chips as filterChips, clearGroup, keep, NO_FILTERS, subOptions, UNCLASSIFIED, type RunFilters } from '../../src/runs/filters'
 import { importNewRuns } from '../../src/healthkit/importRuns'
@@ -88,6 +89,8 @@ export default function Runs() {
     typeName: id => (id === UNCLASSIFIED ? 'Unclassified' : typeMap[id]?.name ?? '—'),
     subLabel: k => label(subs.find(o => key(o) === k) ?? null, units.dist) ?? '1 sub-type',
   }, units.dist)
+
+  useEffect(() => useNews.setState({ hold: sheet }), [sheet])  // RA-37: no full-screen moment over the open sheet
 
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => {
