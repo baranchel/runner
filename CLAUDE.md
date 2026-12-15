@@ -35,6 +35,7 @@ iOS running tracker app. Reads workouts from Apple HealthKit, lets user classify
 
 - **Expo Go**: use for all UI work with mock data. Works on Windows → iPhone without any build step.
 - **EAS dev build**: installed on Bar's iPhone (2026-11-18). Required for HealthKit and native Google/Apple sign-in. Run with `npx expo start --dev-client`. Rebuild (`eas build --profile development --platform ios`) only after adding native packages or changing `app.json`.
+- **EAS preview build**: standalone app without Metro (`eas build --profile preview --platform ios`); replaces the dev build on the phone (same bundle ID). JS-only changes: `eas update --branch preview --environment preview`. Native changes: raise `version` in `app.json` first, then rebuild. See `architecture.md` → Development Workflow.
 - **Auth email links**: Supabase rejects redirect addresses with an IP host, so in Expo Go use `npx expo start --tunnel` (`exps://`); the dev build uses `chronodrom://`. See `architecture.md` → Development Workflow.
 - After switching branches, run `npm install` (branches have different dependencies).
 - **EAS production**: `eas build --profile production --platform ios` → TestFlight.

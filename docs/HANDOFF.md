@@ -12,15 +12,14 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar works on Windows (no Mac), tests on his iPhone via Expo Go / EAS dev build. Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2026-12-13)
+## Next session: start here (updated 2026-12-15)
 
-### Open tasks (2026-12-13) — Bar picks the next one
+### Open tasks (2026-12-15) — Bar picks the next one
 
-`main` has everything up to RA-6 units + week start (merged 2026-12-13). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to the preview build (merged 2026-12-15). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
-| **Preview build** (`feature/preview-build`, no ticket) | Standalone build + `expo-updates` OTA (details in "Later task … preview-build" below). ~1.5–3 h wall clock, ~30–45 min of Bar's time (EAS queue). Bar: do it when he has the time. | Medium |
 | **RA-6 Preferences (rest)** | Units + week start done; left: pace vs speed, default All Runs filter, language | Medium / High (language) |
 | **RA-44 First-run tour** | Step-by-step overlay shown once after onboarding | Medium |
 | **RA-23 Personal targets** | Suggested + custom targets, auto progress, Dashboard target card (slot designed in the tab-layout spec), Goals screen, Mark done / Do it again; new table + migration | High |
@@ -28,7 +27,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 | **RA-29 rest** | Calculated metrics (HRmax trend, aerobic efficiency, training load, est. VO2max) — check what RA-45 already covers | Medium |
 | **RA-37 Achievements** | Only ideas so far → brainstorm first | High |
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
-| **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; needs the preview build | High |
+| **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; TestFlight steps in "Done: Preview build" below | High |
 | **RA-12 Linked apps** (Strava, Garmin…) | OAuth per service, backend for token secrets, cross-source import + dedupe | Very high |
 | **RA-48 Friends & Coaches** (replaces RA-20) | Requests as trainee / coach / friend (RA-49), coach code typed by the trainee (RA-50), per-connection sharing (RA-51), feed + kudos/comments (RA-52), compare with a friend (RA-53), coach sets goals (RA-54, needs RA-23), groups (RA-55). Open design point: sharing health metrics conflicts with "never store Health metrics" (see RA-51) | Very high |
 | **Phase 3** | Android (Health Connect) + GPS route map | Very high |
@@ -101,9 +100,15 @@ Bar: the app showed 209 m for a 200 m step (Fitness and the Watch show 200 m), s
 
 RA-15 follow-up (Bar): the suggested card also lists the blocks detected for the suggested type (one line per block, max 3, then "+ N more blocks" — Bar chose this over one wrapped label), so **Confirm** saves type + blocks in one tap; **Edit blocks** saves the type and opens the sub-type sheet; Change and runs without blocks keep the old two-step flow. `blockLabels()` added to `src/subtypes/subtypes.ts` (+ check). Spec section "One tap" in the RA-15 spec. tsc + self-checks pass. **Device-tested 2026-12-08 on a real interval run (3 × 800, 2 × 400, 2 × 200): works and looks good.** Then Bar asked: a walk between the warm-up and the first rep must not be part of the blocks → `fromGoals()` drops leading rest steps in one-off blocks (rest inside repeats and an easy start stay; check cases added). A sub-type already saved with the walk keeps it — re-save it in the sub-type sheet. Also (Bar): Run Detail Target pace rows show the step's planned amount ("1 · 800 m", "5 · 400 m") instead of a bare number. **Not committed.** Test the same way as RA-15 (old Watch-plan runs faked with `needs_type = true`).
 
-### Later task (Bar, 2026-12-08): use the app without Metro — `feature/preview-build`
+### Done: Preview build, the app without Metro — branch `preview-build` (merged 2026-12-15)
 
-Today only the dev build exists, so the app needs Metro on Bar's PC (away from home: `npx expo start --dev-client --tunnel`, PC on). Chosen direction: a standalone **preview** build (internal distribution) + **`expo-updates`** for over-the-air JS updates (`eas update --branch preview`), so the app runs anywhere and JS changes arrive without a rebuild. Setup: `preview` profile in `eas.json` (distribution internal, channel `preview`, environment `preview`), install `expo-updates` (native → one build), `runtimeVersion` + `updates.url` in `app.json`, copy the 4 env vars into the EAS `preview` environment. Dev build stays for work with Metro. TestFlight later, on the same update setup (channel `production`): one-time — App Store Connect app record (EAS can create it on the first `eas submit`), the 4 env vars in the EAS `production` environment, `autoIncrement: true` in the production profile, `ios.infoPlist.ITSAppUsesNonExemptEncryption: false` in `app.json`, Bar as internal tester; each native release = `eas build --profile production --platform ios` + `eas submit --platform ios --latest` (~30–60 min, builds expire after 90 days); JS-only changes = `eas update --branch production`. Check the RA-34 offline start on the first one. **Other testers (Bar wants friends to test):** external testers in TestFlight (email invite or public link, no developer account needed); the first external build needs Beta App Review → provide "what to test", feedback email and a demo account (login required; reviewers have no Watch runs). Have a simple privacy policy URL first (their health data goes to our Supabase). Own branch from `main`, own session.
+Standalone **preview** build (internal distribution) + **`expo-updates`**: the app runs anywhere, JS changes arrive over the air. How to use it: `architecture.md` → Development Workflow.
+- **Done:** `preview` profile in `eas.json` (channel + environment `preview`), `expo-updates`, `runtimeVersion` (policy `appVersion`) + `updates.url` in `app.json`, the env vars in the EAS `preview` environment. First build finished 2026-12-15 (~5 min).
+- **Device-tested by Bar 2026-12-15:** offline start works; a shoe changed offline reached Supabase after reconnecting (RA-34).
+- **Not tested yet:** the first `eas update` (nothing published on the `preview` branch so far).
+- **Known:** preview and dev builds share the bundle ID, so installing one replaces the other. Sync runs on sign-in / app start, on return to the foreground and after an edit, not at the moment the connection returns (that needs NetInfo, a native package; skipped).
+
+**TestFlight later (RA-33)**, on the same update setup (channel `production`). One-time: App Store Connect app record (EAS can create it on the first `eas submit`), the 4 env vars in the EAS `production` environment, `channel: production` + `autoIncrement: true` in the production profile, Bar as internal tester. Each native release = `eas build --profile production --platform ios` + `eas submit --platform ios --latest` (~30–60 min, builds expire after 90 days); JS-only changes = `eas update --branch production --environment production`. **Other testers (Bar wants friends to test):** external testers in TestFlight (email invite or public link, no developer account needed); the first external build needs Beta App Review → provide "what to test", feedback email and a demo account (login required; reviewers have no Watch runs). Have a simple privacy policy URL first (their health data goes to our Supabase).
 
 ### Done: RA-15 Auto-suggest run type — `feature/auto-type` (2026-11-29)
 
