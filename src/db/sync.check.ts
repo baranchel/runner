@@ -83,6 +83,8 @@ eq(src('./queries.ts').includes("'bests'"), true, 'bests is a synced runs column
 eq(src('./queries.ts').includes("'badges_seen'"), true, 'badges_seen is a synced profile column')
 eq(src('./queries.ts').includes('JSON.parse(r.badges_seen'), true, 'badges_seen is parsed on load')
 eq(src('../healthkit/importRuns.ts').includes('badges_seen'), false, 'the import never writes badges_seen itself')
+eq(src('./queries.ts').includes("'runs_from'"), true, 'runs_from is a synced profile column')
+eq(src('./queries.ts').match(/FROM runs (?!WHERE)/g), null, 'every read of runs is filtered (runs_from, or one id)')
 eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert ignores existing rows')
 
 console.log('sync.check: all passed')

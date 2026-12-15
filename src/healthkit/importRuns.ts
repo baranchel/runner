@@ -10,6 +10,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { BEST_KM, reaches } from './bests'
 import { pickNew, type Candidate } from './dedupe'
 import { mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
+import { isoDate } from '../utils/profile'
 import { getPlan, getStepKm, hasPlanModule, hk } from './native'
 import { applyPlan, historyFor } from './plan'
 import { needsHealthPrompt } from './permissions'
@@ -48,6 +49,20 @@ export function importNewRuns(onProgress?: Progress): Promise<number> {
   return p
 }
 
+/** Save the first day to use runs from (null = all). An earlier day reads Apple Health again for the runs skipped so far. */
+export async function changeRunsFrom(userId: string, from: string | null): Promise<void> {
+  const old = useProfileStore.getState().profile?.runs_from ?? ''
+  useProfileStore.getState().save(userId, { runs_from: from })
+  useRunStore.getState().load()
+  if ((from ?? '') >= old) return
+  const epoch = getEpoch()
+  setMeta(BESTS_BACKFILL, ''); setMeta(BESTS_TRIES_KEY, '')  // runs hidden until now were left out of it
+  await importNewRuns()  // one may be running with the old date; it would save its anchor over the reset below
+  if (getEpoch() !== epoch) return
+  setMeta(ANCHOR, '')
+  await importNewRuns()
+}
+
 async function run(epoch: number): Promise<number> {
   // Pull first, so runs already in the cloud (possibly stored under another app's copy) are known.
   await syncNow()
@@ -58,14 +73,15 @@ async function run(epoch: number): Promise<number> {
   // Supabase account creation time. useAuthStore imports this file (cycle): only read it here, at call time, never at module top level.
   const createdAt = useAuthStore.getState().session?.user.created_at ?? null
 
-  const anchor = getMeta(ANCHOR) ?? undefined
+  const anchor = getMeta(ANCHOR) || undefined  // '' = read everything again (changeRunsFrom)
   const res = await m.queryWorkoutSamplesWithAnchor({
     filter: { workoutActivityType: m.WorkoutActivityType.running }, limit: 0, anchor,
   })
   if (stale()) return 0
 
   // HealthKit UUIDs are uppercase; Postgres returns uuids lowercase → compare and store lowercase.
-  const workouts = res.workouts.filter(w =>
+  const from = useProfileStore.getState().profile?.runs_from ?? ''
+  const workouts = res.workouts.filter(w => isoDate(w.startDate) >= from &&
     (w.totalDistance ? meters(w.totalDistance) / 1000 >= MIN_KM : true) && seconds(w.duration) >= MIN_SEC)
   const byUuid = new Map(workouts.map(w => [w.uuid.toLowerCase(), w]))
   const cands: Candidate[] = workouts.map(w => ({

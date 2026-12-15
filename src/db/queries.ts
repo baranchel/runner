@@ -15,7 +15,7 @@ const COLS: Record<Table, readonly string[]> = {
     'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'weather', 'edits', 'updated_at'],
   run_types: ['id', 'name', 'hue', 'deleted', 'default_shoe_id', 'updated_at'],
   profiles: ['id', 'unit', 'temp_unit', 'weight_unit', 'height_unit', 'week_start', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
-    'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'updated_at'],
+    'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'updated_at'],
   shoes: ['id', 'brand', 'model', 'name', 'color', 'in_use_from', 'limit_km', 'extra_km', 'retired',
     'alert_level', 'card_dismissed', 'updated_at'],
 }
@@ -49,8 +49,11 @@ export function loadProfile(): ProfileRow | null {
   } as unknown as ProfileRow
 }
 
+/** Every run the user wants to see. Runs before profiles.runs_from stay stored but are left out here, so no screen, stat or backfill sees them. */
 export const loadRuns = (): RunRow[] =>
-  db.getAllSync<Record<string, unknown>>('SELECT * FROM runs ORDER BY date DESC, started_at DESC').map(parseRun)
+  db.getAllSync<Record<string, unknown>>(
+    "SELECT * FROM runs WHERE date >= COALESCE((SELECT runs_from FROM profiles LIMIT 1), '') ORDER BY date DESC, started_at DESC",
+  ).map(parseRun)
 
 export function getRunRow(id: string): RunRow | null {
   const r = db.getFirstSync<Record<string, unknown>>('SELECT * FROM runs WHERE id = ?', [id])

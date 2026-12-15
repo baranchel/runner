@@ -81,4 +81,6 @@ if (!hasColumn('runs', 'splits_mi')) db.execSync('ALTER TABLE runs ADD COLUMN sp
 // RA-37: fastest stretch per badge distance; the badge values already celebrated (JSON text).
 if (!hasColumn('runs', 'bests')) db.execSync('ALTER TABLE runs ADD COLUMN bests TEXT;')
 if (!hasColumn('profiles', 'badges_seen')) db.execSync('ALTER TABLE profiles ADD COLUMN badges_seen TEXT;')
+// First day the app uses runs from (null = all).
+if (!hasColumn('profiles', 'runs_from')) db.execSync('ALTER TABLE profiles ADD COLUMN runs_from TEXT;')
 if (v < 13) db.execSync(`PRAGMA user_version = ${VERSION};`)
