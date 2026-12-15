@@ -30,12 +30,12 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
 | **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; needs the preview build | High |
 | **RA-12 Linked apps** (Strava, Garmin…) | OAuth per service, backend for token secrets, cross-source import + dedupe | Very high |
-| **RA-20 Connect users** | Friends / coach / club, following, comparing; sharing rules (RLS) | Very high |
+| **RA-48 Friends & Coaches** (replaces RA-20) | Requests as trainee / coach / friend (RA-49), coach code typed by the trainee (RA-50), per-connection sharing (RA-51), feed + kudos/comments (RA-52), compare with a friend (RA-53), coach sets goals (RA-54, needs RA-23), groups (RA-55). Open design point: sharing health metrics conflicts with "never store Health metrics" (see RA-51) | Very high |
 | **Phase 3** | Android (Health Connect) + GPS route map | Very high |
 
 Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low); shoes follow-ups listed below (Low); Search chip counts ignore the type filter (Low); `src/utils/compare.check.ts` can't run under plain node, extension-less import (Trivial).
 
-Jira housekeeping (needs Bar's OK): RA-15, RA-21, RA-22, RA-36, RA-42, RA-45 are built but still In Progress (RA-43 too, merged 2026-12-13); RA-19, RA-30, RA-32 can be closed; drafts waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
+Jira statuses synced 2026-12-13 (Bar approved): RA-1, 3, 15, 16, 18, 21, 22, 25, 36, 42, 43, 45 → Done; RA-19, 30, 32 → Done with a "merged / dropped" comment (the workflow has no Won't Do). RA-21's zone rename is the only left-over (no ticket). Drafts still waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
 
 ### Done: RA-6 Units + week start — `feature/units` (merged 2026-12-13)
 
