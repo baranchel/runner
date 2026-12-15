@@ -59,18 +59,22 @@ export interface Standing {
 export interface RunBadge { badge: Badge; place: 1 | 2 | 3 | null; earned: boolean; value: number }
 export interface Achievements { list: Standing[]; byKey: Record<string, Standing>; byRun: Record<string, RunBadge[]>; earnedCount: number }
 
-/** A run's seconds for a badge distance; null = the run doesn't contain it (or we can't tell). */
-export function timeFor(r: Run, k: BestKey): number | null {
-  const d = BEST_KM[k]
+/** A run's fastest seconds for any distance; null = the run doesn't contain it (or we can't tell).
+ *  Badge distances (± 10 m) are measured; others come from the km splits. */
+export function timeForKm(r: Run, km: number): number | null {
+  const k = badgeKm(km), d = k ? BEST_KM[k] : km
   if (r.timeSec <= 0 || !reaches(r.distanceKm, d)) return null
   // edited distance / time: the measured stretches no longer fit → average pace
   if (r.edits?.distanceKm != null || r.edits?.timeSec != null) return Math.round((r.timeSec * d) / r.distanceKm)
-  if (r.bests) return r.bests[k] ?? null
+  if (k && r.bests) return r.bests[k] ?? null
   if (r.splits.length === 0) return r.distanceKm <= d * 1.01 ? r.timeSec : null   // the whole run is that distance
   let sec = 0
   const line: Pt[] = [[0, 0], ...r.splits.map((s): Pt => [s.km, (sec += s.timeSec)])]
   return Math.min(r.timeSec, Math.round(fastest(line, d) ?? r.timeSec))
 }
+/** The badge distance this is (21.1 → half marathon), if any. */
+export const badgeKm = (km: number): BestKey | undefined => BEST_KEYS.find(k => Math.abs(BEST_KM[k] - km) <= 0.01)
+export const timeFor = (r: Run, k: BestKey): number | null => timeForKm(r, BEST_KM[k])
 
 const startOf = (r: Run) => r.startedAt ?? r.date
 const runPlaces = (xs: { r: Run; v: number }[], better: (a: number, b: number) => number): Place[] =>
