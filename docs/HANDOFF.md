@@ -16,7 +16,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 
-`main` has everything up to the preview build (merged 2026-12-15). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to RA-37 Achievements (merged 2026-12-15). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
@@ -25,7 +25,6 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 | **RA-23 Personal targets** | Suggested + custom targets, auto progress, Dashboard target card (slot designed in the tab-layout spec), Goals screen, Mark done / Do it again; new table + migration | High |
 | **RA-31 rest** | Estimated VO2max (no Apple value) + race predictions 5K–marathon | High |
 | **RA-29 rest** | On hold (Bar, 2026-12-15; Jira back to To Do with a note): HRmax trend, aerobic efficiency and load exist as RA-45 insights; open: own charts with a period switch? | Low |
-| **RA-37 Achievements** | **In progress** on `feature/achievements`, see "Current task" below | High |
 | **RA-56 iPhone Duo** (foldable) | Before the release, with the final design: screens must adapt when folded / opened / split (iOS 27 apps are resizable), Expo advises native tabs over our JS tab bar, design the open screen; the simulator needs a Mac. Whether Apple requires it is not confirmed. New screens are built without fixed widths. Guide: expo.dev/blog/supporting-iphone-duo | High |
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
 | **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; TestFlight steps in "Done: Preview build" below | High |
@@ -37,14 +36,14 @@ Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low);
 
 Jira statuses synced 2026-12-13 (Bar approved): RA-1, 3, 15, 16, 18, 21, 22, 25, 36, 42, 43, 45 → Done; RA-19, 30, 32 → Done with a "merged / dropped" comment (the workflow has no Won't Do). RA-21's zone rename is the only left-over (no ticket). Drafts still waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
 
-### Current task: RA-37 Achievements — `feature/achievements` (2026-12-15)
+### Done: RA-37 Achievements + start date for runs — `feature/achievements` (merged 2026-12-15)
 
-Brainstorm done with Bar; spec `docs/superpowers/specs/2026-12-15-achievements-design.md` (approved 2026-12-15), plan `docs/superpowers/plans/2026-12-15-achievements.md`, mockups in `docs/superpowers/specs/ra-37-mockups/`. **Built 2026-12-15, not device-tested.** Before targets (RA-23), which will reuse the badges, podium and full-screen moment.
+Brainstorm done with Bar; spec `docs/superpowers/specs/2026-12-15-achievements-design.md` (approved 2026-12-15), plan `docs/superpowers/plans/2026-12-15-achievements.md`, mockups in `docs/superpowers/specs/ra-37-mockups/`. **Device-tested by Bar 2026-12-15.** Targets (RA-23) will reuse the badges, podium and full-screen moment.
 - **Decisions (Bar):** 28 badges (distances, longest run, week / month streaks, totals); the picture never changes, changing values go underneath; bests = fastest stretch anywhere in a run; tap a badge → gold / silver / bronze podium → the run; full-screen moment only for new badges and new 1st places, more than 2 → one "You earned N achievements" → the run's Achievements section.
-- **Start date (Bar, 2026-12-15):** `profiles.runs_from`: "Which runs should count?" on the Health screen before Apple's prompt, and Preferences → Runs to use. Older runs are hidden from the whole app, not deleted. **Second migration:** `2026-12-15-runs-from.sql`. Not device-tested; check Apple's exact wording in its prompt against our hint.
+- **Start date (Bar, 2026-12-15):** `profiles.runs_from`: "Which runs should count?" on the Health screen before Apple's prompt, and Preferences → Runs to use. Older runs are hidden from the whole app, not deleted. **Second migration:** `2026-12-15-runs-from.sql`. The question on the Health screen only shows on a fresh install: on the next one, check Apple's exact wording in its prompt against our hint.
 - **Icons:** `assets/badges/` (white, tinted in the app). Medal, flame, road, stopwatch are from Flaticon (edited): credit or licence before the release (RA-33). Trophy and calendar were drawn by Claude at Bar's request.
-- **State:** plan Tasks 1–7, the start date and progress bars (streak / total badges) are committed and pushed; `npx tsc --noEmit` clean, the iOS bundle builds, self-checks pass. Design in `architecture.md` → Achievements.
-- **Next:** both `2026-12-15-*` migrations must be in Supabase **before** the new code runs (a push with an unknown column is marked failed for good) → device test (list in plan Task 8; also the 4-digit trophies at run-card size, the start date, the progress bars) → Jira story (draft first) → PR. JS only (`eas update`), SQLite **v13**.
+- **State:** plan Tasks 1–7, the start date and progress bars (streak / total badges) are done; `npx tsc --noEmit` clean, the iOS bundle builds, self-checks pass. Design in `architecture.md` → Achievements.
+- **Setup that was needed:** both `2026-12-15-*` migrations in Supabase before the new code. JS only (`eas update`), SQLite **v13**.
 - **Seen in passing:** `node src/utils/compare.check.ts` fails on `main` (an import without `.ts`); not fixed here.
 
 ### Done: RA-6 Units + week start — `feature/units` (merged 2026-12-13)
