@@ -52,6 +52,10 @@
         "projectId": "7bd49bdb-3dc2-4808-8b50-8612f455b0a1"
       }
     },
+    "runtimeVersion": { "policy": "appVersion" },
+    "updates": {
+      "url": "https://u.expo.dev/7bd49bdb-3dc2-4808-8b50-8612f455b0a1"
+    },
     "owner": "baranchel"
   }
 }

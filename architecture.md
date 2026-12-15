@@ -64,6 +64,7 @@ zustand
 expo-apple-authentication
 @react-native-google-signin/google-signin
 expo-dev-client
+expo-updates                                 ← over-the-air JS updates for the preview build
 expo-crypto                                  ← WebCrypto shim for Supabase PKCE (src/api/supabase.ts) + Apple nonce
 ws (dev)                                     ← v8 for Expo's tunnel (@expo/ws-tunnel); RN/Metro keep their own v7
 ```
@@ -72,7 +73,10 @@ ws (dev)                                     ← v8 for Expo's tunnel (@expo/ws-
 
 1. **Expo Go** — build all screens with mock data (no native build needed)
 2. **EAS dev build** — set up 2026-11-18 (`eas.json`, iPhone registered). Needed for native Google/Apple sign-in and HealthKit. Rebuild only when native packages or `app.json` change; run with `npx expo start --dev-client`. Cloud builds read env vars from EAS (`eas env:create`), not `.env`.
-3. **EAS production build** — `eas build --profile production --platform ios` → TestFlight / App Store (add the env vars for `--environment production` first)
+3. **EAS preview build** — set up 2026-12-15. Standalone app, no Metro: `eas build --profile preview --platform ios`. It has the same bundle ID as the dev build, so installing one replaces the other.
+   - **JS-only change:** `eas update --branch preview --environment preview --message "…"` (`--environment` is required, it supplies the `EXPO_PUBLIC_*` vars). The app downloads it on one start and runs it on the next.
+   - **Native change** (new native package, Swift, native config in `app.json`): raise `version` in `app.json`, then build again. `runtimeVersion` follows `version`, and an update only reaches builds with the same one; without the bump, new JS could land on a build that lacks its native code and crash.
+4. **EAS production build** — `eas build --profile production --platform ios` → TestFlight / App Store (add the env vars for `--environment production` first)
 
 **Auth email links (confirm, reset):** Supabase only redirects to addresses in its Redirect URLs (`chronodrom://**`, `exp://**`, `exps://**`) and **rejects any address whose host is an IP**. So in Expo Go they only work with `npx expo start --tunnel` (`exps://…on.expo.app`). In the dev build they use `chronodrom://`. Email is sent through custom SMTP (Gmail app password for dev; the built-in mailer is rate-limited and only delivers to team members, so production needs a real provider with its own domain).
 

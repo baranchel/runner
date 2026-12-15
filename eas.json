@@ -6,6 +6,11 @@
       "distribution": "internal",
       "environment": "development"
     },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "environment": "preview"
+    },
     "production": {
       "environment": "production"
     }
