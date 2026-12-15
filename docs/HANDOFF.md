@@ -16,25 +16,33 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 
-`main` has everything up to RA-37 Achievements (merged 2026-12-15). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to RA-23 Personal targets (merged 2026-12-15). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
 | **RA-6 Preferences (rest)** | Left out for now (Bar, 2026-12-15): pace vs speed not relevant, app stays in English | — |
 | **RA-44 First-run tour** | At the very end, after the final design and all features (Bar, 2026-12-15) | Medium |
-| **RA-23 Personal targets** | Suggested + custom targets, auto progress, Dashboard target card (slot designed in the tab-layout spec), Goals screen, Mark done / Do it again; new table + migration | High |
 | **RA-31 rest** | Estimated VO2max (no Apple value) + race predictions 5K–marathon | High |
 | **RA-29 rest** | On hold (Bar, 2026-12-15; Jira back to To Do with a note): HRmax trend, aerobic efficiency and load exist as RA-45 insights; open: own charts with a period switch? | Low |
 | **RA-56 iPhone Duo** (foldable) | Before the release, with the final design: screens must adapt when folded / opened / split (iOS 27 apps are resizable), Expo advises native tabs over our JS tab bar, design the open screen; the simulator needs a Mac. Whether Apple requires it is not confirmed. New screens are built without fixed widths. Guide: expo.dev/blog/supporting-iphone-duo | High |
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
 | **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; TestFlight steps in "Done: Preview build" below | High |
 | **RA-12 Linked apps** (Strava, Garmin…) | OAuth per service, backend for token secrets, cross-source import + dedupe | Very high |
-| **RA-48 Friends & Coaches** (replaces RA-20) | Requests as trainee / coach / friend (RA-49), coach code typed by the trainee (RA-50), per-connection sharing (RA-51), feed + kudos/comments (RA-52), compare with a friend (RA-53), coach sets goals (RA-54, needs RA-23), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
+| **RA-48 Friends & Coaches** (replaces RA-20) | Requests as trainee / coach / friend (RA-49), coach code typed by the trainee (RA-50), per-connection sharing (RA-51), feed + kudos/comments (RA-52), compare with a friend (RA-53), coach sets goals (RA-54, builds on RA-23 targets), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
 | **Phase 3** | Android (Health Connect) + GPS route map | Very high |
 
 Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low); shoes follow-ups listed below (Low); Search chip counts ignore the type filter (Low); `src/utils/compare.check.ts` can't run under plain node, extension-less import (Trivial).
 
 Jira statuses synced 2026-12-13 (Bar approved): RA-1, 3, 15, 16, 18, 21, 22, 25, 36, 42, 43, 45 → Done; RA-19, 30, 32 → Done with a "merged / dropped" comment (the workflow has no Won't Do). RA-21's zone rename is the only left-over (no ticket). Drafts still waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
+
+### Done: RA-23 Personal targets — `feature/personal-targets` (merged 2026-12-15)
+
+Brainstorm done with Bar; spec `docs/superpowers/specs/2026-12-15-personal-targets-design.md` (approved 2026-12-15), plan `docs/superpowers/plans/2026-12-15-personal-targets.md`. Design in `architecture.md` → Personal targets.
+- **Decisions (Bar):** three kinds (distance per period, runs per period, one run with a distance and / or time); Once or Repeat, stoppable any time; optional "by" date on one-run targets; Dashboard layout A (one big main target, up to 2 rows); suggestions from the user's own runs; medals on the Targets screen only, the 28 badges stay as they are. Run-type and zone targets are left out.
+- **State:** implemented; `npx tsc --noEmit` clean, self-checks pass, the iOS bundle builds. **Device-tested by Bar 2026-12-15** on the preview build, sent with `eas update`.
+- **Setup that was needed (done):** `supabase/migrations/2026-12-15-targets.sql` before the new code. JS only (`eas update`), SQLite **v14**.
+- **Two lime cards** on the Dashboard (target + Last 30 days) stay: Bar reported no problem in the device test. Fallback if it bothers later: Last 30 days goes dark while a target runs.
+- **Medal:** `assets/medal.png` (downloaded by Bar): licence or credit before the release (RA-33), with the badge icons.
 
 ### Done: RA-37 Achievements + start date for runs — `feature/achievements` (merged 2026-12-15)
 
@@ -115,7 +123,7 @@ RA-15 follow-up (Bar): the suggested card also lists the blocks detected for the
 Standalone **preview** build (internal distribution) + **`expo-updates`**: the app runs anywhere, JS changes arrive over the air. How to use it: `architecture.md` → Development Workflow.
 - **Done:** `preview` profile in `eas.json` (channel + environment `preview`), `expo-updates`, `runtimeVersion` (policy `appVersion`) + `updates.url` in `app.json`, the env vars in the EAS `preview` environment. First build finished 2026-12-15 (~5 min).
 - **Device-tested by Bar 2026-12-15:** offline start works; a shoe changed offline reached Supabase after reconnecting (RA-34).
-- **Not tested yet:** the first `eas update` (nothing published on the `preview` branch so far).
+- **First `eas update`** (RA-23, 2026-12-15) reached Bar's phone: over-the-air updates work.
 - **Known:** preview and dev builds share the bundle ID, so installing one replaces the other. Sync runs on sign-in / app start, on return to the foreground and after an edit, not at the moment the connection returns (that needs NetInfo, a native package; skipped).
 
 **TestFlight later (RA-33)**, on the same update setup (channel `production`). One-time: App Store Connect app record (EAS can create it on the first `eas submit`), the 4 env vars in the EAS `production` environment, `channel: production` + `autoIncrement: true` in the production profile, Bar as internal tester. Each native release = `eas build --profile production --platform ios` + `eas submit --platform ios --latest` (~30–60 min, builds expire after 90 days); JS-only changes = `eas update --branch production --environment production`. **Other testers (Bar wants friends to test):** external testers in TestFlight (email invite or public link, no developer account needed); the first external build needs Beta App Review → provide "what to test", feedback email and a demo account (login required; reviewers have no Watch runs). Have a simple privacy policy URL first (their health data goes to our Supabase).
