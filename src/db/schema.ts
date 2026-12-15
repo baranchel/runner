@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite'
 
 export const db = SQLite.openDatabaseSync('chronodrom.db')
 
-const VERSION = 12 // bump + add an `if (v < N)` block to change the schema later
+const VERSION = 13 // bump + add an `if (v < N)` block to change the schema later
 
 const v = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
 if (v < 1) {
@@ -78,4 +78,7 @@ if (!hasColumn('runs', 'stride_m')) db.execSync('ALTER TABLE runs ADD COLUMN str
 for (const c of ['temp_unit TEXT', 'weight_unit TEXT', 'height_unit TEXT', 'week_start INTEGER'])
   if (!hasColumn('profiles', c.split(' ')[0])) db.execSync(`ALTER TABLE profiles ADD COLUMN ${c};`)
 if (!hasColumn('runs', 'splits_mi')) db.execSync('ALTER TABLE runs ADD COLUMN splits_mi TEXT;')
-if (v < 12) db.execSync(`PRAGMA user_version = ${VERSION};`)
+// RA-37: fastest stretch per badge distance; the badge values already celebrated (JSON text).
+if (!hasColumn('runs', 'bests')) db.execSync('ALTER TABLE runs ADD COLUMN bests TEXT;')
+if (!hasColumn('profiles', 'badges_seen')) db.execSync('ALTER TABLE profiles ADD COLUMN badges_seen TEXT;')
+if (v < 13) db.execSync(`PRAGMA user_version = ${VERSION};`)

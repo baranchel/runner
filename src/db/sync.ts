@@ -45,5 +45,6 @@ async function syncOnce() {
     setMeta(key, String(rows[rows.length - 1].updated_at))  // rows are ordered by updated_at
     changed = true
   }
+  setMeta('synced', '1')  // RA-37: every table was pulled once this login → the phone has the whole history
   if (changed) listeners.forEach(cb => cb())
 }
