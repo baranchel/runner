@@ -1,11 +1,13 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
+import { useAchievements } from '../achievements/useAchievements'
 import { useTypeMap } from '../store/useRunTypeStore'
 import { useEffectiveSubTypes } from '../subtypes/useSubTypes'
 import { label } from '../subtypes/subtypes'
 import type { Run } from '../types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../utils/format'
 import { colors, fonts, runTypeColor } from '../utils/tokens'
+import { Badge, placeColor } from './Badge'
 
 // Run row from the Strides Figma: type tile · name / date · type / distance · time · pace · achievements slot
 // checked: undefined = normal row; true/false = selection mode (shows a check circle)
@@ -22,6 +24,7 @@ export function RunCard({ run, unit, checked, onPress, disabled, extra }: {
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
   const sub = label(useEffectiveSubTypes()[run.id] ?? null, unit)  // RA-42
+  const won = useAchievements().byRun[run.id] ?? []  // RA-37: best first
 
   return (
     <TouchableOpacity
@@ -41,8 +44,10 @@ export function RunCard({ run, unit, checked, onPress, disabled, extra }: {
         </Text>
         {extra ? <Text style={s.extra}>{extra}</Text> : null}
       </View>
-      {/* Reserved for achievement badges earned on this run — RA-37 */}
-      <View style={s.achievements} />
+      <View style={s.achievements}>
+        {won.length > 0 && <Badge badge={won[0].badge} size={34} color={won[0].place ? placeColor(won[0].place) : undefined} />}
+        {won.length > 1 && <Text style={s.more}>+{won.length - 1}</Text>}
+      </View>
       {checked !== undefined && (
         <View style={[s.check, checked && s.checkOn]}>
           {checked && <Text style={s.checkMark}>✓</Text>}
@@ -61,7 +66,8 @@ const s = StyleSheet.create({
   sub:    { fontFamily: fonts.body, fontSize: 10, color: colors.textDim },
   meta:   { fontFamily: fonts.mono, fontSize: 10, fontWeight: '500', color: colors.textSecondary },
   extra:  { fontFamily: fonts.mono, fontSize: 10, fontWeight: '500', color: colors.lime },
-  achievements: { width: 44, alignSelf: 'stretch' },
+  achievements: { width: 44, alignItems: 'center', gap: 2 },
+  more:   { fontFamily: fonts.mono, fontSize: 10, fontWeight: '600', color: colors.textDim },
   cardChecked: { borderWidth: 1.5, borderColor: colors.lime },
   check:     { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.borderFocus, alignItems: 'center', justifyContent: 'center' },
   checkOn:   { backgroundColor: colors.lime, borderColor: colors.lime },

@@ -25,6 +25,8 @@ create table public.profiles (
   lthr          double precision,                       -- lactate threshold HR (LTHR method)
   zone_bounds   jsonb,                                  -- Manual: 4 bpm where Z2..Z5 start
   insights_layout jsonb,                                  -- RA-29: { hidden: [...], order: [...] }; null = defaults
+  badges_seen   jsonb,                                  -- RA-37: { "d5": 1471, "w3": 1 } badge values already celebrated; null = never checked
+  runs_from     date,                                   -- runs before this day aren't imported or shown; null = all
   updated_at    timestamptz not null default now()
 );
 
@@ -75,6 +77,7 @@ create table public.runs (
   notes          text,
   splits         jsonb not null,
   splits_mi      jsonb,                            -- RA-6: Apple's mile splits
+  bests          jsonb,                            -- RA-37: fastest seconds per badge distance, { "5": 1471 }; null = not measured
   segments       jsonb,
   hr_hist        jsonb,                          -- seconds at each bpm; zones computed from it (RA-9)
   hr_curve       jsonb,                          -- HR chart: [min, max] bpm per 1/80 of active time

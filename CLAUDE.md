@@ -30,6 +30,7 @@ iOS running tracker app. Reads workouts from Apple HealthKit, lets user classify
 - **Filters (RA-17)** — `src/runs/filters.ts` pure (self-check `node src/runs/filters.check.ts`): All runs Filters sheet (`src/components/FiltersSheet.tsx`) — several types / sub-types (any-of), distance + time min–max, groups AND; chips clear a group; All time toggle = one list sorted across months; month header "● Filtered". State in `app/(tabs)/runs.tsx`, nothing stored. See `architecture.md` → Filters.
 - **Cadence + stride (RA-43)** — computed at import in `src/healthkit/mapWorkout.ts` (`form`, `strideIn`, `activeSteps`; self-check `node src/healthkit/import.check.ts`): stride from Apple's `RunningStrideLength` samples (`runs.stride_m`), per split `cadence` / `strideM` in the `splits` JSON; steps walked while paused don't count. One-off backfill `stride_backfill_1` in `importRuns.ts`. Run screen cards (CADENCE, AVG STRIDE LENGTH) say "No data" and explain why on tap; Splits cells "—". See `architecture.md` → HealthKit import.
 - **Run insights (RA-36)** — `src/runinsights/` pure (self-check `node src/runinsights/runinsights.check.ts`): rules → rank → phrases for one run (pacing split, HR drift, longest / quickest / weather since…, interval reps, fastest km); compared with earlier runs only; top fact = the run screen's lime card, up to 2 plain rows; nothing stored. See `architecture.md` → Run insights.
+- **Achievements (RA-37)** — `src/achievements/` pure (self-check `node src/achievements/achievements.check.ts`): 28 badges + podiums computed from the runs, nothing stored except `runs.bests` (fastest 5K … 50K stretch, measured at import in `src/healthkit/bests.ts`, backfill `bests_backfill_1`) and `profiles.badges_seen` (what was already celebrated). Screens use `useAchievements()`; the full-screen moment waits in `useNews` and opens from `app/(tabs)/_layout.tsx` (`hold` while a sheet covers the tabs). Badge numbers are always km; a changing value is written under the badge, never on it. See `architecture.md` → Achievements.
 
 ## Development Workflow
 
@@ -53,10 +54,11 @@ Palette comes from the Strides Figma file (dark): https://www.figma.com/design/w
 
 - HealthKit is **read-only**. Never write back to it.
 - Supabase Postgres is the source of truth (`supabase/schema.sql`). SQLite is the phone's offline copy of runs + run types plus the outbox (`pending_ops`). Every user change goes through `writeChange` in `src/db/queries.ts`, then `syncNow()` — see `architecture.md` → Sync.
-- Manual edits live in `runs.edits` on top of HealthKit data; HealthKit sync must never overwrite them, nor `type_id` / `needs_type` / `notes` / `shoe_id` / `sub_type` (tripwire in `src/db/sync.check.ts`). The default shoe of a run type only fills a run that has no shoe.
+- Manual edits live in `runs.edits` on top of HealthKit data; HealthKit sync must never overwrite them, nor `type_id` / `needs_type` / `notes` / `shoe_id` / `sub_type` (nor `profiles.badges_seen`; tripwire in `src/db/sync.check.ts`). The default shoe of a run type only fills a run that has no shoe.
 - Run types: every change goes through `useRunStore.setType(ids, typeId)` (clears `needs_type`); the picker is `pickRunType()` in `src/components/RunPickerList.tsx`. Runs that started after the account was created import with `needs_type = true` (`needsType()` in `src/healthkit/mapWorkout.ts`) → Dashboard New run card. See `architecture.md` → Run types.
 - Deduplication: Apple Health runs use the HealthKit workout UUID as `runs.id`; imports use `writeChange('runs', 'insert', …)`, which inserts only if missing. The same run copied into Health by another app (overlapping time) is skipped; the Apple Watch copy wins (`src/healthkit/dedupe.ts`).
 - Cloud schema changes: update `supabase/schema.sql` and add a one-off script in `supabase/migrations/` for the existing DB (Bar runs it in the Supabase SQL Editor).
+- Start date: `profiles.runs_from` (null = all). `loadRuns()` is the only list read of runs and leaves out older ones; change it only through `changeRunsFrom()` (`src/healthkit/importRuns.ts`).
 - `typeId` is nullable — null means unclassified.
 
 ## Conventions

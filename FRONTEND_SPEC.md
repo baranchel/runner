@@ -38,6 +38,19 @@ pre-blended over `bg-app` into solid hex (React Native has no oklch support).
 | `hr-line` | `oklch(0.62 0.17 25)` | Heart rate chart stroke |
 | `elev-line` | `oklch(0.68 0.14 155)` | Elevation chart stroke |
 
+### Badge colors (RA-37)
+`badgeColors` in `src/utils/tokens.ts`. One color per badge, icon and number alike.
+
+| Token | Value | Usage |
+|---|---|---|
+| `distance` | `#c4a3ff` | 5K … 50K medals |
+| `longest` | `#3bac68` | Longest distance / time |
+| `week` | `#ff8a2b` | Week streak flames |
+| `month` | `#f0567a` | Month streak flames |
+| `total` | `#2cc3d4` | Lifetime trophies, month calendars |
+| `locked` | `#5c4b7d` | Not earned yet, empty podium place |
+| `gold` / `silver` / `bronze` | `#f0c040` / `#b9bfcc` / `#cd7f45` | Podium places |
+
 ### Zone colors (Z1–Z5)
 Heart-rate zones ramp from yellow (low intensity) to red (high intensity). Used in zones table and HR visualization.
 
@@ -246,7 +259,7 @@ Below the stat grid, after a `limeDivider`: eyebrow "TIME IN ZONES" (as "LAST 30
 
 ### 3. Runs (Run List)
 
-**RunCard** (`src/components/RunCard.tsx`, shared by Dashboard recent runs, All runs, the compare picker and Run Detail's compare sheet): `bg-surface`, radius 18, padding 12. Type tile 48×48 (type color at 25% + 14 px dot) · name 13 / 600 · "date · type" 10 `text-dim` · "8.0 km  ·  44m  ·  5:35/km" mono 10 · right: 44 px reserved slot for achievement badges (RA-37, empty for now). Selection mode adds a lime check circle.
+**RunCard** (`src/components/RunCard.tsx`, shared by Dashboard recent runs, All runs, the compare picker and Run Detail's compare sheet): `bg-surface`, radius 18, padding 12. Type tile 48×48 (type color at 25% + 14 px dot) · name 13 / 600 · "date · type" 10 `text-dim` · "8.0 km  ·  44m  ·  5:35/km" mono 10 · right: 44 px slot with the run's best achievement (RA-37): 34 px badge in gold / silver / bronze, or its own color when only earned, and "+2" mono 10 `text-dim` when there are more. Selection mode adds a lime check circle.
 
 **Month header zone line (RA-22):** right-aligned row under the stats (and under the filtered-type row): `● Z2 64% · ● Z3 22%` — 8 px dot in `zoneColor`, mono 10 `textSecondary`. Top 2 zones by time of the runs shown (follows the type filter); second zone only when it rounds to ≥ 1%; no HR in the month → no row. Same header in the Compare run picker.
 
@@ -332,6 +345,8 @@ Navigate from any run row. No Figma frame exists for this screen; it reuses the 
 **Stat grid** — 2 columns, gap 10. Cards `bg-surface`, radius 18, padding 14: lavender-tinted icon + uppercase label (10 / 600, `text-secondary`), mono 18 / 600 value, optional 10 px `text-muted` sub. Cards: Pace range · HR range · Elevation · Calories · Weather (sub: humidity) · Primary zone (sub: zone name · minutes).
 
 **Lime highlight** — "Fastest km: km N · m:ss/km" (full kms only), ink 14 / 600, radius 17. Placeholder until Run Insights (RA-36).
+
+**Achievements (RA-37)** — under the insight cards, only when the run holds any: section title, one `bg-surface` card radius 18 with a row per badge (44 px badge in its place color, name 14 / 600, "2nd fastest · 24:58" 12 `text-dim`, ›), 1 px `border-subtle` dividers.
 
 **Sections** — title 19 / 600 with an optional "See all →" / "Zones →" pill (`bg-surface`, radius 14). Order: Splits (first 5, → splits screen) · Structure (interval runs, first 5, → segments screen) · Pace chart · Heart rate chart (→ zones screen) · Map placeholder.
 
@@ -685,4 +700,13 @@ Full design: `docs/superpowers/specs/2026-11-27-tab-layout-design.md`.
 - **Lime rule:** lime fill marks the single most important card on a screen; a lime outline marks the next level (Insights group leaders); lavender (`accent` fill, `ink` text) is the second highlight.
 - **Dashboard order:** (target card, RA-23) · New run card · shoe alerts · Last 30 days (lime) · This week (lavender) · Recent runs (4, "All runs ›"). New run card: `bg-surface`, 1 px lime border, lime kicker + "Choose type ▾" (lime fill, ink text) + "Set all N ›" (lime). **Suggested type (RA-15):** kicker "NEW RUN · SUGGESTED TYPE"; under the meta line a type row (8 px dot `oklch(0.66 0.17 <hue>)` + type name, Inter 15/700 `text-primary`) and a one-line reason (Inter 11 `text-secondary`, fixed texts from `suggest.ts`); buttons **Confirm** (lime fill, ink) + **Change** (outline, opens the picker with the suggestion ✓). No suggestion → the card as above. **One tap (2026-12-08):** when blocks are detected for the suggested type, they show under the type row, one line per block (JetBrains Mono 13/700 `accent`), max 3, then "+ N more blocks" (Inter 11 `accent`); Confirm saves type + blocks (no sub-type step); an **Edit blocks** link (lime, underlined) saves the type and opens the sub-type sheet. Change keeps the sub-type step. No runs → "Your first run from Apple Health will show up here." (13, `text-secondary`, centered).
 - **Insights:** see "Insights (RA-45)" above (the Coming soon screen is gone).
-- **More:** title 25 / 600. Profile card `accent`, radius 20, padding 14: initials circle 46 (`ink` fill, `accent` text 16 / 700), name 15 / 700 `ink`, "Personal info" 11 `ink` 75 %, ›. Groups: label 11 / 600 uppercase `text-ghost`; rows in one `bg-surface` block radius 14, 1 px `border-subtle` dividers, 18 px icon (`accent`), label 14 / 500, value 12 `text-ghost`, ›. Groups: Training · Gear · Connections · (App) · Account; empty groups hidden. Delete account row in `danger`, same type-DELETE confirm.
+- **More:** title 25 / 600. Profile card `accent`, radius 20, padding 14: initials circle 46 (`ink` fill, `accent` text 16 / 700), name 15 / 700 `ink`, "Personal info" 11 `ink` 75 %, ›. Groups: label 11 / 600 uppercase `text-ghost`; rows in one `bg-surface` block radius 14, 1 px `border-subtle` dividers, 18 px icon (`accent`), label 14 / 500, value 12 `text-ghost`, ›. Groups: Progress (Achievements, value "11 of 28") · Training · Gear · Connections · (App) · Account; empty groups hidden. Delete account row in `danger`, same type-DELETE confirm.
+
+## Achievements (RA-37)
+
+Full design: `docs/superpowers/specs/2026-12-15-achievements-design.md`, mockups in `ra-37-mockups/`.
+- **Badge** (`src/components/Badge.tsx`): white 512 px icon from `assets/badges/` tinted with one color (light fill baked in) + number in Inter 700, same color, centered at y 312 medal · 362 flame · 160 trophy · 332 calendar (of 512) and shrunk to fit. Road and stopwatch carry no number. The picture never changes.
+- **Page:** title 25 / 600, "11 of 28 earned" 12 `text-dim`, a section per family (15 / 600), 3 badges per row (64 px), name 12 / 600, value mono 11 `text-dim` ("locked" when not earned; locked streaks and totals: "2 / 4" + a 64 × 4 px bar in the family color on `bg-elevated`).
+- **Badge page:** 150 px badge, name 23 / 700, value mono 15. Podium: silver · gold · bronze columns, steps 84 / 120 / 60 px (`bg-elevated`, radius 14) on one floor, 64 px badge on top; value, run name or period, and date below. Empty places at 45 % opacity with "—". Streaks, month totals and unearned lifetime totals have a progress card above the podium (`bg-surface`, radius 16): current streak 14 / 600, 8 px bar, "2 of 3 runs this week" mono 12. Distances and totals add a card to the run that earned it.
+- **Moment:** full-screen modal. Badge = half of the window's shorter side (summary: up to 3 smaller ones), title 23 / 700, one lime button, "Continue" below as plain text.
+- No fixed widths on these screens (RA-56).

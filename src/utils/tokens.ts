@@ -105,6 +105,12 @@ export const groupLabelColors = {
   heart: '#d16880', fitness: '#64a995', form: '#d5784c', sleep: '#87b2ef', body: '#3ba5cd', activity: '#dda74c',
 } as const
 
+// RA-37 badges. locked = not earned yet; gold / silver / bronze = podium places.
+export const badgeColors = {
+  distance: colors.accent, longest: colors.elevLine, week: '#ff8a2b', month: '#f0567a', total: '#2cc3d4', locked: '#5c4b7d',
+  gold: '#f0c040', silver: '#b9bfcc', bronze: '#cd7f45',
+} as const
+
 // Sleep stages on the Sleep card (sky shades).
 export const sleepColors = { awake: '#3a4a6b', core: '#4f86b8', deep: '#6db8e8', rem: '#a6d8f5' } as const
 

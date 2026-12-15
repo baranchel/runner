@@ -1,5 +1,6 @@
 import { AppState } from 'react-native'
 import { create } from 'zustand'
+import { useNews } from '../achievements/useAchievements'
 import { onSessionChange, type Session } from '../api/auth'
 import { clearAll, getMeta, setMeta } from '../db/queries'
 import { onPulled } from '../db/sync'
@@ -46,6 +47,7 @@ onSessionChange(session => {
       useRunTypeStore.getState().reset()
       useShoeStore.getState().reset()
       useProfileStore.getState().reset()
+      useNews.getState().reset()
     }
   }
   useAuthStore.setState({ session, loading: false })

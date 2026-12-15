@@ -1,5 +1,6 @@
 // Pure: one HealthKit workout + its samples → Run. No React Native imports (node self-check runs it).
 import type { Run, Segment, Split } from '../types/index.ts'
+import { bestsOf, throughMarks, type Bests, type Pt } from './bests.ts'
 
 export interface Q { unit: string; quantity: number }
 export interface Sample { start: Date; end: Date; value: number }
@@ -152,7 +153,7 @@ const KM_PER_MI = 1.609344
 /** Apple's own splits: the Watch stores km and mile splits as two chains of segment events from the workout start.
  *  link = 1 (km chain, ceil(km) links) or KM_PER_MI (mile chain). Time excludes pauses (as in Fitness).
  *  Split.km is always the endpoint in km (mile rows end at 1.61, 3.22, …, run distance). */
-function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: Sample[], stride: Sample[], link = 1): Split[] | null {
+function appleChain(w: WorkoutInput, distanceKm: number, link = 1): WorkoutEvent[] | null {
   const segs = (w.events ?? []).filter(e => e.type === SEGMENT)
   if (segs.length === 0 || distanceKm <= 0) return null
   const want = Math.ceil(distanceKm / link - 0.005)
@@ -162,18 +163,43 @@ function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: S
     const chain = [first]
     let next: WorkoutEvent | undefined
     while ((next = segs.find(e => ms(e.start) === ms(chain[chain.length - 1].end))) && chain.length <= want) chain.push(next)
-    if (chain.length !== want) continue
-    const p = pauses(w.events ?? [], ms(w.end))
-    return chain.map((e, i) => {
-      const from = ms(e.start), to = ms(e.end)
-      const timeSec = Math.round((to - from - pausedIn(p, from, to)) / 1000)
-      return {
-        km: i < chain.length - 1 ? round2((i + 1) * link) : round2(distanceKm),
-        timeSec, avgHr: meanHr(hr, from, to), ...form(steps, stride, p, from, to, timeSec),
-      }
-    })
+    if (chain.length === want) return chain
   }
   return null
+}
+
+function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: Sample[], stride: Sample[], link = 1): Split[] | null {
+  const chain = appleChain(w, distanceKm, link)
+  if (!chain) return null
+  const p = pauses(w.events ?? [], ms(w.end))
+  return chain.map((e, i) => {
+    const from = ms(e.start), to = ms(e.end)
+    const timeSec = Math.round((to - from - pausedIn(p, from, to)) / 1000)
+    return {
+      km: i < chain.length - 1 ? round2((i + 1) * link) : round2(distanceKm),
+      timeSec, avgHr: meanHr(hr, from, to), ...form(steps, stride, p, from, to, timeSec),
+    }
+  })
+}
+
+/** RA-37: fastest stretch per badge distance. Distance samples over active time, bent through Apple's km marks
+ *  (without them: through the run's total). null = no distance samples, so nothing was measured. */
+function bests(w: WorkoutInput, dist: Sample[], distanceKm: number, timeSec: number, paused: [number, number][]): Bests | null {
+  if (dist.length === 0 || distanceKm <= 0) return null
+  const start = ms(w.start)
+  const active = (t: number) => Math.max(0, (t - start - pausedIn(paused, start, t)) / 1000)
+  const line: Pt[] = [[0, 0]]
+  let km = 0, sec = 0
+  for (const s of dist) {
+    sec = Math.max(sec, active(ms(s.start))); line.push([km, sec])   // a gap between samples = standing still
+    km += s.value / 1000
+    sec = Math.max(sec, active(ms(s.end))); line.push([km, sec])
+  }
+  const chain = appleChain(w, distanceKm)
+  const marks: Pt[] = chain
+    ? chain.map((e, i) => [i < chain.length - 1 ? i + 1 : distanceKm, active(ms(e.end))])
+    : [[distanceKm, sec]]
+  return bestsOf(throughMarks(line, marks), distanceKm, timeSec)
 }
 
 /** Fallback splits from distance samples (m). Time = sum of sample durations, so pauses don't count. */
@@ -287,6 +313,7 @@ export function mapWorkout(w: WorkoutInput, hr: Sample[], dist: Sample[], steps:
     notes: null,
     segments: stepSegments(w, dist, hr),
     splits: appleSplits(w, distanceKm, hr, steps, stride) ?? sampleSplits(dist, hr, steps, stride, paused),
+    bests: bests(w, dist, distanceKm, timeSec, paused),
     splitsMi: appleSplits(w, distanceKm, hr, steps, stride, KM_PER_MI),
     weather: weather(w.metadata),
     hrHist: stats?.hist ?? null,

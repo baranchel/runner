@@ -26,6 +26,8 @@ export interface ProfileRow {
   lthr: number | null             // lactate threshold HR, LTHR method only
   zone_bounds: number[] | null    // Manual: bpm where Z2..Z5 start
   insights_layout?: InsightsLayout | null  // RA-29: Insights hide/order; null/missing = defaults
+  badges_seen?: Record<string, number> | null  // RA-37: badge values already celebrated (src/achievements/news.ts)
+  runs_from?: string | null  // 'YYYY-MM-DD': runs before this day aren't imported or shown; null = all runs
   updated_at?: string | null
 }
 

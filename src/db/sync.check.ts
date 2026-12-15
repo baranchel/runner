@@ -70,12 +70,21 @@ eq(rowToRun({ ...runToRow(raw), stride_m: undefined as unknown as null }).stride
 // RA-6: mile splits round-trip; an old row / cloud payload without the column reads as null (never clears local data on its own)
 eq(rowToRun(runToRow({ ...raw, splitsMi: [{ km: 1.61, timeSec: 580, avgHr: 150 }] })).splitsMi, [{ km: 1.61, timeSec: 580, avgHr: 150 }], 'splits_mi → splitsMi')
 eq(rowToRun({ ...runToRow(raw), splits_mi: undefined as unknown as null }).splitsMi, null, 'missing splits_mi → null')
+// RA-37: the fastest stretches round-trip; an old row reads as null = not measured
+eq(rowToRun(runToRow({ ...raw, bests: { '5': 1471 } })).bests, { '5': 1471 }, 'bests → bests')
+eq(rowToRun({ ...runToRow(raw), bests: undefined }).bests, null, 'missing bests → null')
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 // Tripwire: if any of these change, a HealthKit re-import could overwrite the user's type.
 eq(src('../healthkit/importRuns.ts').includes("writeChange('runs', 'insert'"), true, 'import is insert-only')
 eq(src('./queries.ts').includes('INSERT OR IGNORE INTO ${tbl}'), true, 'local insert ignores existing rows')
 eq(src('./queries.ts').includes('splits_mi'), true, 'splits_mi is a synced runs column')
+eq(src('./queries.ts').includes("'bests'"), true, 'bests is a synced runs column')
+eq(src('./queries.ts').includes("'badges_seen'"), true, 'badges_seen is a synced profile column')
+eq(src('./queries.ts').includes('JSON.parse(r.badges_seen'), true, 'badges_seen is parsed on load')
+eq(src('../healthkit/importRuns.ts').includes('badges_seen'), false, 'the import never writes badges_seen itself')
+eq(src('./queries.ts').includes("'runs_from'"), true, 'runs_from is a synced profile column')
+eq(src('./queries.ts').match(/FROM runs (?!WHERE)/g), null, 'every read of runs is filtered (runs_from, or one id)')
 eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert ignores existing rows')
 
 console.log('sync.check: all passed')

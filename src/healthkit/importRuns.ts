@@ -1,13 +1,16 @@
 // HealthKit → local DB. Read-only on the Health side. Rows are insert-if-missing,
 // so a re-import never touches the user's type, needs_type, notes or edits.
 import { rowToRun, runToRow } from '../db/merge'
+import { useNews } from '../achievements/useAchievements'
 import { getEpoch, getMeta, loadRuns, setMeta, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { useRunStore } from '../store/useRunStore'
 import { useProfileStore } from '../store/useProfileStore'
 import { useAuthStore } from '../store/useAuthStore'
+import { BEST_KM, reaches } from './bests'
 import { pickNew, type Candidate } from './dedupe'
 import { mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
+import { isoDate } from '../utils/profile'
 import { getPlan, getStepKm, hasPlanModule, hk } from './native'
 import { applyPlan, historyFor } from './plan'
 import { needsHealthPrompt } from './permissions'
@@ -18,6 +21,8 @@ const STRIDE_BACKFILL = 'stride_backfill_1'  // RA-43: saved runs got cadence + 
 const STRIDE_TRIES_KEY = 'stride_backfill_tries', STRIDE_TRIES = 3
 const MILE_BACKFILL = 'splits_mi_backfill_1'  // RA-6: saved runs got Apple's mile splits once
 const MILE_TRIES_KEY = 'splits_mi_backfill_tries', MILE_TRIES = 3
+const BESTS_BACKFILL = 'bests_backfill_1'  // RA-37: saved runs got their fastest stretches once
+const BESTS_TRIES_KEY = 'bests_backfill_tries', BESTS_TRIES = 3
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
@@ -44,23 +49,39 @@ export function importNewRuns(onProgress?: Progress): Promise<number> {
   return p
 }
 
+/** Save the first day to use runs from (null = all). An earlier day reads Apple Health again for the runs skipped so far. */
+export async function changeRunsFrom(userId: string, from: string | null): Promise<void> {
+  const old = useProfileStore.getState().profile?.runs_from ?? ''
+  useProfileStore.getState().save(userId, { runs_from: from })
+  useRunStore.getState().load()
+  if ((from ?? '') >= old) return
+  const epoch = getEpoch()
+  setMeta(BESTS_BACKFILL, ''); setMeta(BESTS_TRIES_KEY, '')  // runs hidden until now were left out of it
+  await importNewRuns()  // one may be running with the old date; it would save its anchor over the reset below
+  if (getEpoch() !== epoch) return
+  setMeta(ANCHOR, '')
+  await importNewRuns()
+}
+
 async function run(epoch: number): Promise<number> {
   // Pull first, so runs already in the cloud (possibly stored under another app's copy) are known.
   await syncNow()
   const m = await hk()
-  if (!m || (await needsHealthPrompt())) return 0  // not asked yet: an anchor saved now would skip history
   const stale = () => getEpoch() !== epoch  // logged out meanwhile: write nothing into the next user's data
+  if (!m) { if (!stale()) useNews.getState().check(); return 0 }  // Expo Go: no Health, so no exact times to wait for
+  if (await needsHealthPrompt()) return 0  // not asked yet: an anchor saved now would skip history
   // Supabase account creation time. useAuthStore imports this file (cycle): only read it here, at call time, never at module top level.
   const createdAt = useAuthStore.getState().session?.user.created_at ?? null
 
-  const anchor = getMeta(ANCHOR) ?? undefined
+  const anchor = getMeta(ANCHOR) || undefined  // '' = read everything again (changeRunsFrom)
   const res = await m.queryWorkoutSamplesWithAnchor({
     filter: { workoutActivityType: m.WorkoutActivityType.running }, limit: 0, anchor,
   })
   if (stale()) return 0
 
   // HealthKit UUIDs are uppercase; Postgres returns uuids lowercase → compare and store lowercase.
-  const workouts = res.workouts.filter(w =>
+  const from = useProfileStore.getState().profile?.runs_from ?? ''
+  const workouts = res.workouts.filter(w => isoDate(w.startDate) >= from &&
     (w.totalDistance ? meters(w.totalDistance) / 1000 >= MIN_KM : true) && seconds(w.duration) >= MIN_SEC)
   const byUuid = new Map(workouts.map(w => [w.uuid.toLowerCase(), w]))
   const cands: Candidate[] = workouts.map(w => ({
@@ -103,6 +124,10 @@ async function run(epoch: number): Promise<number> {
   if (!getMeta(PLAN_BACKFILL)) backfillPlans(stale).catch(e => console.warn('[healthkit] plan backfill failed', e))
   if (!getMeta(STRIDE_BACKFILL)) backfillStride(stale).catch(e => console.warn('[healthkit] stride backfill failed', e))
   if (!getMeta(MILE_BACKFILL)) backfillMiles(stale).catch(e => console.warn('[healthkit] mile backfill failed', e))
+  // RA-37: look for new achievements only once every run has its exact times; split times would be "beaten" by the same run.
+  const bests = getMeta(BESTS_BACKFILL) ? Promise.resolve() : backfillBests(stale)
+  bests.then(() => { if (!stale() && getMeta(BESTS_BACKFILL)) useNews.getState().check() })
+    .catch(e => console.warn('[healthkit] bests backfill / achievements failed', e))
   return todo.length
 }
 
@@ -199,6 +224,35 @@ async function backfillMiles(stale: () => boolean) {
     else setMeta(MILE_TRIES_KEY, String(tries))
     if (changed > 0) { useRunStore.getState().load(); syncNow() }
   } finally { milesFilling = false }
+}
+
+/** RA-37, once per login: the fastest 5K … 50K stretch of runs saved before. Writes only bests (HealthKit-derived).
+ *  Done once some run was measured, or after BESTS_TRIES starts without any. Runs under 5 km have nothing to measure. */
+let bestsFilling = false
+async function backfillBests(stale: () => boolean) {
+  const m = await hk()
+  if (bestsFilling || !m || stale()) return
+  bestsFilling = true
+  try {
+    const todo = loadRuns().map(rowToRun)
+      .filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.bests && reaches(r.distanceKm, BEST_KM['5']))
+    let changed = 0, got = false
+    for (const r of todo) {
+      const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [r.healthkitUuid.toUpperCase()] } })
+      if (stale()) return
+      if (!w) continue
+      const { bests } = await readWorkout(m, w)
+      if (stale()) return
+      if (!bests) continue
+      got = true
+      writeChange('runs', 'update', { id: r.id, bests })
+      changed++
+    }
+    const tries = Number(getMeta(BESTS_TRIES_KEY) ?? 0) + 1
+    if (todo.length === 0 || got || tries >= BESTS_TRIES) setMeta(BESTS_BACKFILL, '1')
+    else setMeta(BESTS_TRIES_KEY, String(tries))
+    if (changed > 0) { useRunStore.getState().load(); syncNow() }
+  } finally { bestsFilling = false }
 }
 
 // Postgres jsonb reorders object keys: compare with sorted keys, or every pulled run looks changed

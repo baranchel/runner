@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
+import { RunsFromPicker } from '../src/components/RunsFromPicker'
+import { changeRunsFrom } from '../src/healthkit/importRuns'
 import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore, useUnits } from '../src/store/useProfileStore'
-import { colors, fonts } from '../src/utils/tokens'
+import { buttons, colors, fonts } from '../src/utils/tokens'
 
 // RA-6: More → App → Preferences. Each tap saves at once (writeChange → syncNow via save()).
 type Opt<T> = { value: T; label: string }
@@ -21,6 +24,16 @@ export default function Preferences() {
   const save = useProfileStore(s => s.save)
   const units = useUnits()
   const profile = useProfileStore(s => s.profile)
+  const savedFrom = profile?.runs_from ?? null
+  const [picked, setPicked] = useState<string | null>()   // undefined = not touched; saved with Apply, not on every wheel stop
+  const from = picked === undefined ? savedFrom : picked
+  const [busy, setBusy] = useState(false)
+  const apply = async () => {
+    if (!userId || busy) return
+    setBusy(true)
+    await changeRunsFrom(userId, from)
+    setPicked(undefined); setBusy(false)
+  }
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView contentContainerStyle={s.content}>
@@ -45,6 +58,15 @@ export default function Preferences() {
           ))}
         </View>
         <Text style={s.note}>Until you pick one, each setting follows your iPhone's region.</Text>
+
+        <Text style={s.section}>Runs to use</Text>
+        <RunsFromPicker value={from} onChange={setPicked} disabled={busy} />
+        {from !== savedFrom && (
+          <TouchableOpacity style={[buttons.primary, { paddingVertical: 12 }]} onPress={apply} disabled={busy} activeOpacity={0.82}>
+            <Text style={buttons.primaryText}>{busy ? 'Updating your runs…' : 'Apply'}</Text>
+          </TouchableOpacity>
+        )}
+        <Text style={s.note}>Runs before the date disappear from the whole app: lists, stats, shoes and achievements. Nothing is deleted, so an earlier date brings them back.</Text>
       </ScrollView>
     </SafeAreaView>
   )
@@ -64,5 +86,6 @@ const s = StyleSheet.create({
   segOn:     { backgroundColor: colors.accent },
   segText:   { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
   segTextOn: { color: colors.ink },
+  section:   { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.textPrimary, marginTop: 10 },
   note:      { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost, marginLeft: 4 },
 })

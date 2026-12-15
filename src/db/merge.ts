@@ -2,7 +2,7 @@
 import type { Run, RunEdits, SubType } from '../types/index.ts'
 
 /** Columns holding JSON: TEXT in SQLite, jsonb in Postgres. */
-export const JSON_COLS = ['splits', 'splits_mi', 'segments', 'hr_hist', 'hr_curve', 'weather', 'edits', 'sub_type'] as const
+export const JSON_COLS = ['splits', 'splits_mi', 'segments', 'hr_hist', 'hr_curve', 'weather', 'edits', 'sub_type', 'bests'] as const
 
 /** A run as stored (same snake_case columns locally and in the cloud), JSON columns parsed. */
 export interface RunRow {
@@ -25,6 +25,7 @@ export interface RunRow {
   notes: string | null
   splits: Run['splits']
   splits_mi?: Run['splits'] | null  // RA-6
+  bests?: Run['bests']  // RA-37: fastest stretch per badge distance (HealthKit-derived)
   segments: Run['segments']
   hr_hist: Run['hrHist']
   hr_curve: Run['hrCurve']
@@ -42,7 +43,7 @@ export function rowToRun(r: RunRow): Run {
     id: r.id, healthkitUuid: r.healthkit_uuid ?? '', typeId: r.type_id, name: r.name, date: r.date, startedAt: r.started_at ?? null,
     distanceKm: r.distance_km, timeSec: r.time_sec, avgHr: r.avg_hr, maxHr: r.max_hr, minHr: r.min_hr,
     elevGain: r.elev_gain, cadence: r.cadence, strideM: r.stride_m ?? null, calories: r.calories ?? null, source: r.source, notes: r.notes,
-    splits: r.splits, splitsMi: r.splits_mi ?? null, segments: r.segments, hrHist: r.hr_hist ?? null, hrCurve: r.hr_curve ?? null,
+    splits: r.splits, splitsMi: r.splits_mi ?? null, bests: r.bests ?? null, segments: r.segments, hrHist: r.hr_hist ?? null, hrCurve: r.hr_curve ?? null,
     needsType: (r.needs_type as unknown) === 1 || r.needs_type === true, weather: r.weather,
     shoeId: r.shoe_id ?? null,
     subType: r.sub_type ?? null,
@@ -57,7 +58,7 @@ export function runToRow(r: Run): RunRow {
     id: r.id, healthkit_uuid: r.healthkitUuid || null, type_id: r.typeId, name: r.name, date: r.date, started_at: r.startedAt,
     distance_km: r.distanceKm, time_sec: r.timeSec, avg_hr: r.avgHr, max_hr: r.maxHr, min_hr: r.minHr,
     elev_gain: r.elevGain, cadence: r.cadence, stride_m: r.strideM, calories: r.calories, source: r.source, notes: r.notes,
-    splits: r.splits, splits_mi: r.splitsMi ?? null, segments: r.segments, hr_hist: r.hrHist, hr_curve: r.hrCurve, needs_type: r.needsType, ...(r.shoeId ? { shoe_id: r.shoeId } : {}), weather: r.weather,
+    splits: r.splits, splits_mi: r.splitsMi ?? null, bests: r.bests ?? null, segments: r.segments, hr_hist: r.hrHist, hr_curve: r.hrCurve, needs_type: r.needsType, ...(r.shoeId ? { shoe_id: r.shoeId } : {}), weather: r.weather,
     edits: {},
   }
 }

@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { Image, View, type ColorValue, type ImageSourcePropType } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, useIsFocused, useRouter } from 'expo-router';
+import { useNews } from '../../src/achievements/useAchievements';
 import { colors, fonts } from '../../src/utils/tokens';
 
 // Spec: docs/superpowers/specs/2026-11-27-tab-layout-design.md — opens on Dashboard (middle).
@@ -30,7 +32,20 @@ function HomeIcon({ focused, color }: { focused: boolean; color: ColorValue }) {
   );
 }
 
+// RA-37: show a waiting achievement once the tabs are in front and no sheet covers them.
+function useMoment() {
+  const focused = useIsFocused();
+  const router = useRouter();
+  const ready = useNews(s => s.moment !== null && !s.hold);
+  useEffect(() => {
+    if (!focused || !ready) return;
+    const t = setTimeout(() => router.push('/achievements/new'), 600);  // iOS drops a modal opened while another is still closing
+    return () => clearTimeout(t);
+  }, [focused, ready]);
+}
+
 export default function TabLayout() {
+  useMoment();
   return (
     <Tabs
       screenOptions={{

@@ -22,6 +22,9 @@ import { key, label, targetVsActual } from '../../src/subtypes/subtypes'
 import { shownPace, shownStep } from '../../src/utils/step'
 import { distIn, parseDist, splitsIn, type DistUnit } from '../../src/utils/units'
 import { runInsights } from '../../src/runinsights/index'
+import { useAchievements } from '../../src/achievements/useAchievements'
+import { runBadgeText } from '../../src/achievements/words'
+import { Badge, placeColor } from '../../src/components/Badge'
 
 const SOURCE_LABEL: Record<string, string> = {
   apple_health: 'Apple Health',
@@ -451,7 +454,7 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function RunDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, to } = useLocalSearchParams<{ id: string; to?: string }>()  // to: 'achievements' = scroll there (RA-37)
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const [editing, setEditing] = useState(false)
@@ -468,6 +471,8 @@ export default function RunDetail() {
   const facts = useMemo(() => (run ? runInsights(run, runs, typeMap, units.dist, units.temp) : []), [run, runs, typeMap, units.dist, units.temp])
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const hrY = useRef(0)
+  const won = useAchievements().byRun[id] ?? []  // RA-37
+  const jumped = useRef(false)
 
   if (!run) {
     return (
@@ -545,6 +550,32 @@ export default function RunDetail() {
             </TouchableOpacity>
           ))}
         </View>
+
+        {/* RA-37: the podium places this run holds now + the badges it earned */}
+        {won.length > 0 && (
+          <View
+            onLayout={e => {
+              if (to !== 'achievements' || jumped.current) return
+              jumped.current = true
+              scroll.current?.scrollTo({ y: e.nativeEvent.layout.y - 64, animated: true })  // 64: clear of the floating buttons
+            }}
+          >
+            <SectionTitle title="Achievements" />
+            <View style={s.wonCard}>
+              {won.map((w, i) => (
+                <TouchableOpacity key={w.badge.key} style={[s.wonRow, i > 0 && s.wonLine]} activeOpacity={0.7}
+                  onPress={() => router.push(`/achievements/${w.badge.key}`)}>
+                  <Badge badge={w.badge} size={44} color={w.place ? placeColor(w.place) : undefined} />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={s.wonName}>{w.badge.name}</Text>
+                    <Text style={s.wonText}>{runBadgeText(w, units.dist)}</Text>
+                  </View>
+                  <Text style={s.wonName}>›</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
 
         {/* splits — tap to open the full splits screen */}
         <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/splits`)}>
@@ -661,6 +692,11 @@ const s = StyleSheet.create({
   lime:     { backgroundColor: colors.lime, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
   limeText: { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
   factRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  wonCard:   { backgroundColor: colors.bgSurface, borderRadius: 18, paddingHorizontal: 14 },
+  wonRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  wonLine:   { borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  wonName:   { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  wonText:   { fontFamily: fonts.body, fontSize: 12, color: colors.textDim },
   factPlain: { backgroundColor: colors.bgSurface, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
   factText:  { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
 

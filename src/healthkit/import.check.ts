@@ -1,4 +1,5 @@
 // Run: node src/healthkit/import.check.ts
+import { bestsOf, fastest, throughMarks, type Pt } from './bests.ts'
 import { mapWorkout, needsType, withStepKm, type Sample, type WorkoutInput } from './mapWorkout.ts'
 import { pickNew } from './dedupe.ts'
 import { zoneStarts, zoneTimes } from '../utils/zones.ts'
@@ -205,6 +206,33 @@ const km18 = [appleSegAt(0, 300), appleSegAt(300, 540)], mi18 = [appleSegAt(0, 4
 for (const [name, events] of [['km first', [...km18, ...mi18]], ['mile first', [...mi18, ...km18]]] as const) {
   const both = mapWorkout({ ...w, end: at(540), totalDistance: { unit: 'm', quantity: 1800 }, events: [...events] }, [], [], [])
   eq([both.splits.map(s => s.timeSec), both.splitsMi?.map(s => s.timeSec)], [[300, 240], [480, 60]], `1.8 km, both chains, ${name}`)
+}
+
+// RA-37: fastest stretch of each badge distance
+{
+  // 6 km: 0.5 km at 6:00/km, 5 km at 5:00/km, 0.5 km at 6:00/km → the best 5 km is 0.5 → 5.5
+  const line: Pt[] = [[0, 0], [0.5, 180], [5.5, 1680], [6, 1860]]
+  eq(fastest(line, 5), 1500, 'best 5 km starts mid-kilometre')
+  eq(fastest(line, 6), 1860, 'the whole line')
+  eq(fastest(line, 6.1), null, 'line too short')
+  eq(fastest([[0, 0], [1, 300], [1, 400], [2, 700]], 1), 300, 'standing at the edge of a stretch is not counted')
+  eq(fastest([[0, 0], [1, 300], [1, 400], [2, 700]], 2), 700, 'standing inside a stretch is counted')
+  // blurred samples: even 500 s over 2 km, but Apple says 200 s + 300 s
+  eq(fastest(throughMarks([[0, 0], [1, 250], [2, 500]], [[1, 200], [2, 500]]), 1), 200, 'line follows Apple\'s km marks')
+  eq(bestsOf([[0, 0], [4.998, 1500]], 5, 1500), { '5': 1500 }, '5.00 km run, line 2 m short → whole run')
+  eq(bestsOf([[0, 0], [4.99, 1500]], 4.99, 1500), {}, '4.99 km is no 5K')
+
+  // from a workout
+  const smp = (a: number, b: number, value: number): Sample => ({ start: at(a), end: at(b), value })
+  const wo = (sec: number, m: number, events: WorkoutInput['events'] = []): WorkoutInput => ({
+    uuid: 'A', start: at(0), end: at(sec), duration: { unit: 's', quantity: sec }, totalDistance: { unit: 'm', quantity: m }, events, metadata: {},
+  })
+  eq(mapWorkout(wo(1860, 6000), [], [smp(0, 180, 500), smp(180, 1680, 5000), smp(1680, 1860, 500)], []).bests, { '5': 1500 }, 'bests from samples')
+  eq(mapWorkout(wo(1860, 6000), [], [], []).bests, null, 'no samples → not measured')
+  eq(mapWorkout(wo(900, 3000), [], [smp(0, 900, 3000)], []).bests, {}, 'measured, no badge distance inside')
+  // 100 s pause after 3 km: active time only (duration is already pause-free)
+  const pausedRun = { ...wo(1600, 5000, [{ type: 1, start: at(900), end: at(900) }, { type: 2, start: at(1000), end: at(1000) }]), duration: { unit: 's', quantity: 1500 } }
+  eq(mapWorkout(pausedRun, [], [smp(0, 900, 3000), smp(1000, 1600, 2000)], []).bests, { '5': 1500 }, 'pause left out')
 }
 
 console.log('import.check OK')
