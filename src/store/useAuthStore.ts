@@ -9,6 +9,7 @@ import { useProfileStore } from './useProfileStore'
 import { useRunStore } from './useRunStore'
 import { useRunTypeStore } from './useRunTypeStore'
 import { useShoeStore } from './useShoeStore'
+import { useTargetStore } from './useTargetStore'
 
 type AuthState = { session: Session | null; loading: boolean }
 
@@ -19,6 +20,7 @@ function loadStores() {
   useShoeStore.getState().load()
   useRunTypeStore.getState().load()
   useRunStore.getState().load()
+  useTargetStore.getState().load()
 }
 onPulled(loadStores)
 
@@ -46,6 +48,7 @@ onSessionChange(session => {
       useRunStore.getState().reset()
       useRunTypeStore.getState().reset()
       useShoeStore.getState().reset()
+      useTargetStore.getState().reset()
       useProfileStore.getState().reset()
       useNews.getState().reset()
     }

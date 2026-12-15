@@ -85,6 +85,10 @@ eq(src('./queries.ts').includes('JSON.parse(r.badges_seen'), true, 'badges_seen 
 eq(src('../healthkit/importRuns.ts').includes('badges_seen'), false, 'the import never writes badges_seen itself')
 eq(src('./queries.ts').includes("'runs_from'"), true, 'runs_from is a synced profile column')
 eq(src('./queries.ts').match(/FROM runs (?!WHERE)/g), null, 'every read of runs is filtered (runs_from, or one id)')
+// RA-23: targets sync, and a logout leaves none behind
+eq(src('./sync.ts').includes("'targets'"), true, 'targets are pulled')
+eq(src('./queries.ts').includes('DELETE FROM targets;'), true, 'logout clears the targets')
+eq(src('./queries.ts').includes("'celebrated_on'"), true, 'celebrated_on is a synced column')
 eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert ignores existing rows')
 
 console.log('sync.check: all passed')

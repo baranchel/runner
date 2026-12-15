@@ -3,11 +3,13 @@ import { create } from 'zustand'
 import { getMeta } from '../db/queries'
 import { unitsNow, useProfileStore, useUnits } from '../store/useProfileStore'
 import { useRunStore } from '../store/useRunStore'
+import { useTargetStore } from '../store/useTargetStore'
+import { standings } from '../targets/targets'
 import type { Run } from '../types'
 import { isoDate } from '../utils/profile'
 import type { WeekStart } from '../utils/units'
 import { achievements, type Achievements } from './badges'
-import { momentOf, newsOf, sameSeen, seenNow, type Moment, type Seen } from './news'
+import { momentOf, newsOf, sameSeen, seenNow, targetNews, type Moment, type Seen, type TargetNews } from './news'
 
 let cache: { runs: Run[]; ws: WeekStart; today: string; out: Achievements } | null = null
 function compute(runs: Run[], ws: WeekStart): Achievements {
@@ -22,6 +24,7 @@ export function useAchievements(): Achievements {
 }
 
 type News = {
+  targets: TargetNews[]   // RA-23: shown before the badge moment
   moment: Moment | null
   seen: Seen | null     // goes to the profile when the moment opens (null = already saved)
   hold: boolean         // a sheet is open over the tabs: wait
@@ -33,11 +36,16 @@ type News = {
 }
 
 export const useNews = create<News>((set, get) => ({
-  moment: null, seen: null, hold: false,
+  targets: [], moment: null, seen: null, hold: false,
 
   check: () => {
     const profile = useProfileStore.getState().profile
     if (!profile || !getMeta('synced')) return   // before the first full pull the phone doesn't know the history
+    const rows = useTargetStore.getState().targets
+    const fresh = targetNews(standings(rows, useRunStore.getState().runs, unitsNow().weekStart, isoDate(new Date())))
+    // also keep those already saved as celebrated but not looked at yet ("See …" left the moment early)
+    const left = get().targets.filter(x => rows.some(t => t.id === x.id && t.celebrated_on === x.date))
+    set({ targets: [...left, ...fresh] })
     const a = compute(useRunStore.getState().runs, unitsNow().weekStart)
     const seen = seenNow(a), moment = momentOf(newsOf(a, profile.badges_seen))
     if (moment) return set({ moment, seen })
@@ -46,10 +54,11 @@ export const useNews = create<News>((set, get) => ({
   },
 
   opened: () => {
-    const { seen } = get(), profile = useProfileStore.getState().profile
-    set({ moment: null, seen: null })
+    const { seen, targets } = get(), profile = useProfileStore.getState().profile
+    set({ targets: [], moment: null, seen: null })
+    useTargetStore.getState().celebrated(targets)
     if (seen && profile) useProfileStore.getState().save(profile.id, { badges_seen: seen })
   },
 
-  reset: () => set({ moment: null, seen: null, hold: false }),
+  reset: () => set({ targets: [], moment: null, seen: null, hold: false }),
 }))

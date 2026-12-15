@@ -9,6 +9,7 @@ import { clearAll, pendingCount } from '../../src/db/queries'
 import { syncNow } from '../../src/db/sync'
 import { needsHealthPrompt } from '../../src/healthkit/permissions'
 import { useProfileStore, useUnits } from '../../src/store/useProfileStore'
+import { useTargets } from '../../src/store/useTargetStore'
 import { colors, fonts } from '../../src/utils/tokens'
 
 export default function More() {
@@ -16,6 +17,7 @@ export default function More() {
   const profile = useProfileStore(s => s.profile)
   const units = useUnits()
   const { earnedCount, list } = useAchievements()
+  const running = useTargets().filter(t => t.state === 'running').length
   const name = [profile?.first_name, profile?.last_name].map(n => n?.trim()).filter(Boolean).join(' ')
   const initials = [profile?.first_name, profile?.last_name].map(n => n?.trim()[0] ?? '').join('').toUpperCase()
 
@@ -84,6 +86,8 @@ export default function More() {
         <Group label="Progress">
           <Row label="Achievements" icon={require('../../assets/badges/trophy.png')} value={`${earnedCount} of ${list.length}`}
             onPress={() => router.push('/achievements')} />
+          <Row label="Targets" icon={require('../../assets/medal.png')} keepColors value={running ? `${running} running` : 'None'}
+            onPress={() => router.push('/targets')} />
         </Group>
 
         <Group label="Training">

@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite'
 
 export const db = SQLite.openDatabaseSync('chronodrom.db')
 
-const VERSION = 13 // bump + add an `if (v < N)` block to change the schema later
+const VERSION = 14 // bump + add an `if (v < N)` block to change the schema later
 
 const v = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
 if (v < 1) {
@@ -83,4 +83,11 @@ if (!hasColumn('runs', 'bests')) db.execSync('ALTER TABLE runs ADD COLUMN bests 
 if (!hasColumn('profiles', 'badges_seen')) db.execSync('ALTER TABLE profiles ADD COLUMN badges_seen TEXT;')
 // First day the app uses runs from (null = all).
 if (!hasColumn('profiles', 'runs_from')) db.execSync('ALTER TABLE profiles ADD COLUMN runs_from TEXT;')
-if (v < 13) db.execSync(`PRAGMA user_version = ${VERSION};`)
+// RA-23: personal targets. Progress and medals are computed, never stored.
+db.execSync(`CREATE TABLE IF NOT EXISTS targets (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, period TEXT, repeats INTEGER NOT NULL DEFAULT 0,
+  goal_km REAL, goal_runs INTEGER, goal_sec INTEGER,
+  starts_on TEXT NOT NULL, due_on TEXT, ended_on TEXT, position REAL NOT NULL DEFAULT 0,
+  celebrated_on TEXT, deleted INTEGER NOT NULL DEFAULT 0, updated_at TEXT
+);`)
+if (v < 14) db.execSync(`PRAGMA user_version = ${VERSION};`)

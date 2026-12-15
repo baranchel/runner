@@ -1,4 +1,5 @@
 // RA-37: what is new since the last look (profiles.badges_seen) → the full-screen moment. Pure.
+import { newMedal, type Standing } from '../targets/targets.ts'
 import type { Achievements } from './badges.ts'
 
 /** Earned badge → its best time / record (Distances, Longest run) or 1 (the others). */
@@ -6,6 +7,13 @@ export type Seen = Record<string, number>
 export interface NewsItem { key: string; kind: 'new' | 'best'; runId: string }
 /** items = shown one by one; sum = "You earned N achievements" (runId = the one run behind them, null = several). */
 export type Moment = { kind: 'items'; items: NewsItem[] } | { kind: 'sum'; count: number; keys: string[]; runId: string | null }
+
+/** RA-23: a reached target. Each gets its own screen, before the badges. */
+export interface TargetNews { id: string; runId: string; date: string; from: string }
+export const targetNews = (list: readonly Standing[]): TargetNews[] => list.flatMap(s => {
+  const m = newMedal(s)
+  return m ? [{ id: s.target.id, runId: m.runId, date: m.date, from: m.from }] : []
+})
 
 export function seenNow(a: Achievements): Seen {
   const out: Seen = {}

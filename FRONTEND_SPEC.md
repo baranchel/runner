@@ -710,3 +710,12 @@ Full design: `docs/superpowers/specs/2026-12-15-achievements-design.md`, mockups
 - **Badge page:** 150 px badge, name 23 / 700, value mono 15. Podium: silver · gold · bronze columns, steps 84 / 120 / 60 px (`bg-elevated`, radius 14) on one floor, 64 px badge on top; value, run name or period, and date below. Empty places at 45 % opacity with "—". Streaks, month totals and unearned lifetime totals have a progress card above the podium (`bg-surface`, radius 16): current streak 14 / 600, 8 px bar, "2 of 3 runs this week" mono 12. Distances and totals add a card to the run that earned it.
 - **Moment:** full-screen modal. Badge = half of the window's shorter side (summary: up to 3 smaller ones), title 23 / 700, one lime button, "Continue" below as plain text.
 - No fixed widths on these screens (RA-56).
+
+## Targets (RA-23)
+
+- **Dashboard, main target:** top card, radius 22, padding 18, gap 8. Lime with ink text; once reached lavender (`accent`) with an ink "✓ Reached" pill. Eyebrow 10 / 600, days left 11; totals mono 26 / 600; a one-run target shows its name 19 / 700 and mono 16; bar 8 px ink on ink 14%. A timed distance has no bar.
+- **Dashboard, others:** one `bgSurface` card, radius 18, up to 2 rows (name 14 / 600, value mono 12, bar 4 px lavender) and "All N targets ›". Nothing without a running target.
+- **Targets screen** (`app/targets/index`): cards `bgSurface` radius 18, main one with a lime outline; sections Date passed and Reached; medal 34 px, "3×" mono 15.
+- **New / Edit target** (`app/targets/edit`, modal): header as Edit shoe; suggestion rows radius 14 with a lime +; choice pills radius 14, selected = lavender fill with ink text; fields as Edit shoe.
+- **Full-screen moment:** `assets/medal.png` at half the short screen side, in its own colours.
+- The Dashboard can show two lime cards (target, Last 30 days): the one exception to the lime rule.
