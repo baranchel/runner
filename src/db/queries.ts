@@ -4,8 +4,9 @@ import { db } from './schema'
 import { JSON_COLS, filterPulled, type RunRow } from './merge'
 import type { ProfileRow } from '../utils/profile'
 import type { ShoeRow } from '../shoes/shoes'
+import type { TargetRow } from '../targets/targets'
 
-export type Table = 'runs' | 'run_types' | 'profiles' | 'shoes'
+export type Table = 'runs' | 'run_types' | 'profiles' | 'shoes' | 'targets'
 export interface RunTypeRow { id: string; name: string; hue: number; deleted: number; default_shoe_id: string | null }
 export interface PendingOp { seq: number; tbl: Table; row_id: string; kind: OpKind; patch: string }
 export type OpKind = 'insert' | 'update' | 'delete'
@@ -18,6 +19,8 @@ const COLS: Record<Table, readonly string[]> = {
     'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'updated_at'],
   shoes: ['id', 'brand', 'model', 'name', 'color', 'in_use_from', 'limit_km', 'extra_km', 'retired',
     'alert_level', 'card_dismissed', 'updated_at'],
+  targets: ['id', 'kind', 'period', 'repeats', 'goal_km', 'goal_runs', 'goal_sec', 'starts_on', 'due_on', 'ended_on',
+    'position', 'celebrated_on', 'deleted', 'updated_at'],
 }
 
 // JS value → SQLite value: objects/arrays as JSON text, booleans as 0/1
@@ -66,6 +69,10 @@ export const loadRunTypes = (): RunTypeRow[] =>
 export const loadShoes = (): ShoeRow[] =>
   db.getAllSync<Record<string, unknown>>('SELECT * FROM shoes ORDER BY in_use_from DESC')
     .map(r => ({ ...r, retired: r.retired === 1 }) as unknown as ShoeRow)
+
+export const loadTargets = (): TargetRow[] =>
+  db.getAllSync<Record<string, unknown>>('SELECT * FROM targets WHERE deleted = 0 ORDER BY position')
+    .map(r => ({ ...r, repeats: r.repeats === 1 }) as unknown as TargetRow)
 
 // ─── Writes ──────────────────────────────────────────────────────────────────
 
@@ -151,5 +158,5 @@ export const getEpoch = () => epoch
 /** Log out: the next user of this phone must see nothing of this one. */
 export function clearAll() {
   epoch++
-  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM pending_ops; DELETE FROM sync_state;')
+  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM pending_ops; DELETE FROM sync_state;')
 }
