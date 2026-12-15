@@ -4,12 +4,14 @@ import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { RunCard } from '../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../src/components/RunPickerList'
+import { TargetHero, TargetRow } from '../../src/components/TargetCard'
 import { useUnits, useZoneStarts } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { suggestType } from '../../src/autotype/suggest'
 import { cardLevel, displayName, shoeDistance, shoeKmText } from '../../src/shoes/shoes'
 import { useShoeStore } from '../../src/store/useShoeStore'
+import { useTargets } from '../../src/store/useTargetStore'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { blockLabels, defaultFor, detect, isFartlek, label, subProblem } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
@@ -257,6 +259,27 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
   )
 }
 
+// ─── Targets (RA-23) ──────────────────────────────────────────────────────────
+// The main target big, up to 2 more as rows. Nothing without a running target.
+
+function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
+  const [main, ...more] = useTargets().filter(t => t.state === 'running')
+  const { dist } = useUnits()
+  if (!main) return null
+  const open = () => router.push('/targets')
+  return (
+    <View style={{ gap: 10 }}>
+      <TargetHero s={main} unit={dist} onPress={open} />
+      {more.length > 0 && (
+        <TouchableOpacity style={s.targets} activeOpacity={0.8} onPress={open}>
+          {more.slice(0, 2).map(t => <TargetRow key={t.target.id} s={t} unit={dist} />)}
+          <Text style={s.targetsAll}>All {more.length + 1} targets ›</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  )
+}
+
 // ─── New run card (RA-39) ─────────────────────────────────────────────────────
 // Runs that started after signup wait here until the user answers (a type or Unclassified).
 // RA-15: the card suggests a type when suggestType() has a good guess; else it asks as before.
@@ -432,6 +455,7 @@ export default function Dashboard() {
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={s.content}>
+        <TargetCards router={router} />
         <NewRunCard router={router} />
         <ShoeAlertCards router={router} />
         <ThirtyDayCard />
@@ -445,6 +469,9 @@ export default function Dashboard() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
+  // Targets (RA-23)
+  targets:        { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 18, padding: 14, gap: 14 },
+  targetsAll:     { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textPrimary, textAlign: 'right' },
   // Shoe alert (RA-8)
   shoeAlert:      { backgroundColor: '#3a2414', borderWidth: 1, borderColor: colors.iconOrange, borderRadius: 18, padding: 14, gap: 4 },
   shoeAlertRow:    { flexDirection: 'row', alignItems: 'center', gap: 8 },

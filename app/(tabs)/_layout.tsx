@@ -36,7 +36,7 @@ function HomeIcon({ focused, color }: { focused: boolean; color: ColorValue }) {
 function useMoment() {
   const focused = useIsFocused();
   const router = useRouter();
-  const ready = useNews(s => s.moment !== null && !s.hold);
+  const ready = useNews(s => (s.moment !== null || s.targets.length > 0) && !s.hold);
   useEffect(() => {
     if (!focused || !ready) return;
     const t = setTimeout(() => router.push('/achievements/new'), 600);  // iOS drops a modal opened while another is still closing
