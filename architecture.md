@@ -90,7 +90,7 @@ scripts/
   gen-shoe-catalogue.mjs       ← RA-8: builds migrations/2026-11-24-shoe-catalogue.sql from the spec appendix (`node scripts/gen-shoe-catalogue.mjs`)
 app/
   _layout.tsx                  ← root layout: splash hold + auth gate (Stack.Protected)
-  index.tsx                    ← picks the screen after login: login → health-access (prompt not shown, not skipped) → personal-info (profile incomplete) → dashboard
+  index.tsx                    ← picks the screen after login: login → health-access (prompt not shown, not skipped; asks the start date) → personal-info (profile incomplete) → dashboard
   health-access.tsx            ← "Connect Apple Health" → iOS prompt → first import with progress → back to index (or back to Settings)
   personal-info.tsx            ← RA-11 form after onboarding; RA-10 edit from the More profile card (?mode=edit)
   hr-zones.tsx                 ← RA-9 zone method picker after personal info; More → Heart-rate zones (?mode=edit)
@@ -109,6 +109,7 @@ app/
     more.tsx                   ← profile card + settings rows
   insight/[key].tsx           ← RA-29 metric detail (Month / 3 months / Year / All)
   insight-run/[key].tsx       ← RA-45 running insight detail
+  achievements/                ← RA-37: index (all badges), [key] (badge + podium), runs (?from&to, runs of a streak / month), new (full-screen moment)
   insights-edit.tsx            ← RA-29 hide / reorder metrics (saved in profiles.insights_layout)
   run/
     [id].tsx                   ← Run Detail screen (+ compare sheet)
@@ -116,16 +117,17 @@ app/
     result.tsx                 ← Comparison screen (?a=<runId>&b=<runId>)
 
 src/
-  components/                  ← RunCard, RunPickerList (shared month-grouped list pieces + run picker), CompareView, Chart, SplitsTable, SegmentsTable, ShoeCard (logo, name, meter), ShoeLogo (brand logo / initials + ColorDot), ListPicker (modal list with "Other…")
+  components/                  ← RunCard, RunPickerList (shared month-grouped list pieces + run picker), CompareView, Chart, SplitsTable, SegmentsTable, ShoeCard (logo, name, meter), ShoeLogo (brand logo / initials + ColorDot), ListPicker (modal list with "Other…"), Badge (RA-37 tinted icon + number)
   api/                         ← supabase.ts (client), auth.ts, authErrors.ts, sync.ts (push/pull rows), shoes.ts (catalogue fetch, 8 s timeout; logo URL) — the ONLY code that talks to Supabase
   store/                       ← useAuthStore (also drives the data lifecycle), useRunStore, useRunTypeStore, useProfileStore, useInsightsStore, useShoeStore (Zustand)
   shoes/                       ← RA-8 pure: shoes.ts (distance, percent / level, stats, colours, default fill, past-runs maths, `shoeProblem`; `node src/shoes/shoes.check.ts`); alerts.ts (`checkShoeAlerts`, `editShoe` — uses Alert + stores, not pure)
   db/                          ← schema.ts (SQLite tables), queries.ts (reads/writes + outbox), merge.ts (pure, `node src/db/sync.check.ts`), sync.ts (syncNow)
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
+  achievements/                ← RA-37 pure: badges.ts, news.ts, words.ts (`node src/achievements/achievements.check.ts`); useAchievements.ts (shared result + waiting moment)
   insights/                    ← RA-29 pure: metrics.ts (catalogue, groups), summary.ts (buckets, compare, sleep nights, card text, layout; `node src/insights/summary.check.ts`). RA-45: rules.ts, rank.ts, phrases.ts, useFeed.ts
   modules/workout-plan/     ← RA-40 local Expo module (Swift, WorkoutKit): getPlan(uuid); needs the dev build
-  healthkit/                   ← native.ts (lazy module load; getPlan from modules/workout-plan), permissions.ts, importRuns.ts, insights.ts (live Insights reader), bodyData.ts (personal-info prefill); pure: mapWorkout.ts, plan.ts (RA-40 workout plan → segments, `node src/healthkit/plan.check.ts`), dedupe.ts (`node src/healthkit/import.check.ts`)
+  healthkit/                   ← native.ts (lazy module load; getPlan from modules/workout-plan), permissions.ts, importRuns.ts, insights.ts (live Insights reader), bodyData.ts (personal-info prefill); pure: mapWorkout.ts, bests.ts (RA-37 fastest stretches), plan.ts (RA-40 workout plan → segments, `node src/healthkit/plan.check.ts`), dedupe.ts (`node src/healthkit/import.check.ts`)
   search/                      ← RA-35 pure: search.ts (term → chips, near-value matching, pills; `node src/search/search.check.ts`)
   types/                       ← index.ts (Run, RunType, User interfaces)
   utils/                       ← format.ts, chart.ts, stats.ts, zones.ts (pure zone math, `node src/utils/zones.check.ts`), compare.ts (metrics + per-row "better" rule), profile.ts (pure profile + HRmax logic, `node src/utils/profile.check.ts`)
@@ -173,6 +175,7 @@ interface Run {
   segments: Segment[] | null  // null for unstructured runs (easy/long); warmup→reps→cooldown for tempo/interval
   splits: Split[]             // per-km splits, always present
   weather, hrHist, hrCurve    // hrHist = seconds at each bpm (RA-9); hrCurve = HR chart line, 80 × [min, max] bpm; see src/types/index.ts
+  bests?: Bests | null        // fastest seconds per badge distance (RA-37); null = not measured
   edits?: RunEdits            // manual edits; the other fields already include them
   shoeId: string | null       // shoes.id (RA-8); null = no shoe
 }
@@ -332,6 +335,18 @@ The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runn
 - **Wording:** only from the `PHRASES` table; variant = `hash(run.id + key)`, so a run always reads the same; every template is checked against `BANNED`.
 - **Taps:** split / fastest km → Splits, reps → Segments, drift → scrolls to the HR chart, "since…" facts → the other run.
 
+## Achievements (RA-37)
+
+28 badges earned from the saved runs, each with a gold / silver / bronze podium, and a full-screen moment for something new. Spec `docs/superpowers/specs/2026-12-15-achievements-design.md`.
+- **Flow:** distance samples → `bests.ts` (`throughMarks` → `fastest`) → `runs.bests` → `achievements(runs, weekStart, today)` (`src/achievements/badges.ts`) → `useAchievements()` (one cached result, since run cards use it in long lists) → screens. Pure parts checked by `node src/achievements/achievements.check.ts`; the stretches in `node src/healthkit/import.check.ts`.
+- **Families:** distances 5K … 50K (fastest stretch anywhere in a run), longest distance / time, week streaks 1+ … 7+, month streaks 8+ … 20+, lifetime totals 100 … 5,000 km, 100 / 200 km months. Badge numbers are always km; records follow the user's unit. A value that can change is written under the badge, never on it.
+- **`runs.bests`** = `{ "5": 1471, "10": 3068 }`, active seconds per badge distance the run contains; null = not measured → the same `fastest()` runs on the km splits. Samples alone are blurred (RA-40), so the line is bent through Apple's km marks. HealthKit-derived: only the import and `bests_backfill_1` write it.
+- **Rules:** edited distance or time → average pace, the measured stretch no longer fits. Ties → the earlier run. The current week / month counts once it reaches the level and breaks nothing until it is over. Deleting or editing a run updates everything, because badges and podiums aren't stored.
+- **Progress:** `Standing.progress` towards `badge.n` (runs this week / month, km this month, km so far); text from `progressText()`, bar `src/components/ProgressBar.tsx`.
+- **What is new:** `news.ts` compares with `profiles.badges_seen` (`{ "d5": 1471, "w3": 1 }`; synced, so a new phone doesn't celebrate again). News = a new badge, or a new 1st place in Distances / Longest. 1–2 → one screen each, more → "You earned N achievements". Worse values are stored silently.
+- **Order:** sync → import → bests backfill done → `useNews.check()`. It also needs the `synced` flag (every table pulled once this login). Earlier, split times would be "beaten" by the exact ones of the same run.
+- **Opening it:** `useMoment()` in `app/(tabs)/_layout.tsx`, only while the tabs are in front; `hold` is set while the Filters sheet is open. **A new RN `<Modal>` on a tab must set `hold` too.** Buttons use `router.replace`: a card opened above a full-screen modal is drawn behind it. `badges_seen` is saved when the screen opens.
+
 ### HealthKit import (RA-3)
 
 - **Permission:** one read-only prompt for workouts, HR, distance, steps and body data (DOB, sex, height, weight, resting HR, VO2max). `needsHealthPrompt()` asks iOS whether it is still to come (per install). iOS never reveals a refused *read*, so refused = no data. "Not now" is stored as `health_skipped` in `sync_state`; Settings offers Connect while iOS can still prompt.
@@ -339,6 +354,7 @@ The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runn
 - **What:** anchored workout query (running only, anchor `healthkit_anchor` in `sync_state`). Workouts < 0.1 km or < 60 s are skipped. Every detail (splits, HR min/avg/max, HR histogram, HR curve, cadence, elevation, weather) is computed once at import by `mapWorkout` and stored; `segments` stay null (follow-up ticket).
 - **Duplicates:** same UUID already saved → skip. Same run written by several apps (Watch + Strava) → overlapping time range = duplicate; the Apple Watch copy wins, else the earliest (`pickNew`). User source choice → RA-12.
 - **Sources:** distance and step samples are taken only from the workout's own source (iPhone and Watch both log them); HR from all sources.
+- **Start date:** `profiles.runs_from` (null = all), asked on the Health screen before Apple's prompt (its "all time" is the right answer there; the app does the filtering) and changed in Preferences through `changeRunsFrom()`. Older workouts aren't imported; runs already saved stay in the DB but `loadRuns()` leaves them out, so every screen, stat, shoe total and achievement ignores them. An earlier date resets the anchor and the bests backfill and imports again. Never read `runs` around `loadRuns()` (tripwire in `sync.check.ts`).
 - **Anchor rule:** saved at the end of a successful import, and only if an anchor already existed or the query returned workouts. An interrupted import re-reads and skips what was saved. An anchor saved while access was refused would otherwise hide the whole history once access is turned on.
 - **Expo Go:** the native module is imported lazily (`src/healthkit/native.ts`), so Expo Go runs without it: no Health screen, import is a no-op.
 - **Zones** are not stored: the import saves `hr_hist` (seconds per bpm), and zones are computed on screen (see HR zones).
