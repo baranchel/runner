@@ -16,13 +16,12 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 
-`main` has everything up to RA-23 Personal targets (merged 2026-12-15). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to RA-23 Personal targets and its reached-target fix (merged 2026-12-16). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
 | **RA-6 Preferences (rest)** | Left out for now (Bar, 2026-12-15): pace vs speed not relevant, app stays in English | — |
 | **RA-44 First-run tour** | At the very end, after the final design and all features (Bar, 2026-12-15) | Medium |
-| **RA-31 rest** | Estimated VO2max (no Apple value) + race predictions 5K–marathon | High |
 | **RA-29 rest** | On hold (Bar, 2026-12-15; Jira back to To Do with a note): HRmax trend, aerobic efficiency and load exist as RA-45 insights; open: own charts with a period switch? | Low |
 | **RA-56 iPhone Duo** (foldable) | Before the release, with the final design: screens must adapt when folded / opened / split (iOS 27 apps are resizable), Expo advises native tabs over our JS tab bar, design the open screen; the simulator needs a Mac. Whether Apple requires it is not confirmed. New screens are built without fixed widths. Guide: expo.dev/blog/supporting-iphone-duo | High |
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
@@ -34,6 +33,16 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low); shoes follow-ups listed below (Low); Search chip counts ignore the type filter (Low); `src/utils/compare.check.ts` can't run under plain node, extension-less import (Trivial).
 
 Jira statuses synced 2026-12-13 (Bar approved): RA-1, 3, 15, 16, 18, 21, 22, 25, 36, 42, 43, 45 → Done; RA-19, 30, 32 → Done with a "merged / dropped" comment (the workflow has no Won't Do). RA-21's zone rename is the only left-over (no ticket). Drafts still waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
+
+### Done: reached-target fix (RA-23) — `feature/race-predictions` (merged 2026-12-16)
+
+- **Fix (Bar):** a reached target leaves the Dashboard at once (`onDashboard()` in `src/targets/targets.ts`); a Repeat target is back when its next period starts. The Targets screen is unchanged. tsc + self-check pass; not confirmed on Bar's phone yet. JS only (`eas update`), no migration. The branch name is a left-over from RA-31.
+
+### Dropped: RA-31 estimated VO2max + race predictions (Bar, 2026-12-16)
+
+Built and removed the same day, never committed. On Bar's phone our VO2max said **27.7** while Apple Health says **40.6**. The cause was not looked into; the formula (pace vs heart-rate reserve, median of 6 weeks) had only been checked on made-up runs. Don't offer it again unless Bar asks; then compare with his real runs and Apple's value before building any screen. The Apple Health VO2max card stays as it was.
+- **Left-overs, harmless:** the column `profiles.vo2max_source` in Supabase (if the migration ran) and on phones that opened that code. Those phones are at SQLite `user_version` 15 while the code says 14, so the **next schema version must be 16**.
+- The Jira ticket RA-31 is still In Progress.
 
 ### Done: RA-23 Personal targets — `feature/personal-targets` (merged 2026-12-15)
 

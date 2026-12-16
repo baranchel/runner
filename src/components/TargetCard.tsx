@@ -1,8 +1,7 @@
-// RA-23: the main target (lime; lavender once reached) and a small row for the others. Dashboard + Targets screen.
+// RA-23: the main target (lime, Dashboard only, never a reached one) and a small row (Dashboard + Targets screen).
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import type { Standing } from '../targets/targets'
 import { eyebrow, leftText, progressOf, titleOf } from '../targets/words'
-import { fmtDate } from '../utils/format'
 import { colors, fonts } from '../utils/tokens'
 import type { DistUnit } from '../utils/units'
 import { ProgressBar } from './ProgressBar'
@@ -12,15 +11,15 @@ export function TargetHero({ s: x, unit, onPress }: { s: Standing; unit: DistUni
   const total = x.target.kind !== 'run'   // "68 / 100 km" says it all; a one-run target needs its name
   const foot = [p.pct != null ? `${p.pct}%` : '', p.rest].filter(Boolean).join(' · ')
   return (
-    <TouchableOpacity style={[s.hero, x.now && { backgroundColor: colors.accent }]} activeOpacity={0.85} onPress={onPress}>
+    <TouchableOpacity style={s.hero} activeOpacity={0.85} onPress={onPress}>
       <View style={s.between}>
         <Text style={s.eyebrow}>{eyebrow(x)}</Text>
-        {x.now ? <View style={s.pill}><Text style={s.pillText}>✓ Reached</Text></View> : <Text style={s.small}>{leftText(x)}</Text>}
+        <Text style={s.small}>{leftText(x)}</Text>
       </View>
       {!total && <Text style={s.name}>{titleOf(x, unit)}</Text>}
       <Text style={total ? s.big : s.mid}>{p.big}</Text>
       {p.pct != null && <ProgressBar value={p.pct} goal={100} color={colors.ink} height={8} track="rgba(29,23,44,0.14)" />}
-      {x.now ? <Text style={s.small}>Reached on {fmtDate(x.now.date)}</Text> : !!foot && <Text style={s.small}>{foot}</Text>}
+      {!!foot && <Text style={s.small}>{foot}</Text>}
     </TouchableOpacity>
   )
 }
@@ -46,8 +45,6 @@ const s = StyleSheet.create({
   big:      { fontFamily: fonts.mono, fontSize: 26, fontWeight: '600', color: colors.ink },
   mid:      { fontFamily: fonts.mono, fontSize: 16, fontWeight: '600', color: colors.ink },
   small:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '500', color: colors.ink },
-  pill:     { backgroundColor: colors.ink, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 4 },
-  pillText: { fontFamily: fonts.body, fontSize: 11, fontWeight: '700', color: colors.accent },
   rowName:  { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
   rowValue: { fontFamily: fonts.mono, fontSize: 12, color: colors.textSecondary },
 })

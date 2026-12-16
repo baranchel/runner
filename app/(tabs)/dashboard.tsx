@@ -12,6 +12,7 @@ import { suggestType } from '../../src/autotype/suggest'
 import { cardLevel, displayName, shoeDistance, shoeKmText } from '../../src/shoes/shoes'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { useTargets } from '../../src/store/useTargetStore'
+import { onDashboard } from '../../src/targets/targets'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { blockLabels, defaultFor, detect, isFartlek, label, subProblem } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
@@ -260,10 +261,10 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
 }
 
 // ─── Targets (RA-23) ──────────────────────────────────────────────────────────
-// The main target big, up to 2 more as rows. Nothing without a running target.
+// The main target big, up to 2 more as rows. A reached target leaves at once.
 
 function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
-  const [main, ...more] = useTargets().filter(t => t.state === 'running')
+  const [main, ...more] = useTargets().filter(onDashboard)
   const { dist } = useUnits()
   if (!main) return null
   const open = () => router.push('/targets')

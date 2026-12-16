@@ -713,8 +713,8 @@ Full design: `docs/superpowers/specs/2026-12-15-achievements-design.md`, mockups
 
 ## Targets (RA-23)
 
-- **Dashboard, main target:** top card, radius 22, padding 18, gap 8. Lime with ink text; once reached lavender (`accent`) with an ink "✓ Reached" pill. Eyebrow 10 / 600, days left 11; totals mono 26 / 600; a one-run target shows its name 19 / 700 and mono 16; bar 8 px ink on ink 14%. A timed distance has no bar.
-- **Dashboard, others:** one `bgSurface` card, radius 18, up to 2 rows (name 14 / 600, value mono 12, bar 4 px lavender) and "All N targets ›". Nothing without a running target.
+- **Dashboard, main target:** top card, radius 22, padding 18, gap 8. Lime with ink text. A reached target leaves the Dashboard at once. Eyebrow 10 / 600, days left 11; totals mono 26 / 600; a one-run target shows its name 19 / 700 and mono 16; bar 8 px ink on ink 14%. A timed distance has no bar.
+- **Dashboard, others:** one `bgSurface` card, radius 18, up to 2 rows (name 14 / 600, value mono 12, bar 4 px lavender) and "All N targets ›". Nothing without a target still to reach.
 - **Targets screen** (`app/targets/index`): cards `bgSurface` radius 18, main one with a lime outline; sections Date passed and Reached; medal 34 px, "3×" mono 15.
 - **New / Edit target** (`app/targets/edit`, modal): header as Edit shoe; suggestion rows radius 14 with a lime +; choice pills radius 14, selected = lavender fill with ink text; fields as Edit shoe.
 - **Full-screen moment:** `assets/medal.png` at half the short screen side, in its own colours.
