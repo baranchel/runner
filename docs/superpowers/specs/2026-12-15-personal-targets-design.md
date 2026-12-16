@@ -35,13 +35,15 @@ Not in this version: sessions of a run type, time in zones.
 
 **Afterwards**
 
+**Changed 2026-12-16 (Bar):** a reached target leaves the Dashboard at once. "Shows Reached" below is about the Targets screen only.
+
 | Target | Once reached | Not reached in time |
 |---|---|---|
 | Repeat | Shows Reached until the period ends, then starts again at 0 | Starts again at 0, nothing is said |
 | Once | Shows Reached until the period ends | Moves to "Date passed" |
 | One run | Shows Reached for 7 days, counting the day it was reached | Moves to "Date passed" if it had a date |
 
-Every reached target is in the Reached list from the moment it is reached, also while it still shows on the Dashboard.
+Every reached target is in the Reached list from the moment it is reached.
 
 **Date passed**
 - One run: **New date** (runs since the target was made still count) or **Remove**.
@@ -76,7 +78,7 @@ Shown on the New target screen, calculated from the runs. Tapping one fills in t
 
 **Dashboard** (layout A). Top of the list, above the New run card. Nothing is shown without targets.
 - *Main target*, the first in the list: lime card, ink text. Eyebrow "DECEMBER TARGET" ("THIS WEEK'S TARGET", "2026 TARGET", "TARGET"), days left on the right, "68 / 100 km", bar, "68% · 32 km to go".
-- *Main target, reached:* lavender card, ink text, "✓ Reached" pill, "Reached on Dec 24".
+- *Reached:* not on the Dashboard (changed 2026-12-16).
 - *Main target, one run with distance and time:* name, "Best so far 25:40", "0:40 to go", no bar. Before any run that long: "No 5K yet". Distance-only and time-only show the longest run so far with a bar.
 - *Other targets:* one dark card, up to 2 rows (name, value, thin bar) and "All N targets ›". With one target the lime card itself opens the Targets screen and there is no dark card.
 - The Last 30 days card stays lime, as in the tab-layout design. If two lime cards are too much on the phone, Last 30 days goes dark while a target is running. Bar decides on device.
