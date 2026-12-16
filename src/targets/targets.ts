@@ -28,7 +28,7 @@ export interface TargetRow extends Goal {
 export interface Medal { date: string; runId: string; from: string; to: string }
 export interface Standing {
   target: TargetRow
-  /** running = on the Dashboard; passed = its time ran out unreached; done = over, only its medals are left */
+  /** running = its time isn't over (may be reached already); passed = its time ran out unreached; done = over, only its medals are left */
   state: 'running' | 'passed' | 'done'
   from: string                // the period shown (one run: starts_on)
   to: string | null           // last day that counts; null = open
@@ -38,7 +38,7 @@ export interface Standing {
   daysLeft: number | null
 }
 
-export const SHOW_DAYS = 7    // a reached one-run target stays this long, counting the day itself
+export const SHOW_DAYS = 7    // a reached one-run target stays in Running on the Targets screen this long, counting the day itself
 const startOf = (r: Run) => r.startedAt ?? r.date
 const between = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
@@ -96,6 +96,9 @@ export function standing(t: TargetRow, all: readonly Run[], ws: WeekStart, today
 
 export const standings = (ts: readonly TargetRow[], runs: readonly Run[], ws: WeekStart, today: string): Standing[] =>
   [...ts].sort((a, b) => a.position - b.position).map(t => standing(t, runs, ws, today))
+
+/** The Dashboard shows what is still to reach; a reached target leaves it at once (a Repeat one is back when its next period starts). */
+export const onDashboard = (s: Standing): boolean => s.state === 'running' && !s.now
 
 /** The medal still to celebrate: the latest one, unless it (or a later day of its period) was celebrated already. */
 export function newMedal(s: Standing): Medal | null {

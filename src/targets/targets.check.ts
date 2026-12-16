@@ -2,7 +2,7 @@
 import type { Run } from '../types/index.ts'
 import { BLANK, distField, parseTime, toForm, toGoal } from './form.ts'
 import { suggestions } from './suggest.ts'
-import { newMedal, problem, standing, standings, startAfterEdit, type Goal, type TargetRow } from './targets.ts'
+import { onDashboard, newMedal, problem, standing, standings, startAfterEdit, type Goal, type TargetRow } from './targets.ts'
 import { eyebrow, leftText, meaning, medalName, medalText, nameOf, progressOf, titleOf } from './words.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
@@ -33,7 +33,8 @@ eq([eyebrow(s), leftText(s), titleOf(s, 'km'), meaning(s, 'km')], ['DECEMBER TAR
 const hit = run('2026-12-24', 32)
 s = at(month, [...dec, hit, run('2026-12-26', 10)], '2026-12-27')
 eq(s.now, { date: '2026-12-24', runId: hit.id, from: '2026-12-01', to: '2026-12-31' }, 'reached by the run that gets there, exactly on the target')
-eq(s.state, 'running', 'stays on the Dashboard until the month ends')
+eq([s.state, onDashboard(s)], ['running', false], 'reached: off the Dashboard, still running until the month ends')
+eq([onDashboard(at(month, dec, '2026-12-15')), onDashboard(at(month, [...dec, hit], '2027-01-01'))], [true, true], 'on the Dashboard before it is reached, and again in the next month')
 eq(at(month, [...dec, run('2026-12-24', 31.96)], '2026-12-27').now, null, '40 m short is not reached')
 eq(progressOf(at(month, [...dec, run('2026-12-24', 31.96)], '2026-12-27'), 'km').big, '99.9 / 100 km', 'never rounded up to the target')
 
@@ -70,7 +71,8 @@ eq(at(far, [run('2026-12-15', 18)], '2026-12-16').now?.date, '2026-12-15', 'that
 s = at(far, [run('2026-12-16', 12)], '2026-12-17')
 eq(progressOf(s, 'km'), { big: '12 / 18 km', rest: '6 km to go', pct: 66 }, 'longest so far')
 const reached = [run('2026-12-20', 19)]
-eq([at(far, reached, '2026-12-26').state, at(far, reached, '2026-12-27').state], ['running', 'done'], 'shown for 7 days')
+eq([at(far, reached, '2026-12-26').state, at(far, reached, '2026-12-27').state], ['running', 'done'], 'in Running for 7 days')
+eq([onDashboard(at(far, [], '2026-12-20')), onDashboard(at(far, reached, '2026-12-20'))], [true, false], 'one run: off the Dashboard the day it is reached')
 eq(at(one({ goal_sec: 5400 }), [run('2026-12-20', 14, 5400)], '2026-12-20').now?.date, '2026-12-20', 'time only')
 const due = one({ goal_km: 18, due_on: '2026-12-20' })
 eq(at(due, reached, '2026-12-21').now?.date, '2026-12-20', 'the date itself counts')
