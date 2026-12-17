@@ -9,14 +9,14 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **Subagents:** Sonnet minimum, never Haiku.
 - **Jira:** write a user story into a ticket only after Bar approves the draft.
 - Keep `architecture.md` and `CLAUDE.md` updated after design decisions.
-- Bar works on Windows (no Mac), tests on his iPhone via Expo Go / EAS dev build. Explain concepts alongside technical decisions.
+- Bar works on Windows (no Mac), tests in the installed preview build on his iPhone (JS changes via `eas update --branch preview --environment preview`), not `expo start` (Bar, 2026-12-16). Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2026-12-15)
+## Next session: start here (updated 2026-12-18)
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 
-`main` has everything up to RA-23 Personal targets and its reached-target fix (merged 2026-12-16). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to RA-48 Friends, first version (merged 2026-12-18). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
@@ -27,12 +27,25 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
 | **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; TestFlight steps in "Done: Preview build" below | High |
 | **RA-12 Linked apps** (Strava, Garmin…) | OAuth per service, backend for token secrets, cross-source import + dedupe | Very high |
-| **RA-48 Friends & Coaches** (replaces RA-20) | Requests as trainee / coach / friend (RA-49), coach code typed by the trainee (RA-50), per-connection sharing (RA-51), feed + kudos/comments (RA-52), compare with a friend (RA-53), coach sets goals (RA-54, builds on RA-23 targets), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
+| **RA-48 Friends & Coaches, the rest** (first version: see below) | Coach requests + coach code typed by the trainee (RA-49, RA-50), comments (need Apple's report / block rules, RA-52), compare with a friend (RA-53), coach sets goals (RA-54, builds on RA-23 targets), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
 | **Phase 3** | Android (Health Connect) + GPS route map | Very high |
 
 Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low); shoes follow-ups listed below (Low); Search chip counts ignore the type filter (Low); `src/utils/compare.check.ts` can't run under plain node, extension-less import (Trivial).
 
 Jira statuses synced 2026-12-13 (Bar approved): RA-1, 3, 15, 16, 18, 21, 22, 25, 36, 42, 43, 45 → Done; RA-19, 30, 32 → Done with a "merged / dropped" comment (the workflow has no Won't Do). RA-21's zone rename is the only left-over (no ticket). Drafts still waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
+
+### Done: RA-48 Friends, first version — `feature/friends` (merged 2026-12-18)
+
+Spec `docs/superpowers/specs/2026-12-16-friends-design.md` (approved), plan `docs/superpowers/plans/2026-12-16-friends.md`, design in `architecture.md` → Friends.
+- **Decisions (Bar):** friends only, coach and groups later; feed inside the Runs tab (Mine | Friends); sharing per friend; a place for the map now, real map later; username mandatory like date of birth and visible in the profile; friends see full names; kudos yes, comments no.
+- **State:** implemented; `npx tsc --noEmit` and the self-checks pass, the iOS bundle builds, `supabase/tests/friends.sql` passes on a local Postgres (pglite). One reviewer (Opus) found 4 important + 7 minor issues, all fixed: a switch turned off could come back with the next tap, a retry after a timeout kept the first sharing choice, an unchanged username could undo a rename, kudos never shown were marked as seen. Migration run on Supabase and `supabase/tests/friends.sql` passed there; device-tested by Bar with a friend's iPhone (2026-12-18): requests, feed, kudos, sharing work.
+- SQLite **v16**. After any change to the Friends functions run `supabase/tests/friends.sql` in the SQL Editor (no error = passed, it keeps nothing).
+- **Expect:** the About you form opens once and asks for a username; it needs internet.
+- **When the real map comes (Phase 3):** the Map switch is on by default, so ask every user again before any route is shown.
+
+### Done: the app on a friend's phone (2026-12-17)
+
+The friend's iPhone is registered (`eas device:create` → Website) and the preview build was re-signed for both phones (`eas build:resign --platform ios --id <build> --target-profile preview`, tick **both** devices with Space). A friend needs no developer account; iOS asks them to turn on Developer Mode (Settings → Privacy & Security, shown only after install). JS changes reach both phones with `eas update`. TestFlight with an external tester waits for a real privacy policy (signup shows placeholder text, `src/legal/privacyPolicy.ts`), a demo account with runs and a production profile in `eas.json`. The branch `feature/testflight` exists and is empty.
 
 ### Done: reached-target fix (RA-23) — `feature/race-predictions` (merged 2026-12-16)
 

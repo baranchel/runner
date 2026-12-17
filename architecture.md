@@ -85,6 +85,7 @@ ws (dev)                                     ← v8 for Expo's tunnel (@expo/ws-
 ```
 supabase/
   schema.sql                   ← cloud tables, RLS, triggers (run by hand in the Supabase SQL Editor)
+  tests/friends.sql            ← RA-48: who can read what between users (run by hand; rolls itself back)
   migrations/                  ← one-off changes to an existing cloud DB (run by hand, e.g. 2026-11-20-started-at.sql)
 scripts/
   gen-shoe-catalogue.mjs       ← RA-8: builds migrations/2026-11-24-shoe-catalogue.sql from the spec appendix (`node scripts/gen-shoe-catalogue.mjs`)
@@ -105,11 +106,13 @@ app/
     insights.tsx               ← RA-45 Smart Insights feed
     health.tsx                 ← Apple Health trend cards (RA-29)
     dashboard.tsx              ← Dashboard (running only)
-    runs.tsx                   ← Runs tab (screen title "All runs")
+    runs.tsx                   ← Runs tab (Mine = the run list, Friends = `FriendsFeed`)
     more.tsx                   ← profile card + settings rows
   insight/[key].tsx           ← RA-29 metric detail (Month / 3 months / Year / All)
   insight-run/[key].tsx       ← RA-45 running insight detail
   achievements/                ← RA-37: index (all badges), [key] (badge + podium), runs (?from&to, runs of a streak / month), new (full-screen moment)
+  friends/                     ← RA-48: index (find, requests, friends), [id] (what one person sees; ?mode=send | approve | edit)
+  friend-run/[owner]/[id].tsx  ← RA-48: a friend's run, read-only
   insights-edit.tsx            ← RA-29 hide / reorder metrics (saved in profiles.insights_layout)
   run/
     [id].tsx                   ← Run Detail screen (+ compare sheet)
@@ -122,6 +125,7 @@ src/
   store/                       ← useAuthStore (also drives the data lifecycle), useRunStore, useRunTypeStore, useProfileStore, useInsightsStore, useShoeStore (Zustand)
   shoes/                       ← RA-8 pure: shoes.ts (distance, percent / level, stats, colours, default fill, past-runs maths, `shoeProblem`; `node src/shoes/shoes.check.ts`); alerts.ts (`checkShoeAlerts`, `editShoe` — uses Alert + stores, not pure)
   db/                          ← schema.ts (SQLite tables), queries.ts (reads/writes + outbox), merge.ts (pure, `node src/db/sync.check.ts`), sync.ts (syncNow)
+  friends/                     ← RA-48 pure: friends.ts (username rule, sharing groups, names, feed pages; `node src/friends/friends.check.ts`)
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
   achievements/                ← RA-37 pure: badges.ts, news.ts, words.ts (`node src/achievements/achievements.check.ts`); useAchievements.ts (shared result + waiting moment)
@@ -376,6 +380,21 @@ The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runn
 - **Order:** `position`, lowest = main target.
 
 ---
+
+## Friends (RA-48)
+
+Spec `docs/superpowers/specs/2026-12-16-friends-design.md`. First version: connect by username, sharing per friend, feed, kudos. Coach, compare, comments and groups come later.
+
+- **`runs` is never opened to other users.** Two reasons: a row rule can't hide single columns, and `pullSince()` downloads every row it may read, so friends' runs would land in the user's own history and totals. All access goes through `security definer` functions that check `auth.uid()`; `friendships` and `kudos` have Row Level Security on and no grants.
+- **Who may see what** is decided in two places only, both in the `private` schema the app can't reach: the view `friend_runs` (accepted friends, not before the owner's `runs_from`) and `shared_run()` (starts from date, distance, time; adds each shared group). A new column in `runs` stays private until it is added there. After any change run `supabase/tests/friends.sql`.
+- **Sharing groups** (`SHARES` in `src/friends/friends.ts` = the check on `friendships` = `shared_run()`): map, type, splits, hr, elevation, cadence, notes, shoe. Map is on by default and only shows a placeholder; when routes exist, every user must be asked again before one is shown. Heart rate and cadence inside splits and steps follow their own switch.
+- **Edits:** friends get the corrected values (`runs.edits`), never the raw ones.
+- **Zones:** `profiles.zone_starts` is `useZoneStarts()` saved by the owner's phone (`useSavedZones()` in the tab layout). The server sends a friend only the five totals.
+- **Memory only:** `useFriendsStore` keeps friends' data out of SQLite and is emptied on logout. Needs internet; loads when the app opens, returns to the front, or the Friends side opens.
+- **Username:** mandatory (`isComplete()`), unique. `claimUsername()` waits for the server's yes, then the normal profile save carries the same name, so a taken one never reaches the outbox.
+- **Names:** friends and the receiver of a request see the full name; a search result shows "Dana K".
+- **SQLite v16** (15 was used by dropped RA-31 code on some phones).
+- **Before the public release (RA-33):** blocking a user, limits on searches and requests.
 
 ## Phase 2 — Backend + Strava (started 2026-11-08)
 

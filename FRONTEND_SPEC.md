@@ -719,3 +719,13 @@ Full design: `docs/superpowers/specs/2026-12-15-achievements-design.md`, mockups
 - **New / Edit target** (`app/targets/edit`, modal): header as Edit shoe; suggestion rows radius 14 with a lime +; choice pills radius 14, selected = lavender fill with ink text; fields as Edit shoe.
 - **Full-screen moment:** `assets/medal.png` at half the short screen side, in its own colours.
 - The Dashboard can show two lime cards (target, Last 30 days): the one exception to the lime rule.
+
+## Friends (RA-48)
+
+- **Runs tab:** title "Runs"; under it a switch Mine | Friends (`bgElevated`, radius 12, selected = lavender fill, ink text 13 / 600). Friends side: lime "Friends (3) ›" at the right of the title. Tab icon gets an 8 px lime dot while a request or new kudos waits.
+- **Feed card:** `bgSurface`, radius 18; initials circle 34 px (`accentMuted`) + full name 14 / 600 + date 11; distance · time · pace mono 13; "2 kudos" at the left, **Give kudos** (outline) / **Kudos given** (lime) at the right. New kudos: one row with a lime outline above the feed.
+- **Friends screen** (`app/friends/index`): back square 46 × 44, title 25, own username, exact-username box + lime Find, then WAITING FOR YOU / SENT / YOUR FRIENDS as cards.
+- **What {name} sees** (`app/friends/[id]`): one card of rows with the native iOS switch (lime when on); Send request / Approve button, or "Remove friend" in `danger`.
+- **Friend's run:** person row, name + type only when shared, map placeholder (160 px, "Route map coming later") only when shared, stat cards, kudos, then the shared sections. What isn't shared isn't mentioned. Splits without heart rate have no HR column.
+- **Own run:** "Kudos from …" 13 / 600 under the source line.
+- **Username:** required field on About you / Personal info, with a 11 px hint or the red error under it; `@username · Personal info` on the profile card in More.
