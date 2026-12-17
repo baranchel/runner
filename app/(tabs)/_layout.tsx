@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Image, View, type ColorValue, type ImageSourcePropType } from 'react-native';
 import { Tabs, useIsFocused, useRouter } from 'expo-router';
 import { useNews } from '../../src/achievements/useAchievements';
+import { useFriendsStore } from '../../src/store/useFriendsStore';
+import { useProfileStore, useZoneStarts } from '../../src/store/useProfileStore';
 import { colors, fonts } from '../../src/utils/tokens';
 
 // Spec: docs/superpowers/specs/2026-11-27-tab-layout-design.md — opens on Dashboard (middle).
@@ -15,8 +17,13 @@ const ICONS = {
   more:      require('../../assets/tab-more.png'),
 };
 
-function TabIcon({ src, color }: { src: ImageSourcePropType; color: ColorValue }) {
-  return <Image source={src} style={{ width: 22, height: 22, tintColor: color }} />;
+function TabIcon({ src, color, dot }: { src: ImageSourcePropType; color: ColorValue; dot?: boolean }) {
+  return (
+    <View>
+      <Image source={src} style={{ width: 22, height: 22, tintColor: color }} />
+      {dot && <View style={{ position: 'absolute', top: -2, right: -6, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime }} />}
+    </View>
+  );
 }
 
 // tab-dashboard.png has its house ~8% right of centre (40 of 512 px); nudge it back. Remove if the PNG is re-exported centred.
@@ -44,8 +51,21 @@ function useMoment() {
   }, [focused, ready]);
 }
 
+// RA-48: the server adds up the time per zone of a shared run; it needs the zones this phone works out.
+function useSavedZones() {
+  const profile = useProfileStore(s => s.profile);
+  const now = JSON.stringify(useZoneStarts());
+  const saved = JSON.stringify(profile?.zone_starts ?? null);
+  const ready = profile?.zone_method != null;  // the zones form is done (also: the profile was pulled)
+  useEffect(() => {
+    if (ready && now !== saved) useProfileStore.getState().save(profile.id, { zone_starts: JSON.parse(now) });
+  }, [ready, now, saved]);
+}
+
 export default function TabLayout() {
   useMoment();
+  useSavedZones();
+  const waiting = useFriendsStore(s => !!s.home && s.home.received.length + s.home.kudos.length > 0);
   return (
     <Tabs
       screenOptions={{
@@ -59,7 +79,7 @@ export default function TabLayout() {
       <Tabs.Screen name="insights" options={{ title: 'Insights', tabBarIcon: ({ color }) => <TabIcon src={ICONS.insights} color={color} /> }} />
       <Tabs.Screen name="health" options={{ title: 'Health', tabBarIcon: ({ color }) => <TabIcon src={ICONS.health} color={color} /> }} />
       <Tabs.Screen name="dashboard" options={{ title: 'Dashboard', tabBarIcon: ({ focused, color }) => <HomeIcon focused={focused} color={color} /> }} />
-      <Tabs.Screen name="runs" options={{ title: 'Runs', tabBarIcon: ({ color }) => <TabIcon src={ICONS.runs} color={color} /> }} />
+      <Tabs.Screen name="runs" options={{ title: 'Runs', tabBarAccessibilityLabel: waiting ? 'Runs, friends news' : undefined, tabBarIcon: ({ color }) => <TabIcon src={ICONS.runs} color={color} dot={waiting} /> }} />
       <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: ({ color }) => <TabIcon src={ICONS.more} color={color} /> }} />
     </Tabs>
   );

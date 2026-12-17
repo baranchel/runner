@@ -1,7 +1,10 @@
-import { useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
 import { Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { runKudos } from '../../src/api/friends'
+import { MapPlaceholder } from '../../src/components/MapPlaceholder'
 import { RunCard } from '../../src/components/RunCard'
+import { names, type Person } from '../../src/friends/friends'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRunStore } from '../../src/store/useRunStore'
@@ -280,17 +283,18 @@ function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string
   )
 }
 
-// ─── Map Placeholder ─────────────────────────────────────────────────────────
+// ─── Kudos (RA-48) ───────────────────────────────────────────────────────────
 
-function MapPlaceholder() {
-  return (
-    <View>
-      <SectionTitle title="Map" />
-      <View style={mp.card}>
-        <Text style={mp.label}>Map coming in Phase 3</Text>
-      </View>
-    </View>
-  )
+// Asked each time the run opens; offline or none → no line.
+function KudosLine({ id }: { id: string }) {
+  const [people, setPeople] = useState<Person[]>([])
+  useEffect(() => {
+    let alive = true
+    setPeople([])
+    runKudos(id).then(res => { if (alive && res) setPeople(res.data) })
+    return () => { alive = false }
+  }, [id])
+  return people.length ? <Text style={s.kudos}>Kudos from {names(people)}</Text> : null
 }
 
 // ─── Edit Modal ──────────────────────────────────────────────────────────────
@@ -529,6 +533,7 @@ export default function RunDetail() {
           </TouchableOpacity>
           <Text style={s.title}>{run.name}</Text>
           <Text style={s.source}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
+          <KudosLine id={run.id} />
         </View>
 
         {/* summary */}
@@ -589,7 +594,10 @@ export default function RunDetail() {
 
         {/* charts */}
         <ChartsSection run={run} typeColor={typeColor} unit={units.dist} onHrY={y => { hrY.current = y }} />
-        <MapPlaceholder />
+        <View>
+          <SectionTitle title="Map" />
+          <MapPlaceholder />
+        </View>
       </ScrollView>
 
       {/* floating back button — pinned top-left, always visible */}
@@ -676,6 +684,7 @@ const s = StyleSheet.create({
   typeDot:   { width: 8, height: 8, borderRadius: 4 },
   kicker:    { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.3 },
   title:     { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
+  kudos:     { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textPrimary },
   source:    { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
 
   summary: { gap: 10 },
@@ -743,11 +752,6 @@ const ed = StyleSheet.create({
   pace:   { fontFamily: fonts.mono, fontSize: 13, color: colors.textSecondary },
   error:  { fontFamily: fonts.body, fontSize: 13, color: colors.danger },
   note:   { fontFamily: fonts.body, fontSize: 12, color: colors.textFaint },
-})
-
-const mp = StyleSheet.create({
-  card:  { backgroundColor: colors.bgSurface, borderRadius: 18, height: 160, alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted },
 })
 
 const cs = StyleSheet.create({

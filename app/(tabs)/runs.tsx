@@ -7,9 +7,11 @@ import {
   FilterPill, MonthHeader, SORTS, buildSections, pick, pickRunType, type RunSection, type SortKey,
 } from '../../src/components/RunPickerList'
 import { useNews } from '../../src/achievements/useAchievements'
+import { FriendsFeed } from '../../src/components/FriendsFeed'
 import { FiltersSheet } from '../../src/components/FiltersSheet'
 import { activeCount, chips as filterChips, clearGroup, keep, NO_FILTERS, subOptions, UNCLASSIFIED, type RunFilters } from '../../src/runs/filters'
 import { importNewRuns } from '../../src/healthkit/importRuns'
+import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore, useTypeMap } from '../../src/store/useRunTypeStore'
@@ -100,16 +102,26 @@ export default function Runs() {
   }
 
   const router = useRouter()
-  const { select, bulk } = useLocalSearchParams<{ select?: string; bulk?: string }>()
+  const { select, bulk, mine } = useLocalSearchParams<{ select?: string; bulk?: string; mine?: string }>()
   const setType = useRunStore(s => s.setType)
   // compare = pick 2 runs to compare; bulk = set one type on many runs (RA-39).
   // Tab screens stay mounted, so the mode persists until ✕ / Done / icon re-tap.
   const [mode, setMode] = useState<'none' | 'compare' | 'bulk'>('none')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [side, setSide] = useState<'mine' | 'friends'>('mine')  // RA-48
+  const friends = useFriendsStore(s => s.home?.friends.length ?? 0)
+
+  // Arriving from the Dashboard "All runs": the tab may still be on the Friends side.
+  useEffect(() => {
+    if (!mine) return
+    setSide('mine')
+    router.setParams({ mine: undefined })
+  }, [mine])
 
   // Arriving from Run Detail's "Choose from all runs": start fresh with that run checked.
   useEffect(() => {
     if (!select) return
+    setSide('mine')
     setMode('compare')
     setSelectedIds([select])
     router.setParams({ select: undefined })
@@ -118,6 +130,7 @@ export default function Runs() {
   // Arriving from the Dashboard "Set all N": bulk mode with every waiting run checked.
   useEffect(() => {
     if (!bulk) return
+    setSide('mine')
     setMode('bulk')
     setFilters(NO_FILTERS)
     setAllTime(false)
@@ -169,15 +182,43 @@ export default function Runs() {
 
   const sortLabel = SORTS.find(x => x.key === sort)!.label
 
+  const sides = (
+    <View style={s.sides}>
+      {(['mine', 'friends'] as const).map(x => (
+        <TouchableOpacity key={x} style={[s.side, side === x && s.sideOn]} activeOpacity={0.7} accessibilityRole="button"
+          accessibilityState={{ selected: side === x }} onPress={() => { exitSelection(); setSide(x) }}>
+          <Text style={[s.sideText, side === x && s.sideTextOn]}>{x === 'mine' ? 'Mine' : 'Friends'}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  )
+
+  if (side === 'friends') return (
+    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
+      <View style={s.top}>
+        <View style={s.titleRow}>
+          <Text style={s.title}>Runs</Text>
+          <TouchableOpacity hitSlop={8} onPress={() => router.push('/friends')}>
+            <Text style={s.selectText}>Friends{friends ? ` (${friends})` : ''} ›</Text>
+          </TouchableOpacity>
+        </View>
+        {sides}
+      </View>
+      <FriendsFeed />
+    </SafeAreaView>
+  )
+
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
       <View style={s.top}>
         <View style={s.titleRow}>
-          <Text style={s.title}>All runs</Text>
+          <Text style={s.title}>Runs</Text>
           <TouchableOpacity hitSlop={8} onPress={() => enterMode(mode === 'bulk' ? 'none' : 'bulk')}>
             <Text style={s.selectText}>{mode === 'bulk' ? 'Done' : 'Select'}</Text>
           </TouchableOpacity>
         </View>
+
+        {sides}
 
         <View style={s.searchRow}>
           <View style={s.search}>
@@ -323,6 +364,11 @@ const s = StyleSheet.create({
   top:         { paddingHorizontal: 24, paddingTop: 14, gap: 16, paddingBottom: 6 },
   title:       { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
 
+  sides:       { flexDirection: 'row', backgroundColor: colors.bgElevated, borderRadius: 12, padding: 3 },
+  side:        { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
+  sideOn:      { backgroundColor: colors.accent },
+  sideText:    { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+  sideTextOn:  { color: colors.ink },
   titleRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   selectText:  { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.lime },
   searchRow:   { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },

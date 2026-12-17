@@ -248,7 +248,7 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
       <View style={s.rowBetween}>
         <Text style={s.sectionTitle}>Recent runs</Text>
         {recent.length > 0 && (
-          <TouchableOpacity style={s.pill} onPress={() => router.push('/(tabs)/runs')}>
+          <TouchableOpacity style={s.pill} onPress={() => router.navigate({ pathname: '/runs', params: { mine: '1' } })}>
             <Text style={s.pillText}>All runs ›</Text>
           </TouchableOpacity>
         )}

@@ -5,7 +5,8 @@ import { colors, fonts } from '../utils/tokens'
 import { splitsIn } from '../utils/units'
 
 // Renders just the splits table card. Callers add the section label / screen title.
-export function SplitsTable({ run, unit, limit }: { run: Run; unit: 'km' | 'mi'; limit?: number }) {
+// hideHr: a friend who doesn't share heart rate (RA-48).
+export function SplitsTable({ run, unit, limit, hideHr }: { run: Run; unit: 'km' | 'mi'; limit?: number; hideHr?: boolean }) {
   let prevKm = 0
   const all = splitsIn(run, unit)
   const splits = limit != null ? all.slice(0, limit) : all
@@ -17,7 +18,7 @@ export function SplitsTable({ run, unit, limit }: { run: Run; unit: 'km' | 'mi';
         <Text style={[tableStyles.cell, tableStyles.hdr]}>DIST</Text>
         <Text style={[tableStyles.cell, tableStyles.hdr]}>PACE</Text>
         <Text style={[tableStyles.cell, tableStyles.hdr]}>TIME</Text>
-        <Text style={[tableStyles.cell, tableStyles.hdr]}>HR</Text>
+        {!hideHr && <Text style={[tableStyles.cell, tableStyles.hdr]}>HR</Text>}
       </View>
       {splits.map((split, i) => {
         const segKm = split.km - prevKm
@@ -29,7 +30,7 @@ export function SplitsTable({ run, unit, limit }: { run: Run; unit: 'km' | 'mi';
             <Text style={[tableStyles.cell, tableStyles.val]}>{fmtDistance(segKm, unit)}</Text>
             <Text style={[tableStyles.cell, tableStyles.val]}>{pace > 0 ? fmtPace(pace, unit) : '—'}</Text>
             <Text style={[tableStyles.cell, tableStyles.val]}>{fmtMMSS(split.timeSec)}</Text>
-            <Text style={[tableStyles.cell, tableStyles.val]}>{split.avgHr ?? '—'}</Text>
+            {!hideHr && <Text style={[tableStyles.cell, tableStyles.val]}>{split.avgHr ?? '—'}</Text>}
           </View>
         )
       })}

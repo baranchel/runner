@@ -5,6 +5,7 @@ import { onSessionChange, type Session } from '../api/auth'
 import { clearAll, getMeta, setMeta } from '../db/queries'
 import { onPulled } from '../db/sync'
 import { importNewRuns } from '../healthkit/importRuns'
+import { useFriendsStore } from './useFriendsStore'
 import { useProfileStore } from './useProfileStore'
 import { useRunStore } from './useRunStore'
 import { useRunTypeStore } from './useRunTypeStore'
@@ -26,7 +27,10 @@ onPulled(loadStores)
 
 // Supabase calls must not run inside its auth callback (it holds a lock) → start sync on the next tick.
 // importNewRuns() syncs first, then imports from HealthKit (just a sync when Health isn't connected).
-const syncThenImport = () => { importNewRuns() }
+const syncThenImport = () => {
+  importNewRuns()
+  useFriendsStore.getState().loadHome()  // RA-48: requests and kudos for the dot on the Runs tab
+}
 const syncSoon = () => setTimeout(syncThenImport, 0)
 
 let currentUser: string | null | undefined  // undefined = first event not seen yet
@@ -36,6 +40,7 @@ onSessionChange(session => {
   const userId = session?.user.id ?? null
   if (userId !== currentUser) {
     currentUser = userId
+    useFriendsStore.getState().reset()  // memory only, so also when one account replaces another without a logout
     if (userId) {
       // The phone holds one user's data. Another owner (e.g. app killed mid-logout) → start clean.
       if (getMeta('owner') !== userId) { clearAll(); setMeta('owner', userId) }
