@@ -66,7 +66,7 @@ export default function More() {
 
   const healthHelp = () => Alert.alert('Apple Health',
     'Runs missing? Open the iPhone Settings app → Health → Data Access & Devices → Chronodrom, and turn on all categories. ' +
-    'New runs are imported when you open the app or pull down on All runs.')
+    'New runs are imported when you open the app or pull down on Runs.')
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
@@ -78,7 +78,7 @@ export default function More() {
           <View style={s.avatar}><Text style={s.avatarText}>{initials || '?'}</Text></View>
           <View style={{ flex: 1 }}>
             <Text style={s.profileName} numberOfLines={1}>{name || 'Your profile'}</Text>
-            <Text style={s.profileSub}>Personal info</Text>
+            <Text style={s.profileSub} numberOfLines={1}>{profile?.username ? `@${profile.username} · ` : ''}Personal info</Text>
           </View>
           <Text style={s.profileChevron}>›</Text>
         </TouchableOpacity>

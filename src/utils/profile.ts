@@ -28,12 +28,14 @@ export interface ProfileRow {
   insights_layout?: InsightsLayout | null  // RA-29: Insights hide/order; null/missing = defaults
   badges_seen?: Record<string, number> | null  // RA-37: badge values already celebrated (src/achievements/news.ts)
   runs_from?: string | null  // 'YYYY-MM-DD': runs before this day aren't imported or shown; null = all runs
+  username?: string | null     // RA-48: unique, claimed on the server first (claimUsername)
+  zone_starts?: number[] | null  // RA-48: useZoneStarts() as last saved; the server adds up a shared run's zones with it
   updated_at?: string | null
 }
 
 /** The form's required fields are filled. */
 export const isComplete = (p: ProfileRow | null): boolean =>
-  !!(p && p.first_name?.trim() && p.last_name?.trim() && p.dob)
+  !!(p && p.first_name?.trim() && p.last_name?.trim() && p.dob && p.username)
 
 /** "Mary Ann Smith" → first "Mary", last "Ann Smith" (old accounts and Google store one full name). */
 export function splitName(full: string): { first: string; last: string } {

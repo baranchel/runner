@@ -1,0 +1,82 @@
+// RA-48 pure friends logic. No React Native imports: `node src/friends/friends.check.ts` runs it.
+import type { Run, Segment, Split, SubType } from '../types/index.ts'
+import type { ZoneSeconds } from '../utils/zones.ts'
+
+// ─── Username ────────────────────────────────────────────────────────────────
+
+/** What the box keeps while typing: small letters, digits and _, at most 20 (the DB has the same rule). */
+export const cleanUsername = (text: string) => text.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
+export const validUsername = (u: string) => /^[a-z0-9_]{3,20}$/.test(u)
+
+// ─── Sharing ─────────────────────────────────────────────────────────────────
+
+/** Same names as the DB check and private.shared_run(). Date, distance, time and pace are always shared. */
+export const SHARES = ['map', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe'] as const
+export type Share = (typeof SHARES)[number]
+export const DEFAULT_SHARES: Share[] = ['map']
+export const SHARE_LABEL: Record<Share, string> = {
+  map: 'Map', type: 'Run type and structure', splits: 'Splits', hr: 'Heart rate and zones',
+  elevation: 'Elevation', cadence: 'Cadence and stride', notes: 'Notes', shoe: 'Shoe',
+}
+/** One switch flipped; always in SHARES order. */
+export const toggleShare = (on: readonly Share[], s: Share): Share[] => SHARES.filter(x => (x === s ? !on.includes(s) : on.includes(x)))
+/** "date, distance, time, pace, map, splits" */
+export const sharesText = (on: readonly Share[]) =>
+  ['date', 'distance', 'time', 'pace', ...SHARES.filter(s => on.includes(s)).map(s => SHARE_LABEL[s].toLowerCase())].join(', ')
+
+// ─── What the server sends (supabase/schema.sql → Friends) ───────────────────
+
+export interface Person { id: string; username: string | null; name: string }
+export type Relation = 'none' | 'sent' | 'received' | 'friend' | 'self'
+export interface Found extends Person { relation: Relation }
+export interface Link { person: Person; shares: Share[] }  // friends + sent: what I share; received: what they will share
+export interface NewKudos { person: Person; runId: string; createdAt: string }
+export interface Home { friends: Link[]; received: Link[]; sent: Link[]; kudos: NewKudos[] }  // kudos: not opened yet, newest first
+
+export interface FeedItem {
+  id: string; owner: string; date: string; startedAt: string
+  distanceKm: number; timeSec: number
+  person: Person; kudos: number; mine: boolean  // mine = I gave kudos
+}
+/** One friend's run. A field that isn't shared is missing; shared without data is null. */
+export interface FriendRun extends FeedItem {
+  map?: true
+  name?: string; typeName?: string | null; typeHue?: number | null; subType?: SubType | null; segments?: Segment[] | null
+  splits?: Split[] | null; splitsMi?: Split[] | null
+  avgHr?: number | null; minHr?: number | null; maxHr?: number | null; hrCurve?: [number, number][] | null; zones?: ZoneSeconds | null
+  elevGain?: number | null; cadence?: number | null; strideM?: number | null; notes?: string | null
+  shoe?: { brand: string; model: string; name: string | null } | null
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+export const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'
+
+/** "A" · "A and B" · "A, B and 2 others". The same person twice counts once. */
+export function names(people: readonly Person[]): string {
+  const list = [...new Map(people.map(p => [p.id, p.name])).values()]
+  if (list.length < 3) return list.join(' and ')
+  const rest = list.length - 2
+  return `${list[0]}, ${list[1]} and ${rest} other${rest === 1 ? '' : 's'}`
+}
+
+/** A run id alone isn't unique across people. */
+export const feedKey = (x: Pick<FeedItem, 'owner' | 'id'>) => `${x.owner}/${x.id}`
+
+/** Next page added; a run already shown isn't repeated. */
+export function mergeFeed(shown: readonly FeedItem[], page: readonly FeedItem[]): FeedItem[] {
+  const have = new Set(shown.map(feedKey))
+  return [...shown, ...page.filter(x => !have.has(feedKey(x)))]
+}
+
+/** My kudos on / off; no change when it already is. */
+export const withKudos = <T extends FeedItem>(x: T, on: boolean): T => (x.mine === on ? x : { ...x, mine: on, kudos: x.kudos + (on ? 1 : -1) })
+
+/** A friend's run in the shape the splits / steps tables take. Never goes into the run store. */
+export const asRun = (f: FriendRun): Run => ({
+  id: f.id, healthkitUuid: '', typeId: null, name: f.name ?? '', date: f.date, startedAt: f.startedAt,
+  distanceKm: f.distanceKm, timeSec: f.timeSec, avgHr: f.avgHr ?? null, maxHr: f.maxHr ?? null, minHr: f.minHr ?? null,
+  elevGain: f.elevGain ?? null, cadence: f.cadence ?? null, strideM: f.strideM ?? null, calories: null,
+  source: 'apple_health', notes: f.notes ?? null, segments: f.segments ?? null, splits: f.splits ?? [], splitsMi: f.splitsMi ?? null,
+  weather: null, hrHist: null, hrCurve: f.hrCurve ?? null, needsType: false, shoeId: null, subType: f.subType ?? null,
+})

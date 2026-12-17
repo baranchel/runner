@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import {
-  Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { signInInfo } from '../src/api/auth'
+import { claimUsername } from '../src/api/friends'
+import { cleanUsername, validUsername } from '../src/friends/friends'
 import { readBodyData } from '../src/healthkit/bodyData'
 import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore, useUnits } from '../src/store/useProfileStore'
@@ -28,6 +30,7 @@ const toDate = (iso: string) => new Date(`${iso}T00:00:00`)  // local midnight
 
 export default function PersonalInfo() {
   const router = useRouter()
+  const navigation = useNavigation()
   const editing = useLocalSearchParams<{ mode?: string }>().mode === 'edit'
   const session = useAuthStore(s => s.session)
   const runs = useRunStore(s => s.runs)
@@ -38,6 +41,9 @@ export default function PersonalInfo() {
 
   const [first,  setFirst]  = useState(saved?.first_name ?? info?.firstName ?? '')
   const [last,   setLast]   = useState(saved?.last_name ?? info?.lastName ?? '')
+  const [username, setUsername] = useState(saved?.username ?? '')
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [dob,    setDob]    = useState<string | null>(saved?.dob ?? null)
   const [sex,    setSex]    = useState<Sex | null>(saved?.sex ?? null)
   const [height, setHeight] = useState(ftin ? ftText(saved?.height_cm) : str(saved?.height_cm))  // cm, or feet
@@ -88,12 +94,26 @@ export default function PersonalInfo() {
     vo2max: parseNum(vo2), hr_max: parseNum(hrText),
   }
   const numsValid = Object.values(nums).every(v => v !== undefined)
-  const canSave = !!session && first.trim() !== '' && last.trim() !== '' && dob != null && numsValid
+  const canSave = !!session && first.trim() !== '' && last.trim() !== '' && validUsername(username) && dob != null && numsValid
 
-  const save = () => {
-    if (!canSave || !session) return
+  const save = async () => {
+    if (!canSave || !session || saving) return
+    // RA-48: the server has to accept the name first; a taken one in the outbox would fail with the whole form
+    const renamed = username !== saved?.username
+    if (renamed) {
+      Keyboard.dismiss()
+      setSaving(true); setNameError(null)
+      const res = await claimUsername(session.user.id, username)
+      setSaving(false)
+      if (!navigation.isFocused()) return  // left while checking: nothing else of the form is saved
+      if (res !== 'ok') {
+        return setNameError(res === 'taken' ? 'That username is taken. Try another.'
+          : "Couldn't check the username. You need internet to choose one.")
+      }
+    }
     useProfileStore.getState().save(session.user.id, {
       first_name: first.trim(), last_name: last.trim(), dob, sex,
+      ...(renamed ? { username } : {}),  // unchanged: an old name from this phone must not undo a rename made on another
       height_cm: nums.height_cm ?? null, weight_kg: nums.weight_kg ?? null,
       resting_hr: nums.resting_hr ?? null, vo2max: nums.vo2max ?? null,
       // typed → the user's value; empty → highest HR from runs (the estimate is never saved)
@@ -105,7 +125,7 @@ export default function PersonalInfo() {
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled" pointerEvents={saving ? 'none' : 'auto'}>
         <Text style={s.title}>{editing ? 'Personal info' : 'About you'}</Text>
         {!editing && (
           <Text style={s.body}>We filled in what Apple Health knows. Check it and fill in the rest.</Text>
@@ -129,6 +149,14 @@ export default function PersonalInfo() {
             <TextInput style={s.input} value={last} onChangeText={setLast} autoCapitalize="words"
               textContentType="familyName" placeholder="Doe" placeholderTextColor={colors.textGhost} />
           </View>
+        </View>
+
+        <View style={s.field}>
+          <Label text="Username" required />
+          <TextInput style={s.input} value={username} onChangeText={t => { setUsername(cleanUsername(t)); setNameError(null) }}
+            autoCapitalize="none" autoCorrect={false} textContentType="username" placeholder="john_doe" placeholderTextColor={colors.textGhost} />
+          {nameError ? <Text style={s.error}>{nameError}</Text>
+            : <Text style={s.note}>3–20 letters, numbers or _. Friends find you with it.</Text>}
         </View>
 
         <View style={s.field}>
@@ -173,11 +201,12 @@ export default function PersonalInfo() {
         <NumField label="HRmax" unit="bpm" value={hrText} onChange={setHrText}
           placeholder={str(autoHr)} note={hrNote} />
 
+        {nameError && <Text style={s.error}>{nameError}</Text>}
         {!numsValid && <Text style={s.error}>Numbers must be above 0.</Text>}
 
-        <TouchableOpacity style={[buttons.primary, s.cta, !canSave && { opacity: 0.5 }]}
-          onPress={save} disabled={!canSave} activeOpacity={0.82}>
-          <Text style={[buttons.primaryText, s.ctaText]}>{editing ? 'Save' : 'Continue'}</Text>
+        <TouchableOpacity style={[buttons.primary, s.cta, (!canSave || saving) && { opacity: 0.5 }]}
+          onPress={save} disabled={!canSave || saving} activeOpacity={0.82}>
+          <Text style={[buttons.primaryText, s.ctaText]}>{saving ? 'Checking…' : editing ? 'Save' : 'Continue'}</Text>
         </TouchableOpacity>
         {editing && (
           <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>

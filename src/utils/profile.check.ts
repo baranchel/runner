@@ -12,7 +12,7 @@ function eq(actual: unknown, expected: unknown, msg: string) {
 const base: ProfileRow = {
   id: 'u1', unit: 'km', first_name: 'Bar', last_name: 'Anchel', dob: '1990-06-15', sex: null,
   height_cm: null, weight_kg: null, resting_hr: null, vo2max: null, hr_max: null, hr_max_manual: false,
-  zone_method: null, lthr: null, zone_bounds: null,
+  zone_method: null, lthr: null, zone_bounds: null, username: 'bar',
 }
 const today = new Date(2026, 10, 21)  // 21 Nov 2026, local
 
@@ -22,10 +22,11 @@ eq(splitName('  Mary Ann  Smith '), { first: 'Mary', last: 'Ann  Smith' }, 'rest
 eq(splitName('Bar'), { first: 'Bar', last: '' }, 'one word')
 eq(splitName(''), { first: '', last: '' }, 'empty')
 
-// complete = first + last + dob
+// complete = first + last + dob + username
 eq(isComplete(base), true, 'complete')
 eq(isComplete({ ...base, last_name: '  ' }), false, 'blank last name')
 eq(isComplete({ ...base, dob: null }), false, 'no dob')
+eq(isComplete({ ...base, username: null }), false, 'no username (accounts from before RA-48)')
 eq(isComplete(null), false, 'no profile')
 
 // dates (local parts, never UTC)

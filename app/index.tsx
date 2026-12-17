@@ -17,9 +17,9 @@ export default function Index() {
   useEffect(() => {
     if (!session) return
     needsHealthPrompt().then(n => setAskHealth(n && !healthSkipped()))
-    // New device / reinstall: no local profile yet → wait for one sync, so a profile filled elsewhere skips the form.
+    // No complete local profile (new device, reinstall, or no username yet: RA-48) → wait for one sync, so a profile filled elsewhere skips the form.
     // At most 5 s: a hanging connection would otherwise leave a blank screen until iOS times out (~60 s).
-    if (useProfileStore.getState().profile) setSynced(true)
+    if (isComplete(useProfileStore.getState().profile)) setSynced(true)
     else Promise.race([syncNow(), new Promise(r => setTimeout(r, 5000))]).finally(() => setSynced(true))
   }, [session])
 
