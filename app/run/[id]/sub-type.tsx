@@ -47,7 +47,7 @@ const parseAmt = (f: AmtField): (Amount & { planned?: PlannedDist }) | null => {
 // recovery: bare seconds ("90") or m:ss; '' = none, unparsable → null
 const parseRec = (t: string) => (t.trim() ? (/^\d+$/.test(t.trim()) ? Number(t) : parseMMSS(t)) : undefined)
 const toFStep = (s: SubStep, u: DistUnit): FStep => ({ amt: toField(s, u), effort: s.effort })
-const newStep = (u: DistUnit) => toFStep({ km: u === 'mi' ? 1.609344 : 1, effort: 'work' }, u)  // 1 km / 1 mi
+const newStep = (u: DistUnit) => toFStep({ km: u === 'mi' ? 1.61 : 1, effort: 'work' }, u)  // 1 km / 1 mi (2 decimals, like a typed mile)
 
 function formsFrom(sub: SubType | null, runKm: number, u: DistUnit) {
   const tab = tabFor(sub)
