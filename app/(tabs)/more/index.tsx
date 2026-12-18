@@ -1,13 +1,14 @@
-// More tab (replaces "You"): profile card + grouped settings rows. Spec: 2026-11-27-tab-layout-design.md
-import { useCallback, useState, type ReactNode } from 'react'
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type ImageSourcePropType } from 'react-native'
+// More tab (replaces "You"): profile card + grouped settings rows.
+import { useCallback, useState } from 'react'
+import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { signOut, deleteAccount } from '../../../src/api/auth'
 import { clearAll, pendingCount } from '../../../src/db/queries'
 import { syncNow } from '../../../src/db/sync'
 import { needsHealthPrompt } from '../../../src/healthkit/permissions'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
-import { colors, fonts, palette } from '../../../src/utils/tokens'
+import { Chevron, Group, Row } from '../../../src/components/ui'
+import { buttons, font, groupColors, palette, shape } from '../../../src/utils/tokens'
 
 export default function More() {
   const router = useRouter()
@@ -70,47 +71,49 @@ export default function More() {
         onPress={() => router.push({ pathname: '/personal-info', params: { mode: 'edit' } })}>
         <View style={s.avatar}><Text style={s.avatarText}>{initials || '?'}</Text></View>
         <View style={{ flex: 1 }}>
-          <Text style={s.profileName} numberOfLines={1}>{name || 'Your profile'}</Text>
-          <Text style={s.profileSub} numberOfLines={1}>{profile?.username ? `@${profile.username} · ` : ''}Personal info</Text>
+          <Text style={font.section} numberOfLines={1}>{name || 'Your profile'}</Text>
+          <Text style={font.support} numberOfLines={1}>{profile?.username ? `@${profile.username} · ` : ''}Personal info</Text>
         </View>
-        <Text style={s.profileChevron}>›</Text>
+        <Chevron />
       </TouchableOpacity>
 
-      <Group label="Training">
-        <Row label="Heart-rate zones" icon={require('../../../assets/heart-rate.png')}
+      <Group title="Training">
+        <Row label="Heart-rate zones" tile={{ name: 'heart.text.square.fill', color: groupColors.heart }} chevron
           onPress={() => router.push({ pathname: '/hr-zones', params: { mode: 'edit' } })} />
       </Group>
 
-      <Group label="Gear">
-        <Row label="My shoes" icon={require('../../../assets/shoe.png')} onPress={() => router.push('/shoes')} />
+      <Group title="Gear">
+        <Row label="My shoes" tile={{ name: 'shoeprints.fill', color: palette.running }} chevron onPress={() => router.push('/shoes')} />
       </Group>
 
-      <Group label="Connections">
-        <Row label="Apple Health" icon={require('../../../assets/apple-health.png')} keepColors value={canConnect ? 'Connect' : 'Connected'}
+      <Group title="Connections">
+        <Row label="Apple Health" left={<Image source={require('../../../assets/apple-health.png')} style={s.logo} />}
+          value={canConnect ? 'Connect' : 'Connected'} chevron
           onPress={canConnect ? () => router.push({ pathname: '/health-access', params: { mode: 'edit' } }) : healthHelp} />
       </Group>
 
-      <Group label="App">
-        <Row label="Preferences" value={`${units.dist} · ${units.temp === 'f' ? '°F' : '°C'}`} onPress={() => router.push('/preferences')} />
+      <Group title="App">
+        <Row label="Preferences" tile={{ name: 'slider.horizontal.3', color: palette.inkSecondary }}
+          value={`${units.dist} · ${units.temp === 'f' ? '°F' : '°C'}`} chevron onPress={() => router.push('/preferences')} />
       </Group>
 
-      <Group label="Account">
-        <Row label={loggingOut ? 'Syncing…' : 'Log out'} icon={require('../../../assets/logout.png')} onPress={logOut} chevron={false} />
-        <Row label="Delete account" icon={require('../../../assets/delete.png')} danger onPress={() => setConfirming(true)} chevron={false} />
+      <Group title="Account">
+        <Row label={loggingOut ? 'Syncing…' : 'Log out'} onPress={logOut} />
+        <Row label="Delete account" danger onPress={() => setConfirming(true)} />
       </Group>
 
       {confirming && (
         <View style={s.dangerBox}>
-          <Text style={s.body}>This permanently deletes your account and all your data. This can't be undone.</Text>
-          <Text style={s.body}>Type DELETE to confirm.</Text>
+          <Text style={font.support}>This permanently deletes your account and all your data. This can't be undone.</Text>
+          <Text style={font.support}>Type DELETE to confirm.</Text>
           <TextInput style={s.input} value={typed} onChangeText={setTyped}
-            autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={colors.textGhost} />
+            autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={palette.inkTertiary} />
           <TouchableOpacity style={[s.dangerBtn, typed !== 'DELETE' && { opacity: 0.5 }]}
             onPress={remove} disabled={typed !== 'DELETE' || busy} activeOpacity={0.82}>
-            <Text style={s.dangerBtnText}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
+            <Text style={buttons.primaryText}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => { setConfirming(false); setTyped('') }} activeOpacity={0.7}>
-            <Text style={s.cancel}>Cancel</Text>
+          <TouchableOpacity style={buttons.link} onPress={() => { setConfirming(false); setTyped('') }} activeOpacity={0.7} hitSlop={8}>
+            <Text style={[buttons.linkText, { textAlign: 'center' }]}>Cancel</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -120,56 +123,17 @@ export default function More() {
   )
 }
 
-// A group with no rows is simply not rendered by the screen (e.g. "App" until RA-6 / RA-44).
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View>
-      <Text style={s.groupLabel}>{label.toUpperCase()}</Text>
-      <View style={s.group}>{children}</View>
-    </View>
-  )
-}
-
-function Row({ label, icon, keepColors, value, danger, chevron = true, onPress }: {
-  label: string; icon?: ImageSourcePropType; keepColors?: boolean; value?: string; danger?: boolean; chevron?: boolean; onPress: () => void
-}) {
-  const color = danger ? colors.danger : colors.textPrimary
-  return (
-    <TouchableOpacity style={s.row} activeOpacity={0.7} onPress={onPress}>
-      {icon && <Image source={icon} style={[s.rowIcon, !keepColors && { tintColor: danger ? colors.danger : colors.accent }]} />}
-      <Text style={[s.rowText, { color }]}>{label}</Text>
-      {value && <Text style={s.rowValue}>{value}</Text>}
-      {chevron && <Text style={s.rowChevron}>›</Text>}
-    </TouchableOpacity>
-  )
-}
-
 const s = StyleSheet.create({
-  safe:     { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, gap: 18 },
+  safe:     shape.screen,
+  content:  { ...shape.content, paddingTop: 12, gap: 20 },
 
-  // Profile card (lavender) — achievements + goals get added here later
-  profile:        { backgroundColor: colors.highlight, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar:         { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center' },
-  avatarText:     { fontFamily: fonts.body, fontSize: 16, fontWeight: '700', color: palette.ink },
-  profileName:    { fontFamily: fonts.body, fontSize: 15, fontWeight: '700', color: colors.ink },
-  profileSub:     { fontFamily: fonts.body, fontSize: 11, color: colors.ink, opacity: 0.75, marginTop: 2 },
-  profileChevron: { fontSize: 20, color: colors.ink },
+  profile:        { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar:         { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center' },
+  avatarText:     { ...font.bodyStrong, fontSize: 20 },
+  logo:           { width: 29, height: 29, borderRadius: 7 },
 
-  groupLabel: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textSecondary, marginBottom: 6, marginLeft: 4 },
-  group:      { backgroundColor: colors.bgSurface, borderRadius: 14, overflow: 'hidden' },
-  row:        { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14,
-                borderTopWidth: 1, borderTopColor: colors.borderSubtle, marginTop: -1 },
-  rowIcon:    { width: 18, height: 18 },
-  rowText:    { flex: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '500' },
-  rowValue:   { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost },
-  rowChevron: { fontSize: 17, color: colors.textGhost },
-
-  dangerBox:     { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.danger, borderRadius: 12, padding: 16, gap: 10 },
-  body:          { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
-  input:         { backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, color: colors.textPrimary, fontSize: 15 },
-  dangerBtn:     { backgroundColor: colors.danger, borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
-  dangerBtnText: { color: '#fff', fontFamily: fonts.body, fontSize: 15, fontWeight: '700' },
-  cancel:        { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, fontWeight: '600', textAlign: 'center', paddingVertical: 12, marginTop: 6 },
-  error:         { color: colors.danger, fontFamily: fonts.body, fontSize: 13 },
+  dangerBox:     { ...shape.card, gap: 10 },
+  input:         shape.fieldInCard,
+  dangerBtn:     { ...buttons.primary, backgroundColor: palette.danger, paddingVertical: 14 },
+  error:         { ...font.caption, color: palette.danger },
 })

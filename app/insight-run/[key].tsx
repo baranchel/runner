@@ -4,13 +4,14 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
 import { TrendChart } from '../../src/components/Chart'
 import { RunCard } from '../../src/components/RunCard'
+import { Section } from '../../src/components/ui'
 import type { InsightKey } from '../../src/insights/rules'
 import { fmtNum } from '../../src/insights/summary'
 import { useFeed } from '../../src/insights/useFeed'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { fmtMMSS } from '../../src/utils/format'
-import { colors, fonts } from '../../src/utils/tokens'
+import { font, palette, shape } from '../../src/utils/tokens'
 
 // Axis labels have ~4–5 characters of room (TrendChart), so no units here.
 const FORMAT: Partial<Record<InsightKey, (v: number) => string>> = {
@@ -35,30 +36,28 @@ export default function RunInsight() {
     <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
       <Stack.Screen options={{ title: w.eyebrow }} />
 
-      <Text style={s.headline}>{w.headline}</Text>
-      {!!w.meaning && <Text style={s.meaning}>{w.meaning}</Text>}
-      {!!w.guideline && <Text style={s.guideline}>{w.guideline}</Text>}
+      <View style={{ gap: 6 }}>
+        <Text style={font.section}>{w.headline}</Text>
+        {!!w.meaning && <Text style={font.support}>{w.meaning}</Text>}
+        {!!w.guideline && <Text style={s.guideline}>{w.guideline}</Text>}
+      </View>
 
       {f.series.length > 0 && (
         <View style={s.chartBox}>
-          <TrendChart points={f.series} kind={f.seriesKind} color={colors.accent} format={FORMAT[f.key] ?? (v => fmtNum(v, 0))} />
+          <TrendChart points={f.series} kind={f.seriesKind} color={palette.runningStrong} format={FORMAT[f.key] ?? (v => fmtNum(v, 0))} />
         </View>
       )}
-      {!!f.method && <Text style={s.method}>How this is worked out: {f.method}</Text>}
+      {!!f.method && <Text style={font.caption}>How this is worked out: {f.method}</Text>}
 
-      {based.length > 0 && <Text style={s.section}>RUNS IT'S BASED ON</Text>}
-      <View style={{ gap: 10 }}>{based.slice(0, MAX_ROWS).map(r => <RunCard key={r.id} run={r} unit={units.dist} />)}</View>
+      {based.length > 0 && <Section title="Runs it's based on" />}
+      <View style={{ gap: 12 }}>{based.slice(0, MAX_ROWS).map(r => <RunCard key={r.id} run={r} unit={units.dist} />)}</View>
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  screen:   { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 18, paddingBottom: 40 },
-  headline: { fontFamily: fonts.body, fontSize: 20, lineHeight: 26, fontWeight: '700', color: colors.textPrimary },
-  meaning:  { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: 6 },
-  guideline:{ fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textFaint, marginTop: 4, fontStyle: 'italic' },
-  chartBox: { backgroundColor: colors.bgChart, borderRadius: 16, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 8, marginTop: 18 },
-  method:   { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textFaint, marginTop: 12 },
-  section:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', letterSpacing: 0.6, color: colors.textDim, marginTop: 22, marginBottom: 8 },
+  screen:   shape.screen,
+  content:  { ...shape.content, paddingTop: 12 },
+  guideline:{ ...font.caption, fontStyle: 'italic' },
+  chartBox: { ...shape.card, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 8 },
 })

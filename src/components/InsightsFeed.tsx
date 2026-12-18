@@ -1,6 +1,6 @@
 // Insights side of the Health tab (RA-45): one feed of calculated insights, worded on the phone (daily edition).
 // The Health tab loads the Apple Health data for both sides.
-// Layout A: one lime hero card; the first card of the running and the health group gets a lime outline when notable.
+// White cards; the first one has the bigger headline. Eyebrow and sparkline in the insight's category colour.
 // Spec: docs/superpowers/specs/2026-11-28-smart-insights-design.md
 import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
@@ -8,11 +8,11 @@ import { Sparkline } from './Chart'
 import type { Worded } from '../insights/phrases'
 import type { Finding } from '../insights/rules'
 import { hasData } from '../insights/summary'
-import { insightHref, useFeed } from '../insights/useFeed'
+import { HEALTH_METRIC, insightHref, useFeed } from '../insights/useFeed'
 import { useInsightsStore } from '../store/useInsightsStore'
-import { colors, fonts } from '../utils/tokens'
-
-type Variant = 'hero' | 'accent' | 'plain'
+import { METRICS } from '../insights/metrics'
+import { font, groupColors, groupLabelColors, palette, shape } from '../utils/tokens'
+import { Chevron } from './ui'
 
 export function InsightsFeed() {
   const router = useRouter()
@@ -23,9 +23,8 @@ export function InsightsFeed() {
   const load = useInsightsStore(s => s.load)
 
   const noHealth = loadedAt > 0 && !Object.values(data).some(hasData)
-  const variant = (f: Finding): Variant => (feed.accent.includes(f.key) ? 'accent' : 'plain')
-  const card = (f: Finding, v: Variant) => (
-    <InsightCard key={f.key} f={f} w={words.get(f.key)!} variant={v} onPress={() => router.push(insightHref(f))} />
+  const card = (f: Finding, first = false) => (
+    <InsightCard key={f.key} f={f} w={words.get(f.key)!} first={first} onPress={() => router.push(insightHref(f))} />
   )
 
   return (
@@ -33,66 +32,58 @@ export function InsightsFeed() {
       style={s.safe}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={s.content}
-      refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={colors.textSecondary} />}
+      refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={palette.inkSecondary} />}
     >
-      <Text style={s.sub}>What your data says this week</Text>
+      <Text style={font.caption}>What your data says this week</Text>
 
       {!feed.hero && loadedAt > 0 && (
         <Text style={s.empty}>Insights appear once you have a few weeks of runs and Apple Health data.</Text>
       )}
-      {feed.hero && card(feed.hero, 'hero')}
-      {feed.running.length > 0 && <View style={s.group}>{feed.running.map(f => card(f, variant(f)))}</View>}
-      {feed.health.length > 0 && <View style={s.group}>{feed.health.map(f => card(f, variant(f)))}</View>}
+      {feed.hero && card(feed.hero, true)}
+      {feed.running.length > 0 && <View style={s.group}>{feed.running.map(f => card(f))}</View>}
+      {feed.health.length > 0 && <View style={s.group}>{feed.health.map(f => card(f))}</View>}
 
       {noHealth && (
         <TouchableOpacity style={s.allow} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
           <Text style={s.allowText}>Allow Apple Health to see health insights ›</Text>
         </TouchableOpacity>
       )}
-      {loadedAt === 0 && <ActivityIndicator color={colors.textSecondary} style={{ marginVertical: 30 }} />}
+      {loadedAt === 0 && <ActivityIndicator color={palette.inkSecondary} style={{ marginVertical: 30 }} />}
     </ScrollView>
   )
 }
 
-function InsightCard({ f, w, variant, onPress }: { f: Finding; w: Worded; variant: Variant; onPress: () => void }) {
-  const hero = variant === 'hero', accent = variant === 'accent'
-  const strong = hero ? colors.ink : accent ? colors.lime : colors.textFaint   // eyebrow, evidence, sparkline
+function InsightCard({ f, w, first, onPress }: { f: Finding; w: Worded; first: boolean; onPress: () => void }) {
+  const cat = f.side === 'running' ? 'form' : METRICS.find(m => m.key === HEALTH_METRIC[f.key])?.group ?? 'heart'   // running insights = Tartan
+  const text = groupLabelColors[cat]
   return (
-    <TouchableOpacity style={[s.card, hero && s.hero, accent && s.accent]} onPress={onPress} activeOpacity={0.8}>
-      <Text style={[s.eyebrow, { color: strong }]}>{w.eyebrow}</Text>
-      <Text style={[s.headline, hero && s.heroHeadline, { color: hero ? colors.ink : colors.textPrimary }]}>{w.headline}</Text>
-      {!!w.meaning && <Text style={[s.meaning, { color: hero ? colors.ink : colors.textSecondary }]}>{w.meaning}</Text>}
-      {!!w.guideline && <Text style={[s.guideline, { color: hero ? colors.ink : colors.textFaint }]}>{w.guideline}</Text>}
+    <TouchableOpacity style={shape.card} onPress={onPress} activeOpacity={0.8}>
+      <Text style={[font.caption, s.eyebrow, { color: text }]}>{w.eyebrow}</Text>
+      <Text style={[first ? font.section : font.bodyStrong, s.headline]}>{w.headline}</Text>
+      {!!w.meaning && <Text style={[font.support, s.meaning]}>{w.meaning}</Text>}
+      {!!w.guideline && <Text style={[font.caption, s.guideline]}>{w.guideline}</Text>}
       <View style={s.foot}>
-        <Text style={[s.evidence, { color: strong }]} numberOfLines={1}>{f.evidence}</Text>
+        <Text style={[font.caption, { color: text }]} numberOfLines={1}>{f.evidence}</Text>
         <View style={s.spark}>
-          {f.series.length > 1 && <Sparkline points={f.series} kind={f.seriesKind} color={strong} height={24} ring={hero ? colors.lime : undefined} />}
+          {f.series.length > 1 && <Sparkline points={f.series} kind={f.seriesKind} color={groupColors[cat]} height={24} />}
         </View>
-        <Text style={[s.chev, { color: strong }]}>›</Text>
+        <Chevron />
       </View>
     </TouchableOpacity>
   )
 }
 
 const s = StyleSheet.create({
-  safe:     { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 32 },
-  sub:      { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary, marginTop: 4, marginBottom: 18 },
-  empty:    { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginVertical: 60, paddingHorizontal: 20 },
-  group:    { marginTop: 14 },
-  card:     { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 16,
-              paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, marginBottom: 10 },
-  hero:     { backgroundColor: colors.highlight, borderColor: colors.highlight, paddingTop: 16, paddingBottom: 14 },
-  accent:   { borderColor: colors.lime },
-  eyebrow:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', letterSpacing: 0.6 },
-  headline: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20, fontWeight: '600', marginTop: 5 },
-  heroHeadline: { fontSize: 18, lineHeight: 24 },
-  meaning:  { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, marginTop: 5 },
-  guideline:{ fontFamily: fonts.body, fontSize: 11, lineHeight: 15, marginTop: 4, fontStyle: 'italic' },
+  safe:     shape.screen,
+  content:  { ...shape.content, paddingTop: 12 },
+  empty:    { ...font.support, textAlign: 'center', marginVertical: 60, paddingHorizontal: 20 },
+  group:    { gap: 12 },
+  eyebrow:  { fontWeight: '600' },
+  headline: { marginTop: 4 },
+  meaning:  { marginTop: 4 },
+  guideline:{ marginTop: 4 },
   foot:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  evidence: { fontFamily: fonts.mono, fontSize: 12 },
   spark:    { flex: 1 },
-  chev:     { fontSize: 18, lineHeight: 20 },
   allow:    { paddingVertical: 14, alignItems: 'center' },
-  allowText:{ fontFamily: fonts.body, fontSize: 13, color: colors.lime },
+  allowText:{ ...font.link },
 })

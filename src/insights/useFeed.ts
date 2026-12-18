@@ -11,7 +11,7 @@ import { buildFeed, feedOrder } from './rank'
 import { findings, type Finding, type InsightKey } from './rules'
 
 /** Health insights open the RA-29 detail screen of their metric. */
-const HEALTH_METRIC: Partial<Record<InsightKey, string>> = {
+export const HEALTH_METRIC: Partial<Record<InsightKey, string>> = {
   restingHr: 'restingHr', hrv: 'hrv', sleep: 'sleep', steps: 'steps', vo2max: 'vo2max',
   stepsRunDays: 'steps', sleepBeforeSlow: 'sleep', restingHrSleep: 'restingHr',
 }

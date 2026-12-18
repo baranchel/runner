@@ -1,4 +1,4 @@
-// Insights Edit (RA-29): switch a metric off to hide it, drag the ≡ handle to reorder inside its group.
+// Insights Edit (RA-29): switch a metric off to hide it, drag the handle to reorder inside its group.
 // Reorder is live: while a row is dragged, the others slide out of its way (positions live in a shared
 // value on the UI thread); React's order only changes on drop. Saved on Done through the profile
 // (writeChange + syncNow), so it is offline-safe and follows the user. Cancel drops every change.
@@ -12,7 +12,8 @@ import { hasData, isHidden, moveTo, orderedMetrics, toggleHidden } from '../src/
 import { useAuthStore } from '../src/store/useAuthStore'
 import { useInsightsStore } from '../src/store/useInsightsStore'
 import { useProfileStore } from '../src/store/useProfileStore'
-import { colors, fonts } from '../src/utils/tokens'
+import { Icon } from '../src/components/Icon'
+import { font, palette, shape } from '../src/utils/tokens'
 
 const ROW_H = 48
 const SLIDE = { duration: 180 }
@@ -42,7 +43,7 @@ export default function InsightsEdit() {
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button variant="done" onPress={done}>Done</Stack.Toolbar.Button>
       </Stack.Toolbar>
-      <Text style={s.sub}>Hold ≡ and drag to reorder. Switch off to hide.</Text>
+      <Text style={font.caption}>Hold the handle and drag to reorder. Switch off to hide.</Text>
       {GROUPS.map(g => (
         <View key={g.key}>
           <Text style={s.gtitle}>{g.title}</Text>
@@ -125,18 +126,18 @@ function Row({ m, count, positions, activeKey, on, noData, onToggle, onMove }: {
     return {
       transform: [{ translateY: y }, { scale: withTiming(lifted ? 1.03 : 1, SLIDE) }],
       zIndex: lifted ? 10 : 0,
-      backgroundColor: lifted ? colors.bgElevated : 'transparent',
+      backgroundColor: lifted ? palette.fillSoft : 'transparent',
       borderRadius: lifted ? 12 : 0,
       shadowOpacity: lifted ? 0.4 : 0,
-      borderTopWidth: p === 0 || lifted ? 0 : 1,
+      borderTopWidth: p === 0 || lifted ? 0 : 0.5,
     }
   })
 
   return (
     <Animated.View style={[s.row, style]}>
       <GestureDetector gesture={pan}>
-        <View style={s.grip}>
-          <View style={s.gripLine} /><View style={s.gripLine} /><View style={s.gripLine} />
+        <View style={s.grip} accessible accessibilityLabel={`Reorder ${m.label}`}>
+          <Icon name="line.3.horizontal" size={20} color={palette.inkTertiary} />
         </View>
       </GestureDetector>
       <Text style={[s.name, (!on || noData) && s.nameOff]} numberOfLines={1}>{m.label}</Text>
@@ -145,8 +146,8 @@ function Row({ m, count, positions, activeKey, on, noData, onToggle, onMove }: {
       <View style={s.switchBox}>
         <Switch
           value={on} onValueChange={onToggle}
-          trackColor={{ true: colors.accent, false: colors.bgElevated }}
-          ios_backgroundColor={colors.bgElevated}
+          trackColor={{ true: palette.running, false: palette.fill }}
+          ios_backgroundColor={palette.fill}
         />
       </View>
     </Animated.View>
@@ -154,21 +155,19 @@ function Row({ m, count, positions, activeKey, on, noData, onToggle, onMove }: {
 }
 
 const s = StyleSheet.create({
-  screen:  { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 40 },
-  sub:     { fontFamily: fonts.body, fontSize: 13, color: colors.textDim, marginBottom: 18 },
-  gtitle:  { fontFamily: fonts.body, fontSize: 12, color: colors.textDim, marginHorizontal: 4, marginBottom: 8 },
-  list:    { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 16, marginBottom: 18 },
+  screen:  shape.screen,
+  content: { ...shape.content, paddingTop: 12, gap: 18, paddingBottom: 40 },
+  gtitle:  { ...font.support, marginLeft: 16, marginBottom: 6 },
+  list:    { backgroundColor: palette.card, borderRadius: 14 },
   row:     {
     position: 'absolute', top: 0, left: 0, right: 0, height: ROW_H,
-    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14,
-    borderTopColor: colors.borderSubtle, shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowRadius: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16,
+    borderTopColor: palette.separatorStrong, shadowColor: palette.ink, shadowOffset: { width: 0, height: 6 }, shadowRadius: 12,
   },
-  // ≡ reorder handle (iOS style): three short lines, with a wide touch area around them.
-  grip:     { paddingVertical: 12, paddingRight: 4, gap: 3 },
-  gripLine: { width: 18, height: 2, borderRadius: 1, backgroundColor: colors.textDim },
-  name:    { flex: 1, fontFamily: fonts.body, fontSize: 14, color: colors.textPrimary },
-  nameOff: { color: colors.textGhost },
-  na:      { fontFamily: fonts.body, fontSize: 11, color: colors.textGhost },
+  // reorder handle, with a wide touch area around it
+  grip:    { paddingVertical: 12, paddingRight: 4 },
+  name:    { ...font.body, flex: 1 },
+  nameOff: { color: palette.inkSecondary },
+  na:      font.caption,
   switchBox: { height: 32, justifyContent: 'center', alignItems: 'flex-end' },
 })

@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
 import { TrendChart } from '../../src/components/Chart'
 import { Segmented } from '../../src/components/Segmented'
+import { Group, Row } from '../../src/components/ui'
 import { readMetric } from '../../src/healthkit/insights'
 import { METRICS } from '../../src/insights/metrics'
 import {
@@ -14,7 +15,7 @@ import { useInsightsStore } from '../../src/store/useInsightsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDate, fmtHMM } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { colors, fonts, groupColors } from '../../src/utils/tokens'
+import { font, groupColors, palette, shape } from '../../src/utils/tokens'
 
 export default function InsightDetail() {
   const { key } = useLocalSearchParams<{ key: string }>()
@@ -52,28 +53,27 @@ export default function InsightDetail() {
       <Stack.Screen options={{ title: metric.label }} />
 
       {head && (
-        <>
-          <Text style={s.big}>{head.value}{head.unit ? <Text style={s.bigUnit}> {head.unit}</Text> : null}</Text>
-          {!!head.meta && <Text style={s.meta}>{head.meta}</Text>}
-        </>
+        <View style={{ gap: 4 }}>
+          <Text style={font.number}>{head.value}{head.unit ? <Text style={font.support}> {head.unit}</Text> : null}</Text>
+          {!!head.meta && <Text style={font.caption}>{head.meta}</Text>}
+        </View>
       )}
 
-      <View style={s.seg}>
+      <View>
         <Segmented options={PERIODS} value={period} onChange={setPeriod} />
       </View>
 
       {!d ? (
-        <ActivityIndicator color={colors.textSecondary} style={{ marginVertical: 60 }} />
+        <ActivityIndicator color={palette.inkSecondary} style={{ marginVertical: 60 }} />
       ) : metric.kind === 'events' ? (
-        <View style={s.list}>
-          {!d.events?.length && <Text style={s.none}>No notifications in this period.</Text>}
-          {[...(d.events ?? [])].reverse().map((e, i) => (
-            <View key={i} style={[s.row, i > 0 && s.rowBorder]}>
-              <Text style={s.rowName}>{EVENT_LABEL[e.type]}</Text>
-              <Text style={s.rowVal}>{fmtDate(isoDate(e.start))}, {String(e.start.getHours()).padStart(2, '0')}:{String(e.start.getMinutes()).padStart(2, '0')}</Text>
-            </View>
-          ))}
-        </View>
+        d.events?.length ? (
+          <Group>
+            {[...d.events].reverse().map((e, i) => (
+              <Row key={i} label={EVENT_LABEL[e.type]}
+                value={`${fmtDate(isoDate(e.start))}, ${String(e.start.getHours()).padStart(2, '0')}:${String(e.start.getMinutes()).padStart(2, '0')}`} />
+            ))}
+          </Group>
+        ) : <Text style={s.none}>No notifications in this period.</Text>
       ) : d.points.length === 0 ? (
         <Text style={s.none}>No data in this period.</Text>
       ) : (
@@ -86,49 +86,31 @@ export default function InsightDetail() {
         <View style={s.stats}>
           {([['Min', st.min], ['Avg', st.avg], ['Max', st.max]] as const).map(([l, v]) => (
             <View key={l} style={s.stat}>
-              <Text style={s.statLbl}>{l}</Text>
-              <Text style={s.statVal}>{format(v)}</Text>
+              <Text style={font.caption}>{l}</Text>
+              <Text style={font.stat}>{format(v)}</Text>
             </View>
           ))}
         </View>
       )}
 
       {typeTotals.length > 0 && (
-        <View style={[s.list, { marginTop: 12 }]}>
-          {typeTotals.map(([t, sec], i) => (
-            <View key={t} style={[s.row, i > 0 && s.rowBorder]}>
-              <Text style={s.rowName}>{t}</Text>
-              <Text style={s.rowVal}>{fmtHMM(sec)}</Text>
-            </View>
-          ))}
-        </View>
+        <Group>
+          {typeTotals.map(([t, sec]) => <Row key={t} label={t} value={fmtHMM(sec)} />)}
+        </Group>
       )}
 
       <Text style={s.explain}>{metric.explain}</Text>
-      <Text style={s.src}>From Apple Health. Read-only.</Text>
+      <Text style={font.caption}>From Apple Health. Read-only.</Text>
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  screen:   { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 18, paddingBottom: 40 },
-  big:      { fontFamily: fonts.mono, fontSize: 44, fontWeight: '600', color: colors.textPrimary },
-  bigUnit:  { fontFamily: fonts.body, fontSize: 15, fontWeight: '500', color: colors.textMuted },
-  meta:     { fontFamily: fonts.body, fontSize: 12, color: colors.textFaint, marginTop: 4 },
-  seg:      { marginTop: 16, marginBottom: 12 },
-  chartBox: { backgroundColor: colors.bgChart, borderRadius: 16, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 8 },
-  none:     { fontFamily: fonts.body, fontSize: 13, color: colors.textDim, textAlign: 'center', marginVertical: 40 },
-  stats:    { flexDirection: 'row', gap: 10, marginTop: 12 },
-  stat:     { flex: 1, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
-  statLbl:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textDim },
-  statVal:  { fontFamily: fonts.mono, fontSize: 18, fontWeight: '600', color: colors.textPrimary, marginTop: 4 },
-  list:     { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 16 },
-  row:      { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 11 },
-  rowBorder:{ borderTopWidth: 1, borderTopColor: colors.borderSubtle },
-  rowName:  { fontFamily: fonts.body, fontSize: 14, color: colors.textPrimary },
-  rowVal:   { fontFamily: fonts.mono, fontSize: 13, color: colors.textSecondary },
-  explain:  { marginTop: 14, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 16,
-              padding: 14, fontFamily: fonts.body, fontSize: 13, lineHeight: 20, color: colors.textSecondary },
-  src:      { marginTop: 10, fontFamily: fonts.body, fontSize: 11, color: colors.textGhost },
+  screen:   shape.screen,
+  content:  { ...shape.content, paddingTop: 12 },
+  chartBox: { ...shape.card, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 8 },
+  none:     { ...font.support, textAlign: 'center', marginVertical: 40 },
+  stats:    { flexDirection: 'row', gap: 12 },
+  stat:     { ...shape.card, flex: 1, paddingHorizontal: 12, paddingVertical: 10 },
+  explain:  { ...shape.card, ...font.support },
 })

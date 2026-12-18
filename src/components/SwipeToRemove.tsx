@@ -5,15 +5,16 @@ import { useRef, type ReactNode } from 'react'
 import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable'
-import { colors, fonts } from '../utils/tokens'
+import { font, palette } from '../utils/tokens'
 
 const FULL = Dimensions.get('window').width * 0.5
 const ACTION_W = 88
 
-export function SwipeToRemove({ label, ask, radius = 16, children }: {
+export function SwipeToRemove({ label, ask, radius = 16, background = palette.page, children }: {
   label: string               // "Delete" / "Remove"
   ask: (close: () => void) => void
   radius?: number             // the row's corner radius
+  background?: string         // what the row sits on: the page, or white inside a Group
   children: ReactNode
 }) {
   const ref = useRef<SwipeableMethods>(null)
@@ -24,7 +25,7 @@ export function SwipeToRemove({ label, ask, radius = 16, children }: {
       onSwipeableWillOpen={() => { if (armed.value) go() }}
       renderRightActions={(_, drag) => <Action drag={drag} armed={armed} label={label} radius={radius} onPress={go} />}>
       {/* opaque backing: a row dims when pressed, which would show the red action behind it */}
-      <View style={{ backgroundColor: colors.bgApp, borderRadius: radius }}>{children}</View>
+      <View style={{ backgroundColor: background, borderRadius: radius }}>{children}</View>
     </ReanimatedSwipeable>
   )
 }
@@ -46,7 +47,7 @@ function Action({ drag, armed, label, radius, onPress }: {
 }
 
 const s = StyleSheet.create({
-  action: { position: 'absolute', right: 0, top: 0, bottom: 0, backgroundColor: colors.danger },
+  action: { position: 'absolute', right: 0, top: 0, bottom: 0, backgroundColor: palette.danger },
   touch:  { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  text:   { fontFamily: fonts.body, fontSize: 14, fontWeight: '700', color: '#fff' },
+  text:   { ...font.link, color: palette.onRunning },
 })

@@ -9,7 +9,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { useCoachStore } from '../store/useCoachStore'
 import { useUnits } from '../store/useProfileStore'
 import { fmtDistance } from '../utils/format'
-import { buttons, colors, fonts } from '../utils/tokens'
+import { buttons, font, palette, shape } from '../utils/tokens'
 import { PersonRow } from './Person'
 import { SwipeToRemove } from './SwipeToRemove'
 
@@ -44,25 +44,25 @@ export function TraineesList() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={s.list}
       keyboardShouldPersistTaps="handled"
-      ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSecondary} />}
+      ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}
       ListHeaderComponent={
         <View style={s.head}>
           {(home?.trainees.length ?? 0) > 0 && (
-            <TextInput style={s.input} value={text} onChangeText={setText} placeholder="Search trainees" placeholderTextColor={colors.textGhost}
+            <TextInput style={s.input} value={text} onChangeText={setText} placeholder="Search trainees" placeholderTextColor={palette.inkTertiary}
               autoCapitalize="none" autoCorrect={false} clearButtonMode="while-editing" />
           )}
-          {failed && <Text style={s.note}>Couldn't load your trainees. Check your connection and pull down to try again.</Text>}
+          {failed && <Text style={font.caption}>Couldn't load your trainees. Check your connection and pull down to try again.</Text>}
         </View>
       }
       renderItem={({ item: t }) => (
-        <SwipeToRemove label="Remove" radius={18} ask={close => remove(t, close)}>
+        <SwipeToRemove label="Remove" radius={14} ask={close => remove(t, close)}>
         <TouchableOpacity style={s.card} activeOpacity={0.7}
           onPress={() => router.push({ pathname: '/trainee/[tid]', params: { tid: t.id, name: t.name, username: t.username ?? '' } })}>
           <PersonRow name={t.name} sub={lastRunText(t, today)}>
             <View style={s.right}>
-              <Text style={s.km}>{hasNew(t.lastAt, seen[t.id]) && <Text style={{ color: colors.lime }}>● </Text>}{fmtDistance(t.weekKm, dist)}</Text>
-              <Text style={s.small}>{t.weekRuns} {t.weekRuns === 1 ? 'run' : 'runs'} this week</Text>
+              <Text style={font.bodyStrong}>{hasNew(t.lastAt, seen[t.id]) && <Text style={{ color: palette.running }}>● </Text>}{fmtDistance(t.weekKm, dist)}</Text>
+              <Text style={font.caption}>{t.weekRuns} {t.weekRuns === 1 ? 'run' : 'runs'} this week</Text>
             </View>
           </PersonRow>
         </TouchableOpacity>
@@ -71,30 +71,24 @@ export function TraineesList() {
       ListEmptyComponent={
         none ? (
           <View style={s.invite}>
-            <Text style={s.inviteTitle}>Coach a runner</Text>
-            <Text style={s.inviteText}>Find them by username and send a coach request. Once they approve, you see all their runs here.</Text>
+            <Text style={font.section}>Coach a runner</Text>
+            <Text style={[font.support, { textAlign: 'center' }]}>Find them by username and send a coach request. Once they approve, you see all their runs here.</Text>
             <TouchableOpacity style={buttons.primary} activeOpacity={0.82} onPress={() => router.push('/friends')}>
               <Text style={buttons.primaryText}>Find a runner</Text>
             </TouchableOpacity>
           </View>
-        ) : home && text ? <Text style={s.empty}>No trainee matches “{text}”.</Text> : undefined
+        ) : home && text ? <Text style={[font.support, s.empty]}>No trainee matches “{text}”.</Text> : undefined
       }
     />
   )
 }
 
 const s = StyleSheet.create({
-  list:  { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
-  head:  { gap: 10, marginBottom: 10 },
-  input: { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 12,
-           paddingVertical: 11, paddingHorizontal: 14, color: colors.textPrimary, fontFamily: fonts.body, fontSize: 14 },
-  note:  { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted },
-  card:  { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 14 },
+  list:  { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
+  head:  { gap: 12, marginBottom: 12 },
+  input: shape.field,
+  card:  shape.card,
   right: { alignItems: 'flex-end', gap: 2 },
-  km:    { fontFamily: fonts.mono, fontSize: 14, fontWeight: '500', color: colors.textPrimary },
-  small: { fontFamily: fonts.body, fontSize: 11, color: colors.textDim },
-  invite:      { alignItems: 'center', gap: 12, marginTop: 40, paddingHorizontal: 12 },
-  inviteTitle: { fontFamily: fonts.body, fontSize: 19, fontWeight: '600', color: colors.textPrimary },
-  inviteText:  { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center' },
-  empty: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
+  invite: { alignItems: 'center', gap: 12, marginTop: 40, paddingHorizontal: 12 },
+  empty:  { textAlign: 'center', marginTop: 40 },
 })

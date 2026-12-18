@@ -1,12 +1,15 @@
-// Health tab (was the RA-29 Insights tab): Apple Health metrics as grouped trend cards. Layout from the Figma
-// "01 Data & insights" heading + dark card style; one colour per group. The Insights side is the RA-45 feed.
+// Health tab (was the RA-29 Insights tab): Apple Health metrics as grouped trend cards, one colour per group.
+// The Insights side is the RA-45 feed.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import { InsightsFeed } from '../../../src/components/InsightsFeed'
 import { Segmented } from '../../../src/components/Segmented'
 import { Side } from '../../../src/components/Side'
+import { Section } from '../../../src/components/ui'
 import { Sparkline } from '../../../src/components/Chart'
+import { groupIcons } from '../../../src/components/groupIcons'
+import { Icon } from '../../../src/components/Icon'
 import { GROUPS, type Metric } from '../../../src/insights/metrics'
 import { addDays, cardText, hasData, isHidden, orderedMetrics, shownData, type MetricData } from '../../../src/insights/summary'
 import type { WeekStart } from '../../../src/utils/units'
@@ -14,7 +17,7 @@ import { useInsightsStore } from '../../../src/store/useInsightsStore'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
 import { fmtHMM } from '../../../src/utils/format'
 import { isoDate } from '../../../src/utils/profile'
-import { buttons, colors, fonts, groupColors, groupLabelColors, sleepColors } from '../../../src/utils/tokens'
+import { buttons, font, groupColors, groupLabelColors, palette, shape, sleepColors } from '../../../src/utils/tokens'
 
 const VIEWS = [{ key: 'health', label: 'Health' }, { key: 'insights', label: 'Insights' }] as const
 const WIDE = new Set(['hrEvents', 'vo2max', 'sleep', 'otherWorkouts'])
@@ -55,17 +58,17 @@ export default function Health() {
           style={s.safe}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={s.content}
-          refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={colors.textSecondary} />}
+          refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={palette.inkSecondary} />}
         >
           <Text style={s.sub}>From Apple Health · last 30 days</Text>
 
-          {loadedAt === 0 && <ActivityIndicator color={colors.textSecondary} style={{ marginVertical: 60 }} />}
+          {loadedAt === 0 && <ActivityIndicator color={palette.inkSecondary} style={{ marginVertical: 60 }} />}
 
           {noHealth && (
             <View style={s.empty}>
               <Text style={s.emptyText}>Allow Apple Health access to see your data here.</Text>
-              <TouchableOpacity style={buttons.outline} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
-                <Text style={buttons.outlineText}>Open Settings</Text>
+              <TouchableOpacity style={buttons.link} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
+                <Text style={buttons.linkText}>Open Settings</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -75,13 +78,8 @@ export default function Health() {
             if (!ms.length) return null
             return (
               <View key={g.key} style={s.group}>
-                <View style={s.gh}>
-                  <View style={s.ghLeft}>
-                    <View style={[s.gdot, { backgroundColor: groupColors[g.key] }]} />
-                    <Text style={s.gtitle}>{g.title}</Text>
-                  </View>
-                  {g.note && <Text style={s.gnote}>{g.note}</Text>}
-                </View>
+                <Section title={g.title} />
+                {g.note && <Text style={font.caption}>{g.note}</Text>}
                 <View style={s.grid}>
                   {ms.map(m => (
                     <Card key={m.key} m={m} d={data[m.key]} now={now} ws={weekStart} onPress={() => router.push(`/insight/${m.key}`)} />
@@ -106,8 +104,11 @@ function Card({ m: m0, d: d0, now, ws, onPress }: { m: Metric; d: MetricData; no
   const night = m.kind === 'sleep' ? d.nights?.at(-1) : undefined
   return (
     <TouchableOpacity style={[s.card, WIDE.has(m.key) && s.wide]} onPress={onPress} activeOpacity={0.8}>
-      <Text style={[s.lbl, { color: groupLabelColors[m.group] }]}>{m.label}</Text>
-      <Text style={s.val}>{t.value}{t.unit ? <Text style={s.unit}> {t.unit}</Text> : null}</Text>
+      <View style={s.top}>
+        <Icon name={groupIcons[m.group]} size={13} color={color} />
+        <Text style={[s.lbl, { color: groupLabelColors[m.group] }]} numberOfLines={1}>{m.label}</Text>
+      </View>
+      <Text style={s.val} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{t.value}{t.unit ? <Text style={font.support}> {t.unit}</Text> : null}</Text>
       {!!t.meta && <Text style={s.meta} numberOfLines={1}>{t.meta}</Text>}
       {night && (
         <>
@@ -136,29 +137,23 @@ function Card({ m: m0, d: d0, now, ws, onPress }: { m: Metric; d: MetricData; no
 }
 
 const s = StyleSheet.create({
-  safe:    { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 32 },
-  sub:     { fontFamily: fonts.body, fontSize: 13, color: colors.textDim, marginBottom: 22 },
+  safe:    shape.screen,
+  content: { ...shape.content, paddingTop: 12 },
   empty:   { alignItems: 'center', gap: 14, paddingVertical: 60 },
-  emptyText: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
-  group:   { marginBottom: 22 },
-  gh:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
-  ghLeft:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  gdot:    { width: 9, height: 9, borderRadius: 3 },
-  gtitle:  { fontFamily: fonts.body, fontSize: 17, fontWeight: '600', color: colors.textPrimary },
-  gnote:   { fontFamily: fonts.body, fontSize: 11, color: colors.textFaint },
-  grid:    { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, justifyContent: 'space-between' },
-  card:    { width: '48.5%', minHeight: 128, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault,
-             borderRadius: 16, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10 },
+  emptyText: { ...font.support, textAlign: 'center' },
+  group:   { gap: 12 },
+  grid:    { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' },
+  card:    { ...shape.card, width: '48.5%', minHeight: 128, padding: 14 },
   wide:    { width: '100%', minHeight: 0 },
-  lbl:     { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', letterSpacing: 0.6, textTransform: 'uppercase' },
-  val:     { fontFamily: fonts.mono, fontSize: 26, fontWeight: '600', color: colors.textPrimary, marginTop: 6 },
-  unit:    { fontFamily: fonts.body, fontSize: 12, fontWeight: '500', color: colors.textMuted },
-  meta:    { fontFamily: fonts.body, fontSize: 11, color: colors.textFaint, marginTop: 4 },
+  top:     { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  lbl:     { ...font.caption, flexShrink: 1, fontWeight: '600' },
+  val:     { ...font.number, marginTop: 6 },
+  sub:     font.caption,
+  meta:    { ...font.caption, marginTop: 4 },
   spark:   { marginTop: 'auto', paddingTop: 8 },
   stages:  { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 10 },
   legend:  { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  legendDot:  { width: 7, height: 7, borderRadius: 2 },
-  legendText: { fontFamily: fonts.body, fontSize: 10, color: colors.textFaint },
+  legendDot:  { width: 8, height: 8, borderRadius: 2 },
+  legendText: font.caption,
 })
