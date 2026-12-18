@@ -39,8 +39,8 @@ export function RouteMap({ runId, route, color, width, height, radius = 10, line
             <Path d={f.d} fill="none" stroke={color} strokeWidth={line} strokeLinecap="round" strokeLinejoin="round" />
             {detail && (  // the finish is smaller and on top: both show when a run ends where it began
               <>
-                <Circle cx={f.ends[0][0]} cy={f.ends[0][1]} r={8} fill={palette.card} stroke={palette.ink} strokeWidth={2} />
-                <Circle cx={f.ends[1][0]} cy={f.ends[1][1]} r={5} fill={palette.ink} />
+                <Circle cx={f.ends[0][0]} cy={f.ends[0][1]} r={8.5} fill={palette.routeStart} stroke={palette.card} strokeWidth={2.5} />
+                <Circle cx={f.ends[1][0]} cy={f.ends[1][1]} r={5} fill={palette.routeEnd} stroke={palette.card} strokeWidth={2.5} />
               </>
             )}
           </Svg>

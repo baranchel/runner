@@ -24,6 +24,8 @@ export const palette = {
   goldText:        '#9A7400',
   danger:          '#D70015',
   success:         '#1F7A36',
+  routeStart:      '#1F7A36',
+  routeEnd:        '#D70015',
 } as const
 
 const num = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] }   // digits keep their width, so numbers don't jump
@@ -58,6 +60,8 @@ export const runText = { distance: palette.ink, time: palette.ink, pace: '#AD500
 
 // Heatmap: no run, then four steps of distance. White text from step 3 on.
 export const heatColors = [palette.fill, palette.runningPale, palette.runningSoft, palette.runningStrong, palette.runningDeep] as const
+// Pace on the live map, slow → fast: one hue, only darker, so colour-blind users can read it. No green or red: those are start and end.
+export const paceColors = ['#6DB3EE', '#4596E0', '#2679CB', '#175AA6', '#0B3A7E'] as const
 
 // oklch(0.66 0.17 hue) → hex. React Native can't read oklch().
 export function runTypeColor(hue: number): string {

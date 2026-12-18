@@ -66,10 +66,17 @@ public class RouteMapModule: Module {
     }
 
     View(LiveMapView.self) {
+      Events("onPick")
       Prop("points") { (view: LiveMapView, points: [Double]) in view.points = points }
-      Prop("color") { (view: LiveMapView, color: UIColor) in view.color = color }
+      Prop("pieces") { (view: LiveMapView, pieces: [[Double]]) in view.pieces = pieces }
+      Prop("colors") { (view: LiveMapView, colors: [UIColor]) in view.colors = colors }
+      Prop("marks") { (view: LiveMapView, marks: [Double]) in view.marks = marks }
+      Prop("startColor") { (view: LiveMapView, color: UIColor) in view.startColor = color }
+      Prop("endColor") { (view: LiveMapView, color: UIColor) in view.endColor = color }
+      Prop("satellite") { (view: LiveMapView, on: Bool) in view.satellite = on }
       OnViewDidUpdateProps { (view: LiveMapView) in view.redraw() }
       AsyncFunction("fit") { (view: LiveMapView) in view.fit(animated: true) }
+      AsyncFunction("moveDot") { (view: LiveMapView, at: [Double]) in view.moveDot(at) }
     }
   }
 }
