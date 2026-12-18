@@ -8,8 +8,9 @@ import { names, type Person } from '../../src/friends/friends'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRunStore } from '../../src/store/useRunStore'
-import { useUnits, useZoneStarts } from '../../src/store/useProfileStore'
+import { useUnits } from '../../src/store/useProfileStore'
 import { useTypeMap } from '../../src/store/useRunTypeStore'
+import { useRunSource, useSourceStarts } from '../../src/run/RunSource'
 import { displayName } from '../../src/shoes/shoes'
 import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
@@ -146,7 +147,7 @@ const NO_STRIDE: [string, string] = ['No stride data',
 function StatGrid({ run, unit }: { run: Run; unit: DistUnit }) {
   const { temp } = useUnits()
   const paceRange = getPaceRange(splitsIn(run, unit), unit)
-  const zone = computePrimaryZone(run.hrHist, useZoneStarts())
+  const zone = computePrimaryZone(run.hrHist, useSourceStarts())
   const cards: StatCardProps[] = [
     {
       icon: ICONS.pace, label: 'PACE RANGE',
@@ -202,6 +203,7 @@ function SectionTitle({ title, link, onPress }: { title: string; link?: string; 
 
 function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: string; unit: DistUnit; onHrY: (y: number) => void }) {
   const router = useRouter()
+  const { base } = useRunSource()
   const avgPace = run.timeSec / run.distanceKm
 
   // pace bars follow the intervals (segments) when available, else the km splits
@@ -229,8 +231,8 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
         </View>
       </View>
       {run.hrCurve && (  // no HR recorded → no HR section (never a fake line)
-        <TouchableOpacity activeOpacity={0.7} onLayout={e => onHrY(e.nativeEvent.layout.y)} onPress={() => router.push(`/run/${run.id}/zones`)}>
-          <SectionTitle title="Heart rate" link="Zones" onPress={() => router.push(`/run/${run.id}/zones`)} />
+        <TouchableOpacity activeOpacity={0.7} onLayout={e => onHrY(e.nativeEvent.layout.y)} onPress={() => router.push(`${base}/${run.id}/zones`)}>
+          <SectionTitle title="Heart rate" link="Zones" onPress={() => router.push(`${base}/${run.id}/zones`)} />
           <View style={ch.card}>
             <HrRangeBarsChart
               bars={run.hrCurve}
@@ -247,7 +249,7 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
 // Only when the effective sub-type (saved ?? detected) has target paces and the run has Watch steps to compare against.
 
 function TargetSection({ run }: { run: Run }) {
-  const eff = useEffectiveSubTypes()
+  const { eff } = useRunSource()
   const { dist } = useUnits()
   const rows = targetVsActual(eff[run.id] ?? null, run.segments, dist)
   if (rows.length === 0) return null
@@ -274,10 +276,11 @@ function TargetSection({ run }: { run: Run }) {
 
 function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string; unit: DistUnit }) {
   const router = useRouter()
+  const { base } = useRunSource()
   if (!run.segments) return null
   return (
-    <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/segments`)}>
-      <SectionTitle title="Structure" link="See all" onPress={() => router.push(`/run/${run.id}/segments`)} />
+    <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`${base}/${run.id}/segments`)}>
+      <SectionTitle title="Structure" link="See all" onPress={() => router.push(`${base}/${run.id}/segments`)} />
       <SegmentsTable run={run} typeColor={typeColor} unit={unit} limit={5} />
     </TouchableOpacity>
   )
@@ -463,19 +466,17 @@ export default function RunDetail() {
   const insets = useSafeAreaInsets()
   const [editing, setEditing] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const run = useRunStore(s => s.runs.find(r => r.id === id))
-  const eff = useEffectiveSubTypes()
+  const { runs, typeMap, shoes, eff, readOnly, base } = useRunSource()  // RA-49: a trainee's run is read-only
+  const run = runs.find(r => r.id === id)
   const editRun = useRunStore(s => s.editRun)
   const setType = useRunStore(s => s.setType)
   const setShoe = useRunStore(s => s.setShoe)
-  const shoes = useShoeStore(s => s.shoes)
-  const typeMap = useTypeMap()
-  const runs = useRunStore(s => s.runs)
   const units = useUnits()
   const facts = useMemo(() => (run ? runInsights(run, runs, typeMap, units.dist, units.temp) : []), [run, runs, typeMap, units.dist, units.temp])
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const hrY = useRef(0)
-  const won = useAchievements().byRun[id] ?? []  // RA-37
+  const achievements = useAchievements()
+  const won = readOnly ? [] : achievements.byRun[id] ?? []  // RA-37: the user's own badges only
   const jumped = useRef(false)
 
   if (!run) {
@@ -492,7 +493,7 @@ export default function RunDetail() {
 
   // RA-8: pick a shoe; then offer it as this type's default (not if it already is, or the run has no type)
   const chooseShoe = () => {
-    const list = activeShoes(shoes)
+    const list = activeShoes(useShoeStore.getState().shoes)
     pick('Shoe', ['No shoe', ...list.map(x => (x.id === run.shoeId ? `✓ ${displayName(x)}` : displayName(x)))], i => {
       const picked = i === 0 ? null : list[i - 1]
       if ((picked?.id ?? null) === (run.shoeId ?? null)) return
@@ -515,25 +516,28 @@ export default function RunDetail() {
             <TouchableOpacity
               style={[s.typePill, { backgroundColor: typeColor + '40' }]}
               activeOpacity={0.7}
+              disabled={readOnly}
               onPress={() => pickRunType('Run type', run.needsType ? undefined : run.typeId, typeId => setType([run.id], typeId))}
             >
               <View style={[s.typeDot, { backgroundColor: typeColor }]} />
-              <Text style={[s.typePillText, { color: typeColor }]}>{type?.name ?? 'Unclassified'} ▾</Text>
+              <Text style={[s.typePillText, { color: typeColor }]}>{type?.name ?? 'Unclassified'}{readOnly ? '' : ' ▾'}</Text>
             </TouchableOpacity>
             {/* RA-42: saved or detected sub-type; tap to confirm / edit */}
-            {run.typeId && (
-              <TouchableOpacity style={s.subPill} activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
-                <Text style={s.subPillText} numberOfLines={1}>{label(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'} ▾</Text>
+            {run.typeId && (!readOnly || label(eff[run.id] ?? null, units.dist)) && (
+              <TouchableOpacity style={s.subPill} activeOpacity={0.7} disabled={readOnly} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
+                <Text style={s.subPillText} numberOfLines={1}>{label(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'}{readOnly ? '' : ' ▾'}</Text>
               </TouchableOpacity>
             )}
             <Text style={s.kicker}>{fmtDateFull(run.date).toUpperCase()}</Text>
           </View>
-          <TouchableOpacity style={s.shoePill} activeOpacity={0.7} onPress={chooseShoe}>
-            <Text style={s.shoePillText}>Shoe: {shoe ? displayName(shoe) : 'none'} ▾</Text>
-          </TouchableOpacity>
+          {(!readOnly || shoe) && (
+            <TouchableOpacity style={s.shoePill} activeOpacity={0.7} disabled={readOnly} onPress={chooseShoe}>
+              <Text style={s.shoePillText}>Shoe: {shoe ? displayName(shoe) : 'none'}{readOnly ? '' : ' ▾'}</Text>
+            </TouchableOpacity>
+          )}
           <Text style={s.title}>{run.name}</Text>
           <Text style={s.source}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
-          <KudosLine id={run.id} />
+          {!readOnly && <KudosLine id={run.id} />}
         </View>
 
         {/* summary */}
@@ -546,9 +550,9 @@ export default function RunDetail() {
               style={i === 0 ? [s.lime, s.factRow] : [s.factPlain, s.factRow]}
               activeOpacity={0.7}
               onPress={() =>
-                f.link.to === 'run' ? router.push(`/run/${f.link.id}`)
+                f.link.to === 'run' ? router.push(`${base}/${f.link.id}`)
                 : f.link.to === 'hrChart' ? scroll.current?.scrollTo({ y: hrY.current - 12, animated: true })
-                : router.push(`/run/${run.id}/${f.link.to}`)}
+                : router.push(`${base}/${run.id}/${f.link.to}`)}
             >
               <Text style={i === 0 ? s.limeText : s.factText}>{f.text}</Text>
               <Text style={[i === 0 ? s.limeText : s.factText, { flexShrink: 0 }]}>›</Text>
@@ -583,8 +587,8 @@ export default function RunDetail() {
         )}
 
         {/* splits — tap to open the full splits screen */}
-        <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`/run/${run.id}/splits`)}>
-          <SectionTitle title="Splits" link="See all" onPress={() => router.push(`/run/${run.id}/splits`)} />
+        <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`${base}/${run.id}/splits`)}>
+          <SectionTitle title="Splits" link="See all" onPress={() => router.push(`${base}/${run.id}/splits`)} />
           <SplitsTable run={run} unit={units.dist} limit={5} />
         </TouchableOpacity>
 
@@ -605,17 +609,17 @@ export default function RunDetail() {
         <Text style={s.backFabIcon}>‹</Text>
       </TouchableOpacity>
 
-      {/* top-right floating actions: compare with another run, edit bad HealthKit readings */}
-      <View style={[s.fabRow, { top: insets.top + 12 }]}>
+      {/* top-right floating actions: compare with another run, edit bad HealthKit readings (own runs only) */}
+      {!readOnly && <View style={[s.fabRow, { top: insets.top + 12 }]}>
         <TouchableOpacity onPress={() => setSheetOpen(true)} style={[s.backFab, s.fabInRow]} activeOpacity={0.7}>
           <Image source={require('../../assets/compare.png')} style={s.compareFabIcon} />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setEditing(true)} style={[s.backFab, s.fabInRow, s.editFab]} activeOpacity={0.7}>
           <Text style={s.editFabText}>Edit</Text>
         </TouchableOpacity>
-      </View>
+      </View>}
 
-      <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />
+      {!readOnly && <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />}
 
       {editing && (
         <EditRunModal

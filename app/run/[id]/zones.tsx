@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useRunStore } from '../../../src/store/useRunStore'
-import { useZoneStarts } from '../../../src/store/useProfileStore'
+import { useRunSource, useSourceStarts } from '../../../src/run/RunSource'
 import { fmtMMSS } from '../../../src/utils/format'
 import { colors, fonts, spacing, zoneColor } from '../../../src/utils/tokens'
 import { ZONE_NAMES, zoneRangeLabel, zoneTimes } from '../../../src/utils/zones'
@@ -14,8 +13,8 @@ export default function ZonesScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const [trackW, setTrackW] = useState(0)
-  const run = useRunStore(s => s.runs.find(r => r.id === id))
-  const starts = useZoneStarts()
+  const run = useRunSource().runs.find(r => r.id === id)  // RA-49: own or a trainee's
+  const starts = useSourceStarts()  // the owner's zone starts
 
   if (!run) {
     return (

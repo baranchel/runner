@@ -1,8 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useAchievements } from '../achievements/useAchievements'
-import { useTypeMap } from '../store/useRunTypeStore'
-import { useEffectiveSubTypes } from '../subtypes/useSubTypes'
+import { useRunSource } from '../run/RunSource'
 import { label } from '../subtypes/subtypes'
 import type { Run } from '../types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../utils/format'
@@ -11,33 +10,35 @@ import { Badge, placeColor } from './Badge'
 
 // Run row from the Strides Figma: type tile · name / date · type / distance · time · pace · achievements slot
 // checked: undefined = normal row; true/false = selection mode (shows a check circle)
-export function RunCard({ run, unit, checked, onPress, disabled, extra }: {
+export function RunCard({ run, unit, checked, onPress, disabled, extra, isNew }: {
   run: Run
   unit: 'km' | 'mi'
   checked?: boolean
   onPress?: () => void
   disabled?: boolean
   extra?: string | null   // RA-35: matched metric the row doesn't show, e.g. "avg HR 152"
+  isNew?: boolean         // RA-49: a trainee's run the coach hasn't seen (lime dot)
 }) {
   const router = useRouter()
-  const typeMap = useTypeMap()
+  const { typeMap, eff, readOnly, base } = useRunSource()  // RA-49: own run or a trainee's
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
-  const sub = label(useEffectiveSubTypes()[run.id] ?? null, unit)  // RA-42
-  const won = useAchievements().byRun[run.id] ?? []  // RA-37: best first
+  const sub = label(eff[run.id] ?? null, unit)  // RA-42
+  const achievements = useAchievements()
+  const won = readOnly ? [] : achievements.byRun[run.id] ?? []  // RA-37: best first; the user's own badges only
 
   return (
     <TouchableOpacity
       style={[s.card, checked && s.cardChecked, disabled && { opacity: 0.35 }]}
       activeOpacity={0.7}
       disabled={disabled}
-      onPress={onPress ?? (() => router.push(`/run/${run.id}`))}
+      onPress={onPress ?? (() => router.push(`${base}/${run.id}`))}
     >
       <View style={[s.tile, { backgroundColor: typeColor + '40' }]}>
         <View style={[s.dot, { backgroundColor: typeColor }]} />
       </View>
       <View style={s.center}>
-        <Text style={s.name} numberOfLines={1}>{run.name}</Text>
+        <Text style={s.name} numberOfLines={1}>{isNew && <Text style={{ color: colors.lime }}>● </Text>}{run.name}</Text>
         <Text style={s.sub} numberOfLines={1}>{fmtDate(run.date)} · {type?.name ?? 'Unclassified'}{sub ? ` · ${sub}` : ''}</Text>
         <Text style={s.meta}>
           {fmtDistance(run.distanceKm, unit)}  ·  {fmtDuration(run.timeSec)}  ·  {fmtPace(run.timeSec / run.distanceKm, unit)}
