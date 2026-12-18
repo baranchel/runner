@@ -25,7 +25,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
   - Sub-types show one row per block and are not cut (`labelRows()`); only the filter chips above All runs stay on one line.
 - **Checks:** `npx tsc --noEmit` and all `*.check.ts` pass. Bar saw the tables and units on his phone ("looks better"). One row per block came after that; he hasn't reported on it.
 - **Next steps:**
-  1. Live map on the run screen (below), on its own branch.
+  1. Live map on the run screen: built on `feature/live-map`, needs build 1.4.0 and the phone check (below).
   2. The "Phone check" lines below were not all reported on by Bar: ask if something looks wrong. JS fixes go out with `eas update --branch preview --environment preview --message "…"`.
 - **Waiting for Bar's decision:** the same person listed twice as coach / trainee and friend ("Open bug" under Open tasks). Proposed: one row per person with both roles, and a trainee's runs only under Trainees.
 - **Small left-over:** Edit run still says "Time must be m:ss or h:mm:ss" (`app/run/[id].tsx`); the sub-type editor says min:sec.
@@ -47,16 +47,14 @@ Spec `docs/superpowers/specs/2026-12-18-design-refresh-design.md` (approved), Ph
 - **Phone check:** the Health question appears; maps fill in for old runs; the line follows the streets; a treadmill run shows the runner symbol; long names; select mode; Flight mode (line on a plain background); a trainee's list.
 - **Speed (2026-12-18):** Bar: opening Runs was slow. Saved maps show at once, shorter list windows, only changed runs are reloaded and redrawn, hidden tab sides are built on demand. `expo-file-system` is pinned to the version in the 1.3.0 build, so that updates match it. Not measured on a phone; look at the first switch to Progress, Insights and Trainees.
 
-### Next task: live map on the run screen (Bar, 2026-12-18) — own session, own branch
+### Live map on the run screen — `feature/live-map` (2026-12-18)
 
-The design refresh is merged, so this can start. Suggested branch: `feature/live-map` from `main`.
-- **What Bar asked for:** "the real live map, in the run's screen": an Apple Maps view of the run's route that can be zoomed and moved, instead of a still picture.
-- **Proposed in chat, confirm the design with Bar first:** open it full screen, start and finish markers; km markers or the route coloured by pace maybe later.
-- **Run rows keep the still map picture** (a live map per row would make the list slow).
-- **Builds on the run row work:** route reading and maths in `src/routes/`, map pictures in `modules/route-map/`. Check their state first.
-- **No live location permission:** the route comes from the finished run in Apple Health (workout route access).
-- **Privacy:** routes stay on the phone. Friends and coaches don't see them; the Friends "Map" switch is on by default, so ask every user again before any route is shared.
-- **Needs native code:** raise `version` in `app.json`, then a new EAS build.
+Spec `docs/superpowers/specs/2026-12-18-live-map-design.md` (approved), plan `docs/superpowers/plans/2026-12-18-live-map.md`, design in `architecture.md` → Routes.
+- **Decisions (Bar):** it looks like Apple Maps with the route drawn on it; map card near the top of the run screen, above Distance; tap = live map in full screen; place name = city and country, the area when several cities were crossed. Later: km markers, route coloured by pace, satellite view, place names in run rows or Search.
+- **State:** code done; `npx tsc --noEmit`, the self-checks and the iOS bundle pass. The Swift code can't be compiled on Windows: the EAS build is its first real check.
+- **Bar must do:** `eas build --profile preview --platform ios` (version **1.4.0**). From then on `eas update` only reaches phones with 1.4.0, so friends need the new build too. No Supabase migration.
+- **Phone check:** plan Task 7 Step 2.
+- **Privacy:** 5 route points per run go to Apple for the place name: check the privacy policy and App Store labels at the release (RA-33). Routes and places are never shared; the Friends "Map" switch is on by default, so ask every user again before any route is shared.
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 
