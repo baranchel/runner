@@ -27,12 +27,20 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
 | **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; TestFlight steps in "Done: Preview build" below | High |
 | **RA-12 Linked apps** (Strava, Garmin…) | OAuth per service, backend for token secrets, cross-source import + dedupe | Very high |
-| **RA-48 Friends & Coaches, the rest** (first version: see below) | Coach requests + coach code typed by the trainee (RA-49, RA-50), comments (need Apple's report / block rules, RA-52), compare with a friend (RA-53), coach sets goals (RA-54, builds on RA-23 targets), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
+| **RA-48 Friends & Coaches, the rest** (first version: see below; **coach requests + trainee view (RA-49 part) in progress on `feature/coach`**, not committed) | Coach code typed by the trainee (RA-50, on hold), comments (need Apple's report / block rules, RA-52), compare with a friend (RA-53), coach sets goals (RA-54, builds on RA-23 targets), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
 | **Phase 3** | Android (Health Connect) + GPS route map | Very high |
 
 Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low); shoes follow-ups listed below (Low); Search chip counts ignore the type filter (Low); `src/utils/compare.check.ts` can't run under plain node, extension-less import (Trivial).
 
 Jira statuses synced 2026-12-13 (Bar approved): RA-1, 3, 15, 16, 18, 21, 22, 25, 36, 42, 43, 45 → Done; RA-19, 30, 32 → Done with a "merged / dropped" comment (the workflow has no Won't Do). RA-21's zone rename is the only left-over (no ticket). Drafts still waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
+
+### Current task: RA-49 Coach — `feature/coach`
+
+Spec `docs/superpowers/specs/2026-12-18-coach-design.md` (see "Changes while planning", points 1–10), plan `docs/superpowers/plans/2026-12-18-coach.md`, design in `architecture.md` → Coach.
+- **Decisions (Bar, 2026-12-18):** the coach sends the request, the user approves or declines (like a friend request); no coach code for now, who may coach is Bar's open question (anyone can coach meanwhile); a Trainees side on the Runs tab (Mine | Friends | Trainees) for up to ~100 trainees; trainees' runs stay out of the Friends feed; a trainee page with Last 30 days, This week, 8-week bars and the runs; a new coach sees all past runs (from `runs_from`); a trainee's run = the user's own run screen, read-only.
+- **State:** implemented with subagents and matches a scratch copy tested while planning. `npx tsc --noEmit`, the iOS bundle and the self-checks pass; `supabase/tests/coach.sql` and `friends.sql` pass on a local pglite, including leaks planted on purpose. Opus review: no critical or important issues, 5 minor ones fixed. Migration run on Supabase 2026-12-18 (checked: table, functions, new `find_user`). Bar tested on his phone 2026-12-18: works. After that (Bar): swipe a row left to remove, like My shoes, on the Trainees list, Your coach and Your friends (`src/components/SwipeToRemove.tsx`, shared with My shoes; the coach row's Remove button went); tsc + bundle pass, not yet on the phone. **NOT committed.** Still open: the two-phone test with a friend (plan Task 8 Step 3, items 6–7).
+- **Bar must do:** (1) run `supabase/migrations/2026-12-18-coach.sql` in the SQL Editor **before** opening the new code; (2) run `supabase/tests/coach.sql` and `friends.sql` (no error = passed); (3) `eas update --branch preview --environment preview`; (4) device test with two accounts = plan Task 8 Step 3; (5) OK the commit split (plan Task 8 Step 4), then Claude commits.
+- **Open:** Jira rewrite draft for RA-49 / RA-50 / RA-51 (coach code on hold, the coach sends the request) waits for Bar's OK before it goes into the tickets. RA-54 coach targets is a later spec.
 
 ### Done: RA-48 Friends, first version — `feature/friends` (merged 2026-12-18)
 

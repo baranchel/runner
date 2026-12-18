@@ -1,6 +1,6 @@
 # RA-49 / RA-51 / RA-52 Coach (first version) — design
 
-Date: 2026-12-18 · Branch: `feature/coach` · Status: waiting for Bar's review · Builds on `2026-12-16-friends-design.md`
+Date: 2026-12-18 · Branch: `feature/coach` · Status: approved; implemented, waiting for Bar's device test · Builds on `2026-12-16-friends-design.md`
 
 A coach follows their trainees' training: every trainee's runs, a page per trainee and each run exactly as the trainee sees it. Covers the coach parts of RA-49 (requests), RA-51 (what a coach sees) and RA-52 (where a coach sees it).
 
@@ -111,6 +111,21 @@ JavaScript and SQL only. No new package and no new build.
 - `supabase/tests/coach.sql` (three test users, rolled back): a stranger and a waiting request get nothing; only the trainee can approve; the coach gets every run from `runs_from` on with edits applied, calories and weather; the trainee gets nothing of the coach; a removed link stops access; a friend who isn't a coach gets only their shared fields; direct reads of `coachings` and of others' `runs` return nothing. `supabase/tests/friends.sql` keeps passing.
 - `npx tsc --noEmit` clean; all existing self-checks pass.
 - **On the phone, with two accounts:** request, cancel, decline, approve; segment, search, dots; trainee page numbers vs the trainee's own Dashboard; a trainee's run vs the same run on the trainee's phone (zones, insights, edits, miles on one side); read-only (no edit paths); remove from both sides; own runs unchanged.
+
+## Changes while planning (2026-12-18)
+
+Bar to confirm in the review. The code follows these; the text above is the first draft.
+
+1. One function `coach_home(week_from)` gives trainees, coach requests both ways and coaches. `friends_home()` stays untouched, so the Friends checks keep passing as they are.
+2. Lime dots: per trainee the phone remembers the newest run start the coach has seen on their page (`seen`). A run is "new" when it started after that; opening the page counts as seeing them. A phone that never opened a trainee's page shows the dot on the trainee's row but no dots on their runs.
+3. `seen` is kept in the `sync_state` table (`getMeta` / `setMeta`), wiped when another user signs in. It holds only dates.
+4. Your coach: no separate page. The row on the Friends screen says what a coach sees and has **Remove**.
+5. The trainee page cards are simple versions, not the Dashboard's full cards (those read the user's own stores). The 8-week bars are drawn like the Dashboard's week bars (Views), not with `Chart`.
+6. Removing a trainee or a coach goes through one function, `remove_coaching(coach, trainee)`, with both ids, because two people can coach each other.
+7. `trainee_week` also sends `lastDay` (the run's own date) and "Last run today / yesterday" uses it, so a run just after midnight isn't called "yesterday" (`lastAt` is UTC and stays for sorting and dots).
+8. A trainee's sub-types (`eff`) are worked out once when the data loads (`fromServer`), not per screen.
+9. Removing a trainee also drops their runs from memory (`useCoachStore.drop`).
+10. Searching someone who sent you a friend request still shows the card, so the Coach button is there.
 
 ## Before the public release (RA-33)
 
