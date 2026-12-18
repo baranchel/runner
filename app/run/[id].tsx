@@ -23,7 +23,7 @@ import type { PaceBar, PaceKind } from '../../src/components/Chart'
 import { SplitsTable } from '../../src/components/SplitsTable'
 import { SegmentsTable } from '../../src/components/SegmentsTable'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
-import { key, label, targetVsActual } from '../../src/subtypes/subtypes'
+import { key, label, labelRows, targetVsActual } from '../../src/subtypes/subtypes'
 import { shownPace, shownStep } from '../../src/utils/step'
 import { distIn, parseDist, splitsIn, type DistUnit } from '../../src/utils/units'
 import { runInsights } from '../../src/runinsights/index'
@@ -163,7 +163,7 @@ function StatGrid({ run, unit }: { run: Run; unit: DistUnit }) {
     {
       icon: 'heart', label: 'Primary zone',
       value: zone ? `Zone ${zone.zone}` : '—',
-      sub: zone ? `${zone.name} · ${Math.round(zone.timeSec / 60)}m` : undefined,
+      sub: zone ? `${zone.name} · ${Math.round(zone.timeSec / 60)} min` : undefined,
     },
   ]
   // RA-43: no value → the card stays, says "No data" and explains why on tap
@@ -244,7 +244,7 @@ function TargetSection({ run }: { run: Run }) {
         {/* 311 pt inside the card: the step takes 1.4 of 3.4 (128 pt), a pace 91 pt for "12:34/mi" (61 pt) */}
         {rows.map(r => (
           <View key={r.n} style={s.targetRow}>
-            <Text style={[s.targetCell, s.targetStep]} numberOfLines={1}>{r.name ? `${r.n} · ${r.name}` : r.n}</Text>
+            <Text style={[s.targetCell, s.targetStep]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{r.name ? `${r.n} · ${r.name}` : r.n}</Text>
             <Text style={s.targetCell} numberOfLines={1}>{fmtPace(r.target, dist)}</Text>
             <Text style={s.targetCell} numberOfLines={1}>{fmtPace(r.actual, dist)}</Text>
           </View>
@@ -516,7 +516,7 @@ export default function RunDetail() {
             {/* RA-42: saved or detected sub-type; tap to confirm / edit */}
             {run.typeId && (!readOnly || label(eff[run.id] ?? null, units.dist)) && (
               <TouchableOpacity style={[s.pill, s.pillWhite, { flexShrink: 1 }]} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6 }} disabled={readOnly} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
-                <Text style={[s.pillText, { flexShrink: 1 }]} numberOfLines={1}>{label(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'}</Text>
+                <Text style={[s.pillText, { flexShrink: 1 }]}>{labelRows(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'}</Text>
                 {!readOnly && <Icon name="chevron.down" size={10} color={palette.ink} weight="semibold" />}
               </TouchableOpacity>
             )}
@@ -625,7 +625,7 @@ const s = StyleSheet.create({
 
   header:   { gap: 8 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  pill:      { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, borderRadius: 16 },
+  pill:      { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16 },  // a sub-type has a row per block
   pillWhite: { backgroundColor: palette.card, maxWidth: '100%' },
   pillText:  { ...font.caption, fontWeight: '600', color: palette.ink },
   typeDot:   { width: 8, height: 8, borderRadius: 4 },
@@ -644,9 +644,9 @@ const s = StyleSheet.create({
   chartCard:    { ...shape.card, padding: 0, overflow: 'hidden' },
   targetCard:   { ...shape.card, gap: 8 },
   targetRow:    { flexDirection: 'row', justifyContent: 'space-between' },
-  targetHead:   { ...font.caption, flex: 1 },
-  targetCell:   { ...font.support, flex: 1, color: palette.ink },
-  targetStep:   { flex: 1.4 },  // "12 · 3′20″" needs more room than a pace
+  targetHead:   { ...font.caption, flex: 1, textAlign: 'center' },
+  targetCell:   { ...font.support, flex: 1, color: palette.ink, textAlign: 'center' },
+  targetStep:   { flex: 1.4, textAlign: 'left' },  // "12 · 3:20 minutes" needs more room than a pace
 
   notFound: { ...font.support, textAlign: 'center', marginTop: 40 },
 })

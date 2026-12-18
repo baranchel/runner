@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router'
 import { useAchievements } from '../achievements/useAchievements'
 import { useRoute } from '../routes/useRoute'
 import { useRunSource } from '../run/RunSource'
-import { label } from '../subtypes/subtypes'
+import { labelRows } from '../subtypes/subtypes'
 import { clock } from '../targets/words'
 import type { Run } from '../types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../utils/format'
@@ -37,7 +37,7 @@ export const RunCard = memo(function RunCard({ run, unit, checked, onPress, disa
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : palette.inkQuaternary
   const typeName = type?.name ?? 'Unclassified'
-  const sub = label(eff[run.id] ?? null, unit)  // RA-42
+  const sub = labelRows(eff[run.id] ?? null, unit)  // RA-42
   const achievements = useAchievements()
   const won = readOnly ? [] : achievements.byRun[run.id] ?? []  // RA-37: best first; the user's own badges only
   const stats = (time: string) => [fmtDistance(run.distanceKm, unit), time, ...(run.distanceKm > 0 ? [fmtPace(run.timeSec / run.distanceKm, unit)] : [])]
@@ -67,7 +67,7 @@ export const RunCard = memo(function RunCard({ run, unit, checked, onPress, disa
           <Text style={[font.caption, s.date, quiet]}>{fmtDate(run.date)}</Text>
         </View>
         <Text style={font.bodyStrong} numberOfLines={1}>{isNew && <Text style={{ color: palette.running }}>● </Text>}{run.name}</Text>
-        {sub && <Text style={[font.caption, quiet]} numberOfLines={1}>{sub}</Text>}
+        {sub && <Text style={[font.caption, quiet]}>{sub}</Text>}
         <View style={[s.row, s.last]}>
           {/* larger text gets a second line, or the pace at the end would be cut off */}
           <Text style={s.stats} numberOfLines={fontScale > 1.15 ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{stats(clock(run.timeSec)).join('   ')}</Text>

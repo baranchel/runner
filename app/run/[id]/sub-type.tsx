@@ -10,7 +10,7 @@ import { Segmented } from '../../../src/components/Segmented'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
 import {
-  EFFORTS, EFFORT_LABEL, NONE, PRESETS, inUse, key, label, repsSub, roundKm, singleSub, subProblem, tabFor,
+  EFFORTS, EFFORT_LABEL, NONE, PRESETS, inUse, key, labelRows, repsSub, roundKm, singleSub, subProblem, tabFor,
   type Amount, type Tab,
 } from '../../../src/subtypes/subtypes'
 import type { Effort, PlannedDist, SubStep, SubType } from '../../../src/types'
@@ -47,7 +47,7 @@ const parseAmt = (f: AmtField): (Amount & { planned?: PlannedDist }) | null => {
 // paces are typed per the user's unit, stored per km
 const MI = 1.609344
 const paceToKm = (sec: number, u: DistUnit) => (u === 'mi' ? Math.round(sec / MI) : sec)
-// '' = no target; unparsable → -1 so subProblem() shows "Pace must be m:ss"
+// '' = no target; unparsable → -1 so subProblem() shows "Pace must be min:sec"
 const parseOpt = (t: string, u: DistUnit) => { if (!t.trim()) return undefined; const p = parseMMSS(t); return p == null ? -1 : paceToKm(p, u) }
 // recovery: bare seconds ("90") or m:ss; '' = none, unparsable → null
 const parseRec = (t: string) => (t.trim() ? (/^\d+$/.test(t.trim()) ? Number(t) : parseMMSS(t)) : undefined)
@@ -121,7 +121,7 @@ export default function SubTypeSheet() {
     return fromBuilder(builder, u)
   })()
   const recBad = tab === 'reps' && parseRec(reps.rec) === null
-  const problem = recBad ? 'Recovery must be seconds or m:ss' : result ? subProblem(result) : 'Fill in a distance or a time'
+  const problem = recBad ? 'Recovery must be seconds or min:sec' : result ? subProblem(result) : 'Fill in a distance or a time'
   const save = (sub: SubType) => { setSubType(run.id, sub); router.back() }
 
   const editStep = (bi: number, si: number, patch: Partial<FStep>) =>
@@ -204,7 +204,7 @@ export default function SubTypeSheet() {
         )}
 
         <Text style={s.dim}>Label</Text>
-        <Text style={s.preview}>{(!problem && label(result, u)) || '—'}</Text>
+        <Text style={s.preview}>{(!problem && labelRows(result, u)) || '—'}</Text>
       </ScrollView>
     </View>
   )
@@ -217,7 +217,7 @@ function Chips({ title, subs, u, onPick }: { title: string; subs: SubType[]; u: 
       <View style={s.chips}>
         {subs.map(sub => (
           <TouchableOpacity key={key(sub)} style={s.chip} hitSlop={{ top: 6, bottom: 6 }} onPress={() => onPick(sub)}>
-            <Text style={s.chipText}>{label(sub, u)}</Text>
+            <Text style={s.chipText}>{labelRows(sub, u)}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -265,7 +265,7 @@ function AmtInput({ f, onChange }: { f: AmtField; onChange: (f: AmtField) => voi
       />
       {(['m', 'km', 'mi', 'time'] as Unit[]).map(u => (
         <TouchableOpacity key={u} onPress={() => onChange(switchUnit(f, u))} hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }}>
-          <Text style={[s.unit, f.unit === u && s.unitOn]}>{u === 'time' ? 'm:ss' : u}</Text>
+          <Text style={[s.unit, f.unit === u && s.unitOn]}>{u === 'time' ? 'min:sec' : u}</Text>
         </TouchableOpacity>
       ))}
     </View>
@@ -278,7 +278,7 @@ const s = StyleSheet.create({
   body:   { paddingHorizontal: 16, paddingTop: 8, gap: 14 },
   dim:    font.caption,
   chips:  { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip:   { minHeight: 32, justifyContent: 'center', backgroundColor: palette.fill, borderRadius: 16, paddingHorizontal: 12 },
+  chip:   { minHeight: 32, paddingVertical: 6, justifyContent: 'center', backgroundColor: palette.fill, borderRadius: 16, paddingHorizontal: 12 },
   chipText: { ...font.caption, color: palette.ink },
   card:   { ...shape.card, gap: 12 },
   field:  { gap: 6 },

@@ -16,7 +16,7 @@ import { useShoeStore } from '../../../src/store/useShoeStore'
 import { useTargets } from '../../../src/store/useTargetStore'
 import { onDashboard } from '../../../src/targets/targets'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
-import { blockLabels, defaultFor, detect, isFartlek, label, subProblem } from '../../../src/subtypes/subtypes'
+import { blockLabels, defaultFor, detect, isFartlek, label, labelRows, subProblem } from '../../../src/subtypes/subtypes'
 import type { Run } from '../../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../../src/utils/stats'
@@ -324,7 +324,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
         <NewRunHead />
         <Text style={font.bodyStrong} numberOfLines={1}>{confirmRun.name}</Text>
         <Text style={font.caption}>Sub-type</Text>
-        <Text style={[font.bodyStrong, s.blocks]}>{label(sub, du)}</Text>
+        <Text style={[font.bodyStrong, s.blocks]}>{labelRows(sub, du)}</Text>
         <View style={s.newRunActions}>
           <View style={s.newRunGroup}>
             <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { setSubType(confirmRun.id, sub); setConfirmId(null) }}>
@@ -378,10 +378,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
             <View style={[s.newRunDot, { backgroundColor: runTypeColor(suggested.hue) }]} />
             <Text style={[font.bodyStrong, { flexShrink: 1 }]} numberOfLines={1}>{suggested.name}</Text>
           </View>
-          {lines.slice(0, 3).map((l, i) => <Text key={i} style={s.block} numberOfLines={1}>{l}</Text>)}
-          {lines.length > 3 && (
-            <Text style={s.block}>+ {lines.length - 3} more block{lines.length - 3 > 1 ? 's' : ''}</Text>
-          )}
+          {lines.map((l, i) => <Text key={i} style={s.block}>{l}</Text>)}
           <Text style={font.caption} numberOfLines={1}>{suggestion.reason}</Text>
         </>
       )}

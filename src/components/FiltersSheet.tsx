@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { fmtTime, NO_FILTERS, parseTime, UNCLASSIFIED, type Range, type RunFilters } from '../runs/filters'
-import { key, label } from '../subtypes/subtypes'
+import { key, labelRows } from '../subtypes/subtypes'
 import type { RunType, SubType } from '../types'
 import { font, palette, shape } from '../utils/tokens'
 import { distIn, parseDist, type DistUnit } from '../utils/units'
@@ -57,7 +57,7 @@ export function FiltersSheet({ visible, filters, types, subs, onChange, onClose 
             <Group title="Sub-type">
               {subs.map(sub => {
                 const k = key(sub)!
-                return <Row key={k} label={label(sub, units.dist) ?? ''} selected={filters.subKeys.includes(k)} left={<Check on={filters.subKeys.includes(k)} />} onPress={() => onChange({ ...filters, subKeys: toggle(filters.subKeys, k) })} />
+                return <Row key={k} label={labelRows(sub, units.dist) ?? ''} selected={filters.subKeys.includes(k)} left={<Check on={filters.subKeys.includes(k)} />} onPress={() => onChange({ ...filters, subKeys: toggle(filters.subKeys, k) })} />
               })}
             </Group>
           )}
