@@ -227,12 +227,11 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
 }
 
 // ─── Target pace (RA-42) ─────────────────────────────────────────────────────
-// Only when the effective sub-type (saved ?? detected) has target paces and the run has Watch steps to compare against.
+// Only when the run's Apple Watch plan has target paces.
 
 function TargetSection({ run }: { run: Run }) {
-  const { eff } = useRunSource()
   const { dist } = useUnits()
-  const rows = targetVsActual(eff[run.id] ?? null, run.segments, dist)
+  const rows = targetVsActual(run.segments, dist)
   if (rows.length === 0) return null
   return (
     <View style={s.block}>

@@ -21,7 +21,7 @@ import { kmToMi, miToKm, type DistUnit } from '../../../src/utils/units'
 type Unit = 'm' | 'km' | 'mi' | 'time'
 type Step0 = { km?: number; sec?: number; planned?: PlannedDist }
 interface AmtField { text: string; unit: Unit; orig?: { step: Step0; text: string; unit: Unit } }  // orig = the saved step + the field it opened as: unchanged → saved as it was
-interface FStep { amt: AmtField; effort: Effort; pace: string }
+interface FStep { amt: AmtField; effort: Effort }
 interface FBlock { reps: string; steps: FStep[] }
 
 // u = the user's distance unit: steps without a planned unit open in it (km mode: m under 1 km, as before)
@@ -44,16 +44,10 @@ const parseAmt = (f: AmtField): (Amount & { planned?: PlannedDist }) | null => {
   // mi → km rounded to 2 decimals (subProblem's limit; same as a Watch mile plan, so the match key agrees)
   return n > 0 ? { km: f.unit === 'm' ? n / 1000 : f.unit === 'mi' ? Math.round(miToKm(n) * 100) / 100 : n, planned: { value: n, unit: f.unit } } : null
 }
-// paces are typed per the user's unit, stored per km
-const MI = 1.609344
-const paceToKm = (sec: number, u: DistUnit) => (u === 'mi' ? Math.round(sec / MI) : sec)
-// '' = no target; unparsable → -1 so subProblem() shows "Pace must be min:sec"
-const parseOpt = (t: string, u: DistUnit) => { if (!t.trim()) return undefined; const p = parseMMSS(t); return p == null ? -1 : paceToKm(p, u) }
 // recovery: bare seconds ("90") or m:ss; '' = none, unparsable → null
 const parseRec = (t: string) => (t.trim() ? (/^\d+$/.test(t.trim()) ? Number(t) : parseMMSS(t)) : undefined)
-const paceText = (s: SubStep | undefined, u: DistUnit) => (s?.paceSec ? fmtMMSS(u === 'mi' ? Math.round(s.paceSec * MI) : s.paceSec) : '')
-const toFStep = (s: SubStep, u: DistUnit): FStep => ({ amt: toField(s, u), effort: s.effort, pace: paceText(s, u) })
-const newStep = (u: DistUnit) => toFStep({ km: u === 'mi' ? MI : 1, effort: 'work' }, u)  // 1 km / 1 mi
+const toFStep = (s: SubStep, u: DistUnit): FStep => ({ amt: toField(s, u), effort: s.effort })
+const newStep = (u: DistUnit) => toFStep({ km: u === 'mi' ? 1.609344 : 1, effort: 'work' }, u)  // 1 km / 1 mi
 
 function formsFrom(sub: SubType | null, runKm: number, u: DistUnit) {
   const tab = tabFor(sub)
@@ -61,26 +55,25 @@ function formsFrom(sub: SubType | null, runKm: number, u: DistUnit) {
   return {
     tab,
     reps: tab === 'reps' && b
-      ? { reps: String(b.reps), amt: toField(b.steps[0], u), pace: paceText(b.steps[0], u), rec: b.steps[1]?.sec ? fmtMMSS(b.steps[1].sec) : '' }
-      : { reps: '6', amt: { text: '800', unit: 'm' as Unit }, pace: '', rec: '1:30' },
+      ? { reps: String(b.reps), amt: toField(b.steps[0], u), rec: b.steps[1]?.sec ? fmtMMSS(b.steps[1].sec) : '' }
+      : { reps: '6', amt: { text: '800', unit: 'm' as Unit }, rec: '1:30' },
     single: tab === 'single' && b
-      ? { amt: toField(b.steps[0], u), pace: paceText(b.steps[0], u) }
-      : { amt: toField({ km: roundKm(runKm) }, u), pace: '' },
+      ? { amt: toField(b.steps[0], u) }
+      : { amt: toField({ km: roundKm(runKm) }, u) },
     builder: sub?.blocks.length
       ? sub.blocks.map(x => ({ reps: String(x.reps), steps: x.steps.map(st => toFStep(st, u)) }))
       : [{ reps: '1', steps: [newStep(u)] }],
   }
 }
 
-function fromBuilder(bs: FBlock[], u: DistUnit): SubType | null {
+function fromBuilder(bs: FBlock[]): SubType | null {
   const blocks: SubType['blocks'] = []
   for (const b of bs) {
     const steps: SubStep[] = []
     for (const s of b.steps) {
       const a = parseAmt(s.amt)
       if (!a) return null
-      const p = parseOpt(s.pace, u)
-      steps.push({ ...a, effort: s.effort, ...(p !== undefined ? { paceSec: p } : {}) })
+      steps.push({ ...a, effort: s.effort })
     }
     blocks.push({ reps: Number(b.reps), steps })
   }
@@ -116,9 +109,9 @@ export default function SubTypeSheet() {
   const presets = PRESETS.filter(p => !recent.some(r => key(r) === key(p)))
 
   const result: SubType | null = (() => {
-    if (tab === 'single') { const a = parseAmt(single.amt); return a ? singleSub(a, parseOpt(single.pace, u)) : null }
-    if (tab === 'reps') { const a = parseAmt(reps.amt); return a ? repsSub(Number(reps.reps), a, parseOpt(reps.pace, u), parseRec(reps.rec) ?? undefined) : null }
-    return fromBuilder(builder, u)
+    if (tab === 'single') { const a = parseAmt(single.amt); return a ? singleSub(a) : null }
+    if (tab === 'reps') { const a = parseAmt(reps.amt); return a ? repsSub(Number(reps.reps), a, parseRec(reps.rec) ?? undefined) : null }
+    return fromBuilder(builder)
   })()
   const recBad = tab === 'reps' && parseRec(reps.rec) === null
   const problem = recBad ? 'Recovery must be seconds or min:sec' : result ? subProblem(result) : 'Fill in a distance or a time'
@@ -151,15 +144,13 @@ export default function SubTypeSheet() {
           <View style={s.card}>
             <Field label="Reps"><Input value={reps.reps} onChange={v => set({ reps: { ...reps, reps: v } })} placeholder="6" /></Field>
             <Field label="Each"><AmtInput f={reps.amt} onChange={amt => set({ reps: { ...reps, amt } })} /></Field>
-            <Field label="Pace" hint="optional"><Input value={reps.pace} onChange={v => set({ reps: { ...reps, pace: v } })} placeholder="3:45" suffix={`/${u}`} /></Field>
             <Field label="Recovery"><Input value={reps.rec} onChange={v => set({ reps: { ...reps, rec: v } })} placeholder="1:30" /></Field>
           </View>
         )}
 
         {tab === 'single' && (
           <View style={s.card}>
-            <Field label="Distance / time"><AmtInput f={single.amt} onChange={amt => set({ single: { ...single, amt } })} /></Field>
-            <Field label="Pace" hint="optional"><Input value={single.pace} onChange={v => set({ single: { ...single, pace: v } })} placeholder="4:30" suffix={`/${u}`} /></Field>
+            <Field label="Distance / time"><AmtInput f={single.amt} onChange={amt => set({ single: { amt } })} /></Field>
           </View>
         )}
 
@@ -188,7 +179,6 @@ export default function SubTypeSheet() {
                       <Text style={[s.effortText, st.effort === e && s.effortTextOn]}>{EFFORT_LABEL[e]}</Text>
                     </TouchableOpacity>
                   ))}
-                  {st.effort !== 'rest' && <Input value={st.pace} onChange={v => editStep(bi, si, { pace: v })} placeholder={`pace/${u}`} />}
                 </View>
               </View>
             ))}
@@ -225,10 +215,10 @@ function Chips({ title, subs, u, onPick }: { title: string; subs: SubType[]; u: 
   )
 }
 
-function Field({ label: l, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({ label: l, children }: { label: string; children: ReactNode }) {
   return (
     <View style={s.field}>
-      <Text style={s.fieldLabel}>{l}{hint ? <Text style={s.dim}>  {hint}</Text> : null}</Text>
+      <Text style={s.fieldLabel}>{l}</Text>
       {children}
     </View>
   )

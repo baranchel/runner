@@ -104,7 +104,7 @@ const pReady: Plan = { warmup: { goal: { km: 2 } }, blocks: [
   { iterations: 2, steps: [{ purpose: 'work', goal: { km: 0.8 }, paceSec: 225 }, { purpose: 'recovery', goal: { sec: 90 } }] }] }
 const ready = applyPlan([seg(2, 600), seg(0.3, 200), seg(0.8, 180), seg(0.2, 90), seg(0.8, 180), seg(0.2, 90), OPEN], pReady)
 eq(ready!.map(s => s.goal?.paceSec ?? null), [null, null, 225, null, 225, null, null], 'get-ready block: work keeps its pace')
-eq(label(fromGoals(ready)!), '2 × 800 m @ 3:45 / 1:30 min', 'get-ready block: sub-type from the plan')
+eq(label(fromGoals(ready)!), '2 × 800 m / 1:30 min', 'get-ready block: sub-type from the plan')
 
 // miles → km rounded to 2 decimals
 const pMi: Plan = { blocks: [{ iterations: 2, steps: [{ purpose: 'work', goal: { km: 1.609344 } }, { purpose: 'recovery', goal: { sec: 90 } }] }] }
