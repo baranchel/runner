@@ -1,6 +1,6 @@
 // Run: node src/utils/tokens.check.ts — every text / mark pair of the light palette meets its contrast minimum.
 import assert from 'node:assert/strict'
-import { palette as p, groupLabelColors } from './tokens.ts'
+import { palette as p, groupLabelColors, runText, runTypeColor } from './tokens.ts'
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -24,6 +24,7 @@ const pairs: [string, string, number, string][] = [
   [p.runningStrong, p.fillSoft, 4.5, 'link on a soft tile'],
   [p.onRunning, p.runningStrong, 4.5, 'button text on Tartan'],
   [p.running, p.card, 3, 'chart mark on card'],
+  [p.ink, p.runningTint, 7, 'text on a ticked run or first chip'],
   [p.danger, p.card, 4.5, 'destructive text'],
   [p.success, p.card, 4.5, 'success text'],
   [p.goldText, p.goldFill, 3, 'badge icon on gold'],
@@ -35,4 +36,11 @@ for (const [fg, bg, min, what] of pairs) {
   const r = contrast(fg, bg)
   assert.ok(r >= min, `${what}: ${fg} on ${bg} is ${r.toFixed(2)}, needs ${min}`)
 }
+// run tables: coloured numbers are text, on white cards
+for (const [name, hex] of Object.entries(runText)) assert.ok(contrast(hex, p.card) >= 4.5, `runText.${name}`)
+// every default run type has its own colour (they fell back to one grey before)
+const typeHues = [20, 70, 120, 170, 220, 270, 320]
+assert.equal(new Set(typeHues.map(runTypeColor)).size, typeHues.length, 'run types share a colour')
+for (const h of typeHues) assert.match(runTypeColor(h), /^#[0-9a-f]{6}$/)
+
 console.log(`tokens.check: ${pairs.length} contrast pairs pass`)

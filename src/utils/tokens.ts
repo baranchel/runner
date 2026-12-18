@@ -25,99 +25,60 @@ export const palette = {
   success:         '#1F7A36',
 } as const
 
-// The old dark-theme names stay so every screen keeps compiling; they now point at light roles.
-// New code uses `palette` directly. The old names go screen by screen in phase 3.
-export const colors = {
-  bgApp:          palette.page,
-  bgCard:         palette.card,
-  bgSurface:      palette.card,        // cards
-  bgElevated:     palette.fillSoft,    // tiles, pills inside cards
-  bgChart:        palette.card,
+const num = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] }   // digits keep their width, so numbers don't jump
 
-  borderSubtle:   palette.separator,
-  borderDefault:  palette.separator,
-  borderStrong:   palette.separatorStrong,
-  borderFocus:    '#C7C7CC',
-
-  textPrimary:    palette.ink,
-  textSecondary:  palette.inkSecondary,
-  textMuted:      palette.inkSecondary,
-  textDim:        palette.inkTertiary,
-  textFaint:      palette.inkTertiary,
-  textGhost:      palette.inkTertiary,
-
-  accent:         palette.runningStrong, // links, active tab, selected states, fills
-  lime:           palette.runningStrong, // old highlight colour: outlines, highlight text, chart max bar
-  highlight:      palette.card,          // former lime / lavender highlight cards are white cards now
-  ink:            palette.ink,           // text on white cards
-  onAccent:       palette.onRunning,     // text and icons on a Tartan fill
-  accentBg:       palette.runningStrong,
-  accentHover:    palette.running,
-  accentDim:      palette.runningTint,
-  accentMuted:    palette.runningPale,
-
-  danger:         palette.danger,
-  hrLine:         '#d74f49',   // run screen HR line stays red (spec §2)
-  elevLine:       '#3bac68',   // elevation stays green
-
-  iconGold:    '#e8a900',   // run stat icon tints: checked on white in phase 3
-  iconTeal:    '#00a6b8',
-  iconOrange:  '#dc6600',
-  iconSky:     '#6db8e8',
-
-  zone1: '#e8c200',   // zones keep yellow → red (Bar, 2026-12-18)
-  zone2: '#e89a00',
-  zone3: '#e06f00',
-  zone4: '#dc4a28',
-  zone5: '#d21f1f',
+// Type scale (spec §3). The system font needs no fontFamily.
+export const font = {
+  hero:       { fontSize: 34, fontWeight: '700', color: palette.ink, ...num },
+  number:     { fontSize: 28, fontWeight: '600', color: palette.ink, ...num },
+  stat:       { fontSize: 20, fontWeight: '600', color: palette.ink, ...num },
+  section:    { fontSize: 20, fontWeight: '600', color: palette.ink },
+  body:       { fontSize: 17, color: palette.ink, ...num },
+  bodyStrong: { fontSize: 17, fontWeight: '600', color: palette.ink, ...num },
+  support:    { fontSize: 15, color: palette.inkSecondary, ...num },
+  caption:    { fontSize: 13, color: palette.inkSecondary, ...num },
+  chart:      { fontSize: 11, color: palette.inkSecondary, ...num },
+  link:       { fontSize: 15, fontWeight: '600', color: palette.runningStrong },
 } as const
 
-// Run type color — oklch(0.66 0.17 <hue>) per hue value.
-// Precomputed hex for the HUE_SWATCHES values.
-const RUN_TYPE_HEX: Record<number, string> = {
-  300: '#9e6ce7',   // purple   — Long Run
-  225: '#0061dd',   // blue     — Easy
-  155: '#00a85a',   // green    — Recovery
-   55: '#dc6600',   // orange   — Tempo
-   20: '#e5565d',   // red      — Intervals
-   95: '#6cb800',   // lime     — Fartlek
-  340: '#d63f7a',   // pink     — Hills
-  270: '#6b6fd4',   // indigo
-   10: '#e86050',   // red-orange
-  190: '#00a6b8',   // teal
+// Shapes (spec §4): flat white cards on the grey page, no border, no shadow.
+export const shape = {
+  screen: { flex: 1, backgroundColor: palette.page },
+  content: { paddingHorizontal: 16, paddingBottom: 32, gap: 12 },
+  card:   { backgroundColor: palette.card, borderRadius: 14, padding: 16 },
+  field:  { backgroundColor: palette.card, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, fontSize: 17, color: palette.ink },
+  fieldInCard: { backgroundColor: palette.fillSoft, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, fontSize: 17, color: palette.ink },
+  divider: { height: 0.5, backgroundColor: palette.separatorStrong },
+} as const
+
+// Run data. *Text = coloured numbers in tables; the others fill chart shapes.
+export const runColors = { hr: '#d74f49', elevation: '#3bac68', warn: '#dc6600' } as const
+export const runText = { distance: palette.ink, time: palette.ink, pace: '#AD5000', hr: '#C93A34', warn: '#AD5000' } as const
+
+// oklch(0.66 0.17 hue) → hex. React Native can't read oklch().
+export function runTypeColor(hue: number): string {
+  const a = 0.17 * Math.cos(hue * Math.PI / 180), b = 0.17 * Math.sin(hue * Math.PI / 180)
+  const l = (0.66 + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (0.66 - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (0.66 - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const rgb = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+  ].map(x => Math.min(1, Math.max(0, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)))
+  return '#' + rgb.map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('')
 }
 
-export const runTypeColor = (hue: number): string =>
-  RUN_TYPE_HEX[hue] ?? '#888898'
+// Heart rate zones 1-5, yellow → red (Bar, 2026-12-18).
+export const ZONE_COLORS = ['#e8c200', '#e89a00', '#e06f00', '#dc4a28', '#d21f1f']
+export const zoneColor = (i: number): string => ZONE_COLORS[i] ?? palette.inkTertiary
 
-export const ZONE_COLORS = [
-  colors.zone1, colors.zone2, colors.zone3, colors.zone4, colors.zone5,
-]
-export const zoneColor = (i: number): string => ZONE_COLORS[i] ?? colors.textGhost
-
-export const HUE_SWATCHES = [300, 225, 155, 55, 20, 95, 340, 270, 10, 190]
-
-// SF Pro, the iPhone system font (spec §3). Inter / JetBrains Mono were never loaded, so screens
-// already fell back to it; tabular figures for numbers come with the phase 3 screen polish.
-export const fonts = {
-  body: 'System',
-  mono: 'System',
-} as const
-
-export const spacing = {
-  screenH: 18,
-  gap:     20,
-  cardP:   14,
-  radius:  10,
-} as const
-
-// Button hierarchy: one solid Tartan primary per screen; everything else tappable is a Tartan outline.
-// Icon-only buttons (back, compare icon) are white bgSurface squares.
+// Button hierarchy: one filled Tartan button per screen or card; every other action is plain Tartan text.
 export const buttons = {
-  primary:     { backgroundColor: colors.lime, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { fontFamily: fonts.body, fontSize: 13, fontWeight: '700', color: colors.onAccent },
-  outline:     { borderWidth: 1, borderColor: colors.lime, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  outlineText: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.lime },
+  primary:     { backgroundColor: palette.runningStrong, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { fontSize: 15, fontWeight: '600', color: palette.onRunning },
+  link:        { paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  linkText:    { fontSize: 15, fontWeight: '600', color: palette.runningStrong },
 } as const
 
 // Health groups (spec §2): one colour per category, on the category name, icon and small chart.
@@ -142,12 +103,12 @@ export const groupLabelColors = {
 
 // RA-37 badges. locked = not earned yet; gold / silver / bronze = podium places.
 export const badgeColors = {
-  distance: palette.running, longest: colors.elevLine, week: '#ff8a2b', month: '#f0567a', total: '#2cc3d4', locked: '#AEAEB2',
+  distance: palette.running, longest: runColors.elevation, week: '#ff8a2b', month: '#f0567a', total: '#2cc3d4', locked: '#AEAEB2',
   gold: '#f0c040', silver: '#b9bfcc', bronze: '#cd7f45',
 } as const
 
 // Sleep stages on the Sleep card (sky shades).
-export const sleepColors = { awake: '#3a4a6b', core: '#4f86b8', deep: '#6db8e8', rem: '#a6d8f5' } as const
+export const sleepColors = { awake: palette.separatorStrong, rem: '#A6D8F5', core: '#32ADE6', deep: '#0B6E99' } as const
 
 // RA-8 shoe colours (keys in src/shoes/shoes.ts COLOR_KEYS). 'multi' is drawn as a split dot.
 export const shoeColors = {
