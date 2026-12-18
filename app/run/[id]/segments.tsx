@@ -9,13 +9,14 @@ import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { shownStep, stepName } from '../../../src/utils/step'
 import { applyFilter, KIND_LABEL, kindsIn, NO_FILTER, totals, userEfforts, workOptions, type SegFilter } from '../../../src/utils/segFilter'
 import { EFFORT_LABEL } from '../../../src/subtypes/subtypes'
-import { buttons, colors, fonts, runTypeColor } from '../../../src/utils/tokens'
+import { font, palette, runText, runTypeColor, shape } from '../../../src/utils/tokens'
 
 const ROW_H = 54
 const HEADER_H = 38
 const PINNED_MIN_W = 128  // the name column grows to the longest step name ("Recovery · 3′30″")
 // scrollable metric columns
-const COL = { dist: 92, time: 80, pace: 108, hr: 112 }
+// each plus 18 pt gap; longest values at 15 pt: "100.25 km" 75, "01:02:45" 62, "185 bpm" 62
+const COL = { dist: 100, time: 88, pace: 108, hr: 112 }
 
 export default function SegmentsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -42,7 +43,7 @@ export default function SegmentsScreen() {
   }
 
   const type = run.typeId ? typeMap[run.typeId] : null
-  const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
+  const typeColor = type ? runTypeColor(type.hue) : palette.inkQuaternary
   const kinds = kindsIn(run.segments)
   const efforts = userEfforts(run.segments, run.subType)  // only what the user saved, never the app's guess
   const work = workOptions(run.segments, efforts, units.dist)
@@ -79,13 +80,13 @@ export default function SegmentsScreen() {
           <View>
             <View style={{ height: HEADER_H }} />
             {rows.map(({ seg, n }, i) => {
-              const display = SEGMENT_DISPLAY[seg.type] ?? { label: seg.type, color: () => colors.textMuted }
+              const display = SEGMENT_DISPLAY[seg.type] ?? { label: seg.type, color: () => palette.inkTertiary }
               const dotColor = display.color(typeColor)
               return (
                 <View key={n} style={[s.pinRow, i > 0 && s.sep]}>
                   <Text style={s.idx}>{n}</Text>
                   <View style={[s.dot, { backgroundColor: dotColor }]} />
-                  <Text style={[s.name, { color: dotColor }]} numberOfLines={1}>{stepName(seg, units.dist) || display.label}</Text>
+                  <Text style={s.name} numberOfLines={1}>{stepName(seg, units.dist) || display.label}</Text>
                 </View>
               )
             })}
@@ -101,25 +102,25 @@ export default function SegmentsScreen() {
                 <Text style={[s.hdr, { width: COL.dist }]}>Distance</Text>
                 <Text style={[s.hdr, { width: COL.time }]}>Time</Text>
                 <Text style={[s.hdr, { width: COL.pace }]}>Pace</Text>
-                <Text style={[s.hdr, { width: COL.hr }]}>Heart Rate</Text>
+                <Text style={[s.hdr, { width: COL.hr }]}>Heart rate</Text>
               </View>
               {rows.map(({ seg, n }, i) => {
                 const { km, sec } = shownStep(seg)  // a reached plan goal shows as planned, like Fitness
                 const pace = km > 0 ? sec / km : 0
                 return (
                   <View key={n} style={[s.metricRow, i > 0 && s.sep]}>
-                    <Text style={[s.val, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(km, units.dist)}</Text>
-                    <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(sec)}</Text>
-                    <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, units.dist) : '—'}</Text>
-                    <Text style={[s.val, { width: COL.hr, color: colors.hrLine }]}>{seg.avgHr != null ? `${seg.avgHr} bpm` : '—'}</Text>
+                    <Text style={[s.val, { width: COL.dist, color: runText.distance }]}>{fmtDistance(km, units.dist)}</Text>
+                    <Text style={[s.val, { width: COL.time, color: runText.time }]}>{fmtMMSS(sec)}</Text>
+                    <Text style={[s.val, { width: COL.pace, color: runText.pace }]}>{pace > 0 ? fmtPace(pace, units.dist) : '—'}</Text>
+                    <Text style={[s.val, { width: COL.hr, color: runText.hr }]}>{seg.avgHr != null ? `${seg.avgHr} bpm` : '—'}</Text>
                   </View>
                 )
               })}
               <View style={[s.metricRow, s.totalSep]}>
-                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.iconGold }]}>{fmtDistance(tot.km, units.dist)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(tot.sec)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{tot.pace > 0 ? fmtPace(tot.pace, units.dist) : '—'}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.hr, color: colors.hrLine }]}>{tot.avgHr != null ? `${tot.avgHr} bpm` : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.dist, color: runText.distance }]}>{fmtDistance(tot.km, units.dist)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.time, color: runText.time }]}>{fmtMMSS(tot.sec)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.pace, color: runText.pace }]}>{tot.pace > 0 ? fmtPace(tot.pace, units.dist) : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.hr, color: runText.hr }]}>{tot.avgHr != null ? `${tot.avgHr} bpm` : '—'}</Text>
               </View>
             </View>
           </ScrollView>
@@ -129,44 +130,44 @@ export default function SegmentsScreen() {
   )
 }
 
-// RA-47 filter pill — same look as the RA-35 search chips (lime outline when on)
+// RA-47 filter pill — same look as the RA-35 search chips (Tartan fill when on)
 function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <TouchableOpacity style={[s.pill, on && s.pillOn]} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity style={[s.pill, on && s.pillOn]} onPress={onPress} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityState={{ selected: on }}>
       <Text style={[s.pillText, on && s.pillTextOn]}>{label}</Text>
     </TouchableOpacity>
   )
 }
 
 const s = StyleSheet.create({
-  pillBar:    { flexGrow: 0, marginBottom: 10 },
-  pills:      { gap: 8, paddingHorizontal: 18 },
+  pillBar:    { flexGrow: 0 },
+  pills:      { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
   pillGap:    { width: 8 },
-  pill:       { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'transparent' },
-  pillOn:     buttons.outline,
-  pillText:   { fontFamily: fonts.body, fontSize: 12, fontWeight: '600', color: colors.textSecondary },
-  pillTextOn: { color: colors.lime },
+  pill:       { borderRadius: 16, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: palette.fill },
+  pillOn:     { backgroundColor: palette.runningStrong },
+  pillText:   { ...font.caption, fontWeight: '600', color: palette.ink },
+  pillTextOn: { color: palette.onRunning },
 
-  screen: { flex: 1, backgroundColor: colors.bgApp },
+  screen: shape.screen,
   center: { alignItems: 'center', justifyContent: 'center' },
-  notFound: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
+  notFound: font.support,
 
-  body:      { flex: 1, paddingHorizontal: 18 },
-  tableRow:  { flexDirection: 'row' },
+  body:      { flex: 1, paddingHorizontal: 16 },
+  tableRow:  { ...shape.card, flexDirection: 'row', paddingVertical: 0, overflow: 'hidden' },
   scrollArea:{ flex: 1 },
 
   pinRow:    { minWidth: PINNED_MIN_W, height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 10 },
-  idx:       { fontFamily: fonts.mono, fontSize: 14, color: colors.textMuted, width: 22 },
+  idx:       { ...font.support, width: 24 },
   dot:       { width: 8, height: 8, borderRadius: 4 },
-  name:      { fontFamily: fonts.body, fontSize: 13 },
+  name:      { ...font.support, color: palette.ink },
 
   metricRow: { flexDirection: 'row', alignItems: 'center', height: ROW_H },
-  hdr:       { fontFamily: fonts.body, fontSize: 12, color: colors.textDim, paddingRight: 18 },
-  val:       { fontFamily: fonts.mono, fontSize: 14, color: colors.textPrimary, paddingRight: 18 },
+  hdr:       { ...font.caption, fontWeight: '600', paddingRight: 18 },
+  val:       { ...font.support, color: palette.ink, paddingRight: 18 },
 
-  sep:       { borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  sep:       { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.separatorStrong },
 
-  totalSep:   { borderTopWidth: 1, borderTopColor: colors.borderStrong },
-  totalLabel: { fontFamily: fonts.body, fontSize: 13, fontWeight: '700', color: colors.textPrimary },
-  totalVal:   { fontWeight: '700', color: colors.textPrimary },
+  totalSep:   { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.inkQuaternary },
+  totalLabel: { ...font.support, fontWeight: '600', color: palette.ink },
+  totalVal:   { fontWeight: '600' },
 })

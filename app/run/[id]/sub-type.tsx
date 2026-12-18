@@ -5,6 +5,7 @@ import { useUnits } from '../../../src/store/useProfileStore'
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Icon } from '../../../src/components/Icon'
 import { Segmented } from '../../../src/components/Segmented'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
@@ -14,7 +15,7 @@ import {
 } from '../../../src/subtypes/subtypes'
 import type { Effort, PlannedDist, SubStep, SubType } from '../../../src/types'
 import { fmtMMSS, parseMMSS } from '../../../src/utils/format'
-import { colors, fonts } from '../../../src/utils/tokens'
+import { font, palette, shape } from '../../../src/utils/tokens'
 import { kmToMi, miToKm, type DistUnit } from '../../../src/utils/units'
 
 type Unit = 'm' | 'km' | 'mi' | 'time'
@@ -168,7 +169,7 @@ export default function SubTypeSheet() {
               <Text style={s.blockTitle}>Block {bi + 1}</Text>
               <Input value={b.reps} onChange={v => set({ builder: builder.map((x, i) => (i === bi ? { ...x, reps: v } : x)) })} placeholder="1" suffix="×" />
               {builder.length > 1 && (
-                <TouchableOpacity hitSlop={8} onPress={() => set({ builder: builder.filter((_, i) => i !== bi) })}><Text style={s.remove}>Remove</Text></TouchableOpacity>
+                <TouchableOpacity hitSlop={13} onPress={() => set({ builder: builder.filter((_, i) => i !== bi) })}><Text style={s.remove}>Remove</Text></TouchableOpacity>
               )}
             </View>
             {b.steps.map((st, si) => (
@@ -176,14 +177,14 @@ export default function SubTypeSheet() {
                 <View style={s.stepRow}>
                   <AmtInput f={st.amt} onChange={amt => editStep(bi, si, { amt })} />
                   {b.steps.length > 1 && (
-                    <TouchableOpacity hitSlop={8} onPress={() => set({ builder: builder.map((x, i) => (i === bi ? { ...x, steps: x.steps.filter((_, j) => j !== si) } : x)) })}>
-                      <Text style={s.remove}>✕</Text>
+                    <TouchableOpacity style={{ marginLeft: 'auto' }} hitSlop={14} accessibilityLabel="Remove step" onPress={() => set({ builder: builder.map((x, i) => (i === bi ? { ...x, steps: x.steps.filter((_, j) => j !== si) } : x)) })}>
+                      <Icon name="xmark" size={13} color={palette.inkSecondary} weight="semibold" />
                     </TouchableOpacity>
                   )}
                 </View>
                 <View style={s.stepRow}>
                   {EFFORTS.map(e => (
-                    <TouchableOpacity key={e} style={[s.effort, st.effort === e && s.effortOn]} onPress={() => editStep(bi, si, { effort: e })}>
+                    <TouchableOpacity key={e} style={[s.effort, st.effort === e && s.effortOn]} hitSlop={{ top: 6, bottom: 6 }} onPress={() => editStep(bi, si, { effort: e })}>
                       <Text style={[s.effortText, st.effort === e && s.effortTextOn]}>{EFFORT_LABEL[e]}</Text>
                     </TouchableOpacity>
                   ))}
@@ -191,13 +192,13 @@ export default function SubTypeSheet() {
                 </View>
               </View>
             ))}
-            <TouchableOpacity onPress={() => set({ builder: builder.map((x, i) => (i === bi ? { ...x, steps: [...x.steps, toFStep({ sec: 90, effort: 'rest' }, u)] } : x)) })}>
+            <TouchableOpacity hitSlop={13} onPress={() => set({ builder: builder.map((x, i) => (i === bi ? { ...x, steps: [...x.steps, toFStep({ sec: 90, effort: 'rest' }, u)] } : x)) })}>
               <Text style={s.add}>+ Step</Text>
             </TouchableOpacity>
           </View>
         ))}
         {tab === 'builder' && (
-          <TouchableOpacity onPress={() => set({ builder: [...builder, { reps: '1', steps: [newStep(u)] }] })}>
+          <TouchableOpacity hitSlop={13} onPress={() => set({ builder: [...builder, { reps: '1', steps: [newStep(u)] }] })}>
             <Text style={s.add}>+ Block</Text>
           </TouchableOpacity>
         )}
@@ -215,7 +216,7 @@ function Chips({ title, subs, u, onPick }: { title: string; subs: SubType[]; u: 
       <Text style={s.dim}>{title}</Text>
       <View style={s.chips}>
         {subs.map(sub => (
-          <TouchableOpacity key={key(sub)} style={s.chip} onPress={() => onPick(sub)}>
+          <TouchableOpacity key={key(sub)} style={s.chip} hitSlop={{ top: 6, bottom: 6 }} onPress={() => onPick(sub)}>
             <Text style={s.chipText}>{label(sub, u)}</Text>
           </TouchableOpacity>
         ))}
@@ -238,7 +239,7 @@ function Input({ value, onChange, placeholder, suffix }: { value: string; onChan
     <View style={s.inputWrap}>
       <TextInput
         style={s.input} value={value} onChangeText={onChange} placeholder={placeholder}
-        placeholderTextColor={colors.textGhost} keyboardType="numbers-and-punctuation"
+        placeholderTextColor={palette.inkTertiary} keyboardType="numbers-and-punctuation"
       />
       {suffix && <Text style={s.dim}>{suffix}</Text>}
     </View>
@@ -260,10 +261,10 @@ function AmtInput({ f, onChange }: { f: AmtField; onChange: (f: AmtField) => voi
       <TextInput
         style={s.input} value={f.text} onChangeText={text => onChange({ ...f, text })}
         placeholder={f.unit === 'time' ? '2:00' : f.unit === 'm' ? '800' : f.unit === 'mi' ? '1' : '10'}
-        placeholderTextColor={colors.textGhost} keyboardType="numbers-and-punctuation"
+        placeholderTextColor={palette.inkTertiary} keyboardType="numbers-and-punctuation"
       />
       {(['m', 'km', 'mi', 'time'] as Unit[]).map(u => (
-        <TouchableOpacity key={u} onPress={() => onChange(switchUnit(f, u))} hitSlop={4}>
+        <TouchableOpacity key={u} onPress={() => onChange(switchUnit(f, u))} hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }}>
           <Text style={[s.unit, f.unit === u && s.unitOn]}>{u === 'time' ? 'm:ss' : u}</Text>
         </TouchableOpacity>
       ))}
@@ -272,30 +273,30 @@ function AmtInput({ f, onChange }: { f: AmtField; onChange: (f: AmtField) => voi
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bgApp },
+  screen: shape.screen,
   center: { alignItems: 'center', justifyContent: 'center' },
-  body:   { paddingHorizontal: 20, paddingTop: 8, gap: 14 },
-  dim:    { fontFamily: fonts.body, fontSize: 12, color: colors.textDim },
+  body:   { paddingHorizontal: 16, paddingTop: 8, gap: 14 },
+  dim:    font.caption,
   chips:  { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip:   { backgroundColor: colors.bgElevated, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
-  chipText: { fontFamily: fonts.mono, fontSize: 12, color: colors.textPrimary },
-  card:   { backgroundColor: colors.bgSurface, borderRadius: 16, padding: 12, gap: 10 },
+  chip:   { minHeight: 32, justifyContent: 'center', backgroundColor: palette.fill, borderRadius: 16, paddingHorizontal: 12 },
+  chipText: { ...font.caption, color: palette.ink },
+  card:   { ...shape.card, gap: 12 },
   field:  { gap: 6 },
-  fieldLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.textPrimary },
+  fieldLabel: { ...font.support, color: palette.ink },
   inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input:  { minWidth: 70, backgroundColor: colors.bgElevated, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontFamily: fonts.mono, fontSize: 14, color: colors.textPrimary },
-  unit:   { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost },
-  unitOn: { color: colors.lime, fontWeight: '700' },
+  input:  { ...font.body, ...shape.fieldInCard, minWidth: 84 },
+  unit:   font.caption,
+  unitOn: { color: palette.runningStrong, fontWeight: '700' },
   blockHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  blockTitle: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  step:   { gap: 6, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: 8 },
+  blockTitle: font.bodyStrong,
+  step:   { gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.separatorStrong, paddingTop: 8 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  effort: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: colors.bgElevated },
-  effortOn: { backgroundColor: colors.accent },
-  effortText: { fontFamily: fonts.body, fontSize: 11, color: colors.textSecondary },
-  effortTextOn: { color: colors.onAccent, fontWeight: '600' },
-  remove: { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost },
-  add:    { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.lime },
-  preview: { fontFamily: fonts.mono, fontSize: 16, fontWeight: '600', color: colors.textPrimary },
-  problem: { fontFamily: fonts.body, fontSize: 12, color: colors.danger },
+  effort: { minHeight: 32, justifyContent: 'center', borderRadius: 16, paddingHorizontal: 12, backgroundColor: palette.fill },
+  effortOn: { backgroundColor: palette.runningStrong },
+  effortText: { ...font.caption, color: palette.ink },
+  effortTextOn: { color: palette.onRunning, fontWeight: '600' },
+  remove: font.support,
+  add:    font.link,
+  preview: font.bodyStrong,
+  problem: { ...font.caption, color: palette.danger },
 })

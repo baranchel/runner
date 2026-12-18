@@ -4,7 +4,10 @@ import { Circle, Line, Path, Polyline, Rect, Svg, Text as SvgText } from 'react-
 import { buildChartPaths } from '../utils/chart'
 import { fmtDate, fmtMMSS, fmtPace } from '../utils/format'
 import { distIn, type DistUnit } from '../utils/units'
-import { colors, fonts } from '../utils/tokens'
+import { font, palette, runColors } from '../utils/tokens'
+
+// axis text: 11 pt, system font. SVG text sizes are in viewBox units, so it draws about 10 % larger on a phone.
+const AXIS = { fill: palette.inkSecondary, fontSize: font.chart.fontSize }
 
 const R_LABEL = 28   // right-side label column
 const DOT_Y   = 14
@@ -71,12 +74,11 @@ export function HrRangeBarsChart({ bars, timeSec, plotH = DOT_H }: {
   const activeX   = activeIdx !== null ? barCx(activeIdx) : null
   const activeLo  = activeIdx !== null ? bars[activeIdx][0] : null
   const activeHi  = activeIdx !== null ? bars[activeIdx][1] : null
-  const FONT = 10
-  const CHAR_W = FONT * 0.6          // monospace glyph advance
+  const CHAR_W = AXIS.fontSize * 0.6  // tabular digit advance
 
   // active tooltip: elapsed time (top line) + min–max bpm (bottom line), placed
   // above the active bar; flips below the bar if it would clip the chart top
-  const TT_H = 30
+  const TT_H = 32
   const sampleTime = activeIdx !== null ? Math.round(((activeIdx + 0.5) / m) * timeSec) : 0
   const ttTime = activeIdx !== null ? fmtElapsed(sampleTime) : ''
   const ttBpm  = activeIdx !== null ? `${activeLo}–${activeHi} bpm` : ''
@@ -108,7 +110,7 @@ export function HrRangeBarsChart({ bars, timeSec, plotH = DOT_H }: {
               width={barW}
               height={Math.max(2, toY(lo) - toY(hi))}
               rx={barW / 2}
-              fill={colors.hrLine}
+              fill={runColors.hr}
               fillOpacity={activeIdx === null || activeIdx === i ? 0.9 : 0.3}
             />
           ))}
@@ -118,19 +120,13 @@ export function HrRangeBarsChart({ bars, timeSec, plotH = DOT_H }: {
             <>
               <Line
                 x1={activeX} y1={DOT_Y} x2={activeX} y2={DOT_Y + plotH}
-                stroke="white" strokeOpacity={0.25} strokeWidth={1}
+                stroke={palette.ink} strokeOpacity={0.25} strokeWidth={1}
               />
-              <Rect x={ttX} y={ttY} width={ttW} height={TT_H} rx={4} fill={colors.bgElevated} />
-              <SvgText
-                x={ttTimeX} y={ttY + 12}
-                fill={colors.textMuted} fontSize={FONT} fontFamily={fonts.mono}
-              >
+              <Rect x={ttX} y={ttY} width={ttW} height={TT_H} rx={4} fill={palette.ink} />
+              <SvgText x={ttTimeX} y={ttY + 13} {...AXIS} fill={palette.card} fillOpacity={0.7}>
                 {ttTime}
               </SvgText>
-              <SvgText
-                x={ttBpmX} y={ttY + 24}
-                fill={colors.textPrimary} fontSize={FONT} fontFamily={fonts.mono}
-              >
+              <SvgText x={ttBpmX} y={ttY + 26} {...AXIS} fill={palette.card}>
                 {ttBpm}
               </SvgText>
             </>
@@ -139,26 +135,19 @@ export function HrRangeBarsChart({ bars, timeSec, plotH = DOT_H }: {
           {/* right-side min/max aligned to actual data positions */}
           {activeIdx === null && (
             <>
-              <SvgText x={DOT_VW - 2} y={toY(dataMax) + 4}
-                textAnchor="end" fill={colors.textMuted} fontSize={9} fontFamily={fonts.mono}
-              >
+              <SvgText x={DOT_VW - 2} y={toY(dataMax) + 4} textAnchor="end" {...AXIS}>
                 {dataMax}
               </SvgText>
-              <SvgText x={DOT_VW - 2} y={toY(dataMin) + 8}
-                textAnchor="end" fill={colors.textMuted} fontSize={9} fontFamily={fonts.mono}
-              >
+              <SvgText x={DOT_VW - 2} y={toY(dataMin) + 8} textAnchor="end" {...AXIS}>
                 {dataMin}
               </SvgText>
             </>
           )}
 
           <Line x1={0} y1={DOT_Y + plotH + 6} x2={plotW} y2={DOT_Y + plotH + 6}
-            stroke={colors.borderSubtle} strokeWidth={0.5} />
+            stroke={palette.separatorStrong} strokeWidth={0.5} />
           {tl.map((t, i) => (
-            <SvgText key={i} x={tlX[i]} y={vh - 2}
-              fill={colors.textMuted} fontSize={9} fontFamily={fonts.mono}
-              textAnchor={tlAnchor[i]}
-            >
+            <SvgText key={i} x={tlX[i]} y={vh - 2} {...AXIS} textAnchor={tlAnchor[i]}>
               {fmtElapsed(t)}
             </SvgText>
           ))}
@@ -168,8 +157,8 @@ export function HrRangeBarsChart({ bars, timeSec, plotH = DOT_H }: {
   )
 }
 
-const P_L_LABEL    = 34    // left column: pace scale (2:00–12:00)
-const P_R_LABEL    = 30    // right column: avg pace callout
+const P_L_LABEL    = 36    // left column: pace scale (2:00–12:00); "12:00" at 11 pt needs about 30
+const P_R_LABEL    = 32    // right column: avg pace callout
 const P_BAR_Y      = 10
 const P_TOP_MARGIN = 26    // room above 2:00 so faster paces still register
 const P_BOT_MARGIN = 26    // room below 12:00 so slower paces still register
@@ -193,7 +182,7 @@ const PACE_STYLE: Record<PaceKind, { fill: string; opacity: number }> = {
   rest: { fill: '#7db0ff', opacity: 1 },     // brighter/lighter blue
   ends: { fill: '#3b82f6', opacity: 0.5 },   // warmup + cooldown, muted same tone
 }
-const PACE_AVG_COLOR = '#9dc0ff'
+const PACE_AVG_COLOR = palette.ink   // line and number (Bar, 2026-12-18): the light blue was almost invisible
 
 export interface PaceBar { pace: number; kind: PaceKind; dist: number }
 
@@ -254,12 +243,12 @@ export function PaceBarsChart({ bars, avgPace, unit }: {
     }),
   ).current
 
-  const FONT = 10
+  const FONT = AXIS.fontSize
   const activeX = activeIdx !== null ? barCx(activeIdx) : null
   const label = activeIdx !== null ? fmtPace(bars[activeIdx].pace, unit) : ''
   const labelW = label.length * FONT * 0.6
   const PILL_W = labelW + 12
-  const PILL_H = 18
+  const PILL_H = 20
   const pillX  = activeX !== null ? Math.max(0, Math.min(activeX - PILL_W / 2, P_VW - PILL_W)) : 0
   const pillY  = P_BAR_Y - 2
   const textX  = pillX + (PILL_W - labelW) / 2
@@ -281,9 +270,8 @@ export function PaceBarsChart({ bars, avgPace, unit }: {
             return (
               <React.Fragment key={g}>
                 <Line x1={plotLeft} y1={gy} x2={plotRight} y2={gy}
-                  stroke={colors.borderSubtle} strokeOpacity={0.4} strokeWidth={0.5} />
-                <SvgText x={P_L_LABEL - 4} y={gy + 3}
-                  textAnchor="end" fill={colors.textMuted} fontSize={9} fontFamily={fonts.mono}>
+                  stroke={palette.separatorStrong} strokeOpacity={0.6} strokeWidth={0.5} />
+                <SvgText x={P_L_LABEL - 4} y={gy + 3} textAnchor="end" {...AXIS}>
                   {fmtMMSS(g / distIn(1, unit))}
                 </SvgText>
               </React.Fragment>
@@ -315,8 +303,7 @@ export function PaceBarsChart({ bars, avgPace, unit }: {
             stroke={PACE_AVG_COLOR} strokeOpacity={0.9} strokeWidth={1}
             strokeDasharray="4 3"
           />
-          <SvgText x={P_VW - 2} y={avgY + 3}
-            textAnchor="end" fill={PACE_AVG_COLOR} fontSize={9} fontFamily={fonts.mono}>
+          <SvgText x={P_VW - 2} y={avgY + 3} textAnchor="end" {...AXIS} fill={PACE_AVG_COLOR}>
             {fmtMMSS(avgPace / distIn(1, unit))}
           </SvgText>
 
@@ -325,13 +312,10 @@ export function PaceBarsChart({ bars, avgPace, unit }: {
             <>
               <Line
                 x1={activeX} y1={P_BAR_Y} x2={activeX} y2={baseY}
-                stroke="white" strokeOpacity={0.25} strokeWidth={1}
+                stroke={palette.ink} strokeOpacity={0.25} strokeWidth={1}
               />
-              <Rect x={pillX} y={pillY} width={PILL_W} height={PILL_H} rx={4} fill={colors.bgElevated} />
-              <SvgText
-                x={textX} y={textY}
-                fill={colors.textPrimary} fontSize={FONT} fontFamily={fonts.mono}
-              >
+              <Rect x={pillX} y={pillY} width={PILL_W} height={PILL_H} rx={4} fill={palette.ink} />
+              <SvgText x={textX} y={textY} {...AXIS} fill={palette.card}>
                 {label}
               </SvgText>
             </>
@@ -381,7 +365,7 @@ export function Chart({ series, strokeColor, formatValue }: ChartProps) {
   const crossX = activeIdx !== null ? toX(activeIdx) : null
   const crossY = activeIdx !== null ? toY(series[activeIdx]) : null
   const labelText = activeIdx !== null ? formatValue(series[activeIdx]) : null
-  const labelX = crossX !== null ? Math.max(5, Math.min(crossX - 25, 245)) : 0
+  const labelX = crossX !== null ? Math.max(5, Math.min(crossX - 28, 244)) : 0
 
   return (
     <View
@@ -399,20 +383,14 @@ export function Chart({ series, strokeColor, formatValue }: ChartProps) {
             <>
               <Line
                 x1={crossX} y1={10} x2={crossX} y2={90}
-                stroke="white" strokeOpacity={0.3} strokeWidth={1}
+                stroke={palette.ink} strokeOpacity={0.3} strokeWidth={1}
               />
               <Circle
                 cx={crossX} cy={crossY} r={4}
-                fill={strokeColor} stroke="white" strokeWidth={1.5}
+                fill={strokeColor} stroke={palette.card} strokeWidth={1.5}
               />
-              <Rect x={labelX} y={2} width={50} height={18} rx={4} fill={colors.bgElevated} />
-              <SvgText
-                x={labelX + 25} y={14}
-                textAnchor="middle"
-                fill={colors.textPrimary}
-                fontSize={10}
-                fontFamily={fonts.mono}
-              >
+              <Rect x={labelX} y={2} width={56} height={20} rx={4} fill={palette.ink} />
+              <SvgText x={labelX + 28} y={16} textAnchor="middle" {...AXIS} fill={palette.card}>
                 {labelText}
               </SvgText>
             </>
@@ -429,9 +407,9 @@ export function Chart({ series, strokeColor, formatValue }: ChartProps) {
 
 type TrendPoint = { date: string; value: number }
 
-export function Sparkline({ points, kind, color, height = 30, ring = colors.bgSurface }: {
+export function Sparkline({ points, kind, color, height = 30, ring = palette.card }: {
   points: TrendPoint[]; kind: 'line' | 'bars'; color: string; height?: number
-  ring?: string   // end-dot outline = the card's background (RA-45 lime hero)
+  ring?: string   // end-dot outline = the card's background
 }) {
   const [w, setW] = useState(0)
   const n = points.length
@@ -469,7 +447,7 @@ export function TrendChart({ points, kind, color, format, height = 170 }: {
 }) {
   const [w, setW] = useState(0)
   const n = points.length
-  const pl = 4, pr = 34, pt = 8, pb = 20
+  const pl = 4, pr = 48, pt = 8, pb = 22   // pr: value labels such as "55.2 ms" at 11 pt
   let body: React.ReactNode = null
   if (w > 0 && n > 0) {
     const v = points.map(p => p.value)
@@ -480,15 +458,15 @@ export function TrendChart({ points, kind, color, format, height = 170 }: {
     const Y = (x: number) => pt + plotH * (1 - (x - min) / range)
     const grid = [min, (min + max) / 2, max].map((g, i) => (
       <React.Fragment key={`g${i}`}>
-        <Line x1={pl} x2={pl + plotW} y1={Y(g)} y2={Y(g)} stroke={colors.borderSubtle} strokeDasharray="2 4" />
-        <SvgText x={w - pr + 6} y={Y(g) + 4} fill={colors.textFaint} fontSize={10} fontFamily={fonts.mono}>{format(g)}</SvgText>
+        <Line x1={pl} x2={pl + plotW} y1={Y(g)} y2={Y(g)} stroke={palette.separatorStrong} strokeDasharray="2 4" />
+        <SvgText x={w - pr + 6} y={Y(g) + 4} {...AXIS}>{format(g)}</SvgText>
       </React.Fragment>
     ))
     const idx = n === 1 ? [0] : n === 2 ? [0, 1] : [0, Math.floor((n - 1) / 2), n - 1]
     const X = (i: number) => (n === 1 ? pl + plotW / 2 : pl + i * plotW / (n - 1))
     const anchors = (n === 2 ? ['start', 'end'] : ['start', 'middle', 'end']) as ('start' | 'middle' | 'end')[]
     const dates = idx.map((i, k) => (
-      <SvgText key={`d${k}`} x={X(i)} y={height - 4} fill={colors.textFaint} fontSize={10} fontFamily={fonts.body}
+      <SvgText key={`d${k}`} x={X(i)} y={height - 4} {...AXIS}
         textAnchor={n === 1 ? 'middle' : anchors[k]}>{fmtDate(points[i].date)}</SvgText>
     ))
     let marks: React.ReactNode
@@ -503,7 +481,7 @@ export function TrendChart({ points, kind, color, format, height = 170 }: {
       marks = <>
         {n > 1 && <Path d={`${d} L${X(n - 1)} ${pt + plotH} L${X(0)} ${pt + plotH} Z`} fill={color} opacity={0.12} />}
         {n > 1 && <Path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />}
-        <Circle cx={X(n - 1)} cy={Y(v[n - 1])} r={4} fill={color} stroke={colors.bgChart} strokeWidth={2} />
+        <Circle cx={X(n - 1)} cy={Y(v[n - 1])} r={4} fill={color} stroke={palette.card} strokeWidth={2} />
       </>
     }
     body = <>{grid}{marks}{dates}</>

@@ -4,14 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunSource } from '../../../src/run/RunSource'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
-import { colors, fonts } from '../../../src/utils/tokens'
+import { font, palette, runText, shape } from '../../../src/utils/tokens'
 import { splitsIn } from '../../../src/utils/units'
 
 const ROW_H = 54
 const HEADER_H = 38
 const PINNED_W = 52
-// scrollable metric columns
-const COL = { dist: 100, time: 84, pace: 108, hr: 112, cad: 84, stride: 84 }
+// scrollable metric columns, each plus 18 pt gap. Longest values at 15 pt: "100.25 km" 75, "01:02:45" 62, "185 bpm" 62, "180 spm" 62
+const COL = { dist: 100, time: 88, pace: 108, hr: 112, cad: 92, stride: 84 }
 
 export default function SplitsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -69,27 +69,27 @@ export default function SplitsScreen() {
                 <Text style={[s.hdr, { width: COL.dist }]}>Distance</Text>
                 <Text style={[s.hdr, { width: COL.time }]}>Time</Text>
                 <Text style={[s.hdr, { width: COL.pace }]}>Pace</Text>
-                <Text style={[s.hdr, { width: COL.hr }]}>Heart Rate</Text>
+                <Text style={[s.hdr, { width: COL.hr }]}>Heart rate</Text>
                 <Text style={[s.hdr, { width: COL.cad }]}>Cadence</Text>
                 <Text style={[s.hdr, { width: COL.stride }]}>Stride</Text>
               </View>
               {rows.map(({ split, segKm, pace }, i) => (
                 <View key={i} style={[s.metricRow, i > 0 && s.sep]}>
-                  <Text style={[s.val, { width: COL.dist, color: colors.accent }]}>{fmtDistance(segKm, units.dist)}</Text>
-                  <Text style={[s.val, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(split.timeSec)}</Text>
-                  <Text style={[s.val, { width: COL.pace, color: colors.iconOrange }]}>{pace > 0 ? fmtPace(pace, units.dist) : '—'}</Text>
-                  <Text style={[s.val, { width: COL.hr, color: colors.hrLine }]}>{split.avgHr != null ? `${split.avgHr} bpm` : '—'}</Text>
-                  <Text style={[s.val, { width: COL.cad, color: colors.textPrimary }]}>{split.cadence != null ? `${split.cadence} spm` : '—'}</Text>
-                  <Text style={[s.val, { width: COL.stride, color: colors.textPrimary }]}>{split.strideM != null ? `${split.strideM.toFixed(2)} m` : '—'}</Text>
+                  <Text style={[s.val, { width: COL.dist, color: runText.distance }]}>{fmtDistance(segKm, units.dist)}</Text>
+                  <Text style={[s.val, { width: COL.time, color: runText.time }]}>{fmtMMSS(split.timeSec)}</Text>
+                  <Text style={[s.val, { width: COL.pace, color: runText.pace }]}>{pace > 0 ? fmtPace(pace, units.dist) : '—'}</Text>
+                  <Text style={[s.val, { width: COL.hr, color: runText.hr }]}>{split.avgHr != null ? `${split.avgHr} bpm` : '—'}</Text>
+                  <Text style={[s.val, { width: COL.cad }]}>{split.cadence != null ? `${split.cadence} spm` : '—'}</Text>
+                  <Text style={[s.val, { width: COL.stride }]}>{split.strideM != null ? `${split.strideM.toFixed(2)} m` : '—'}</Text>
                 </View>
               ))}
               <View style={[s.metricRow, s.totalSep]}>
-                <Text style={[s.val, s.totalVal, { width: COL.dist, color: colors.accent }]}>{fmtDistance(run.distanceKm, units.dist)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.time, color: colors.iconTeal }]}>{fmtMMSS(run.timeSec)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.pace, color: colors.iconOrange }]}>{fmtPace(run.timeSec / run.distanceKm, units.dist)}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.hr, color: colors.hrLine }]}>{run.avgHr != null ? `${run.avgHr} bpm` : '—'}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.cad, color: colors.textPrimary }]}>{run.cadence != null ? `${Math.round(run.cadence)} spm` : '—'}</Text>
-                <Text style={[s.val, s.totalVal, { width: COL.stride, color: colors.textPrimary }]}>{run.strideM != null ? `${run.strideM.toFixed(2)} m` : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.dist, color: runText.distance }]}>{fmtDistance(run.distanceKm, units.dist)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.time, color: runText.time }]}>{fmtMMSS(run.timeSec)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.pace, color: runText.pace }]}>{fmtPace(run.timeSec / run.distanceKm, units.dist)}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.hr, color: runText.hr }]}>{run.avgHr != null ? `${run.avgHr} bpm` : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.cad }]}>{run.cadence != null ? `${Math.round(run.cadence)} spm` : '—'}</Text>
+                <Text style={[s.val, s.totalVal, { width: COL.stride }]}>{run.strideM != null ? `${run.strideM.toFixed(2)} m` : '—'}</Text>
               </View>
             </View>
           </ScrollView>
@@ -100,24 +100,24 @@ export default function SplitsScreen() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bgApp },
+  screen: shape.screen,
   center: { alignItems: 'center', justifyContent: 'center' },
-  notFound: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
+  notFound: font.support,
 
-  body:      { flex: 1, paddingHorizontal: 18 },
-  tableRow:  { flexDirection: 'row' },
+  body:      { flex: 1, paddingHorizontal: 16 },
+  tableRow:  { ...shape.card, flexDirection: 'row', paddingVertical: 0, overflow: 'hidden' },
   scrollArea:{ flex: 1 },
 
   pinRow:    { width: PINNED_W, height: ROW_H, flexDirection: 'row', alignItems: 'center' },
-  idx:       { fontFamily: fonts.mono, fontSize: 14, color: colors.textMuted, width: 30 },
+  idx:       { ...font.support, width: 30 },
 
   metricRow: { flexDirection: 'row', alignItems: 'center', height: ROW_H },
-  hdr:       { fontFamily: fonts.body, fontSize: 12, color: colors.textDim, paddingRight: 18 },
-  val:       { fontFamily: fonts.mono, fontSize: 14, color: colors.textPrimary, paddingRight: 18 },
+  hdr:       { ...font.caption, fontWeight: '600', paddingRight: 18 },
+  val:       { ...font.support, color: palette.ink, paddingRight: 18 },
 
-  sep:       { borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  sep:       { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.separatorStrong },
 
-  totalSep:   { borderTopWidth: 1, borderTopColor: colors.borderStrong },
-  totalLabel: { fontFamily: fonts.body, fontSize: 13, fontWeight: '700', color: colors.textPrimary },
-  totalVal:   { fontWeight: '700', color: colors.textPrimary },
+  totalSep:   { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.inkQuaternary },
+  totalLabel: { ...font.support, fontWeight: '600', color: palette.ink },
+  totalVal:   { fontWeight: '600' },
 })

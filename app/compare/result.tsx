@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { CompareView } from '../../src/components/CompareView'
 import { useRunStore } from '../../src/store/useRunStore'
-import { colors, fonts } from '../../src/utils/tokens'
+import { font, shape } from '../../src/utils/tokens'
 
 // Entry from All runs' "Compare ›" and Run Detail's sheet: same view, runs pre-filled.
 export default function CompareResult() {
@@ -21,6 +21,6 @@ export default function CompareResult() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bgApp },
-  notFound: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: 20 },
+  safe: shape.screen,
+  notFound: { ...font.support, textAlign: 'center', marginTop: 20 },
 })

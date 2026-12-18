@@ -4,7 +4,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRunSource, useSourceStarts } from '../../../src/run/RunSource'
 import { fmtMMSS } from '../../../src/utils/format'
-import { colors, fonts, spacing, zoneColor } from '../../../src/utils/tokens'
+import { Section } from '../../../src/components/ui'
+import { font, palette, shape, zoneColor } from '../../../src/utils/tokens'
 import { ZONE_NAMES, zoneRangeLabel, zoneTimes } from '../../../src/utils/zones'
 import { HrRangeBarsChart } from '../../../src/components/Chart'
 
@@ -37,14 +38,14 @@ export default function ZonesScreen() {
   return (
     <View style={s.screen}>
       {close}
-      <ScrollView style={s.body} contentContainerStyle={{ paddingBottom: insets.bottom + 24, gap: spacing.gap }}>
+      <ScrollView style={s.body} contentContainerStyle={{ paddingBottom: insets.bottom + 24, gap: 12 }}>
         {run.hrCurve && (
           <View style={s.chartCard}>
             <HrRangeBarsChart bars={run.hrCurve} timeSec={run.timeSec} plotH={150} />
           </View>
         )}
 
-        <Text style={s.sectionLabel}>ZONES</Text>
+        <Section title="Zones" />
         {zones ? (
           <View style={s.zones}>
             {zones.map((sec, i) => {
@@ -52,12 +53,12 @@ export default function ZonesScreen() {
               const pctStr = `${pct}%`
               // % goes after the bar; if it won't fit in the remaining track space, put it inside the bar
               const fillPx = (trackW * pct) / 100
-              const estPctW = pctStr.length * 7.3 + 10
+              const estPctW = pctStr.length * 8 + 10   // 13 pt digits
               const pctAfter = trackW === 0 || (trackW - fillPx) >= estPctW
               return (
                 <View key={i} style={s.zoneRow}>
                   <View style={s.zoneLabel}>
-                    <Text style={[s.zoneNum, { color: zoneColor(i) }]}>{i + 1}</Text>
+                    <Text style={s.zoneNum}>{i + 1}</Text>
                     <View style={s.zoneText}>
                       <Text style={s.zoneName} numberOfLines={1}>{ZONE_NAMES[i]}</Text>
                       <Text style={s.zoneRange} numberOfLines={1}>{zoneRangeLabel(i, starts)}</Text>
@@ -69,7 +70,7 @@ export default function ZonesScreen() {
                   >
                     {sec > 0 && (
                       <View style={[s.barFill, { width: `${pct}%`, backgroundColor: zoneColor(i) }]}>
-                        {!pctAfter && <Text style={s.pctIn} numberOfLines={1}>{pctStr}</Text>}
+                        {!pctAfter && <Text style={[s.pctIn, i === 4 && { color: palette.onRunning }]} numberOfLines={1}>{pctStr}</Text>}
                       </View>
                     )}
                     {(sec === 0 || pctAfter) && <Text style={s.pctOut} numberOfLines={1}>{pctStr}</Text>}
@@ -88,26 +89,26 @@ export default function ZonesScreen() {
 }
 
 const s = StyleSheet.create({
-  screen:   { flex: 1, backgroundColor: colors.bgApp },
+  screen:   shape.screen,
   center:   { alignItems: 'center', justifyContent: 'center' },
-  notFound: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
+  notFound: font.support,
 
-  body: { flex: 1, paddingHorizontal: 18 },
-  chartCard: { backgroundColor: colors.bgChart, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: spacing.radius, overflow: 'hidden' },
+  body: { flex: 1, paddingHorizontal: 16 },
+  chartCard: { ...shape.card, padding: 0, overflow: 'hidden' },
 
-  sectionLabel: { fontFamily: fonts.body, fontSize: 12, color: colors.textDim, letterSpacing: 0.6 },
-  noData: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted },
+  noData: font.support,
 
-  zones: { gap: 10 },
+  // widths on a 375 pt phone: label 116 + time 72 + gaps 20 + card 32 leave 103 for the bar
+  zones: { ...shape.card, gap: 10 },
   zoneRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  zoneLabel: { width: 104, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  zoneNum: { fontFamily: fonts.mono, fontSize: 16, fontWeight: '700' },
+  zoneLabel: { width: 116, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  zoneNum: { ...font.bodyStrong, width: 14 },   // ink: the bar carries the zone colour (yellow is not readable as text)
   zoneText: { flexShrink: 1 },
-  zoneName: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
-  zoneRange: { fontFamily: fonts.mono, fontSize: 10, color: colors.textFaint, marginTop: 1 },
-  barTrack: { flex: 1, height: 26, backgroundColor: colors.bgElevated, borderRadius: 6, overflow: 'hidden', flexDirection: 'row', alignItems: 'center' },
-  barFill: { height: 26, borderRadius: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 8 },
-  pctIn:  { fontFamily: fonts.mono, fontSize: 12, color: colors.bgApp },
-  pctOut: { fontFamily: fonts.mono, fontSize: 12, color: colors.textSecondary, paddingLeft: 6 },
-  zoneTime: { width: 66, textAlign: 'right', fontFamily: fonts.mono, fontSize: 13, color: colors.textPrimary },
+  zoneName: { ...font.caption, color: palette.ink },
+  zoneRange: font.caption,
+  barTrack: { flex: 1, height: 28, backgroundColor: palette.fillSoft, borderRadius: 6, overflow: 'hidden', flexDirection: 'row', alignItems: 'center' },
+  barFill: { height: 28, borderRadius: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 8 },
+  pctIn:  { ...font.caption, color: palette.ink },
+  pctOut: { ...font.caption, paddingLeft: 6 },
+  zoneTime: { ...font.support, width: 72, textAlign: 'right', color: palette.ink },
 })

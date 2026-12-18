@@ -4,50 +4,50 @@ import type { Run } from '../types'
 import type { DistUnit } from '../utils/units'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
 import { shownStep, stepName } from '../utils/step'
-import { colors } from '../utils/tokens'
-import { tableStyles as st } from './SplitsTable'
+import { font, palette, runColors, runText } from '../utils/tokens'
+import { Cell, tableStyles as st } from './SplitsTable'
 
+// The dot carries the colour; the name is ink (a run type's colour is not readable as text).
 export const SEGMENT_DISPLAY: Record<string, { label: string; color: (typeColor: string) => string }> = {
-  warmup:   { label: 'Warm-up',   color: () => colors.elevLine },
-  cooldown: { label: 'Cool-down', color: () => colors.elevLine },
+  warmup:   { label: 'Warm-up',   color: () => runColors.elevation },
+  cooldown: { label: 'Cool-down', color: () => runColors.elevation },
   rep:      { label: 'Work',      color: (tc) => tc },
   main:     { label: 'Work',      color: (tc) => tc },
-  rest:     { label: 'Rest',      color: () => colors.textMuted },
+  rest:     { label: 'Rest',      color: () => palette.inkTertiary },
 }
 
-// Renders just the segments table card. `showHr` adds the HR column (full screen only).
+// Renders just the segments table card. `showHr` adds the HR column (friend's run).
+// Widths on a 375 pt phone (319 pt inside the card): numbers are fixed at 70 / 68 / 68 (+ 38 for HR), enough for
+// "21.10 km", "12:34/mi" and "01:02:45" at 15 pt; the name takes the rest (113, or 75 with HR, where it is smaller so
+// "Recovery" stays whole) and may wrap to 2 lines.
 export function SegmentsTable({ run, typeColor, unit, limit, showHr, style }: {
   run: Run; typeColor: string; unit: DistUnit; limit?: number; showHr?: boolean; style?: StyleProp<ViewStyle>
 }) {
   if (!run.segments) return null
   const segments = limit != null ? run.segments.slice(0, limit) : run.segments
-  // TYPE column widens for long step names ("Recovery · 3′30″"); the other columns are flex 1
-  // ponytail: width from character count, measure with onLayout if names still cut off
-  const typeFlex = Math.max(1.4, ...segments.map(sg => (stepName(sg, unit).length ?? 0) / 7))
   return (
     <View style={[st.card, style]}>
-      <View style={[st.row, st.headerRow]}>
-        <Text style={[st.cell, st.hdr, { flex: typeFlex }]}>TYPE</Text>
-        <Text style={[st.cell, st.hdr]}>DIST</Text>
-        <Text style={[st.cell, st.hdr]}>PACE</Text>
-        <Text style={[st.cell, st.hdr]}>TIME</Text>
-        {showHr && <Text style={[st.cell, st.hdr]}>HR</Text>}
+      <View style={st.row}>
+        <Cell hdr style={sg.name}>Type</Cell>
+        <Cell hdr style={sg.dist}>Distance</Cell>
+        <Cell hdr style={sg.pace}>Pace</Cell>
+        <Cell hdr style={sg.time}>Time</Cell>
+        {showHr && <Cell hdr style={sg.hr}>HR</Cell>}
       </View>
       {segments.map((seg, i) => {
-        const display = SEGMENT_DISPLAY[seg.type] ?? { label: seg.type, color: () => colors.textMuted }
-        const dotColor = display.color(typeColor)
+        const display = SEGMENT_DISPLAY[seg.type] ?? { label: seg.type, color: () => palette.inkTertiary }
         const { km, sec } = shownStep(seg)  // a reached plan goal shows as planned, like Fitness
         const pace = km > 0 ? sec / km : 0
         return (
           <View key={i} style={[st.row, st.rowCenter, st.borderTop]}>
-            <View style={[st.cell, { flex: typeFlex, flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-              <View style={[sg.dot, { backgroundColor: dotColor }]} />
-              <Text style={[st.val, { color: dotColor }]} numberOfLines={1}>{stepName(seg, unit) || display.label}</Text>
+            <View style={[st.cell, sg.name, sg.nameRow]}>
+              <View style={[sg.dot, { backgroundColor: display.color(typeColor) }]} />
+              <Text style={[showHr ? sg.small : st.val, { flexShrink: 1 }]} numberOfLines={2}>{stepName(seg, unit) || display.label}</Text>
             </View>
-            <Text style={[st.cell, st.val]} numberOfLines={1}>{fmtDistance(km, unit)}</Text>
-            <Text style={[st.cell, st.val]} numberOfLines={1}>{pace > 0 ? fmtPace(pace, unit) : '—'}</Text>
-            <Text style={[st.cell, st.val]} numberOfLines={1}>{fmtMMSS(sec)}</Text>
-            {showHr && <Text style={[st.cell, st.val]} numberOfLines={1}>{seg.avgHr ?? '—'}</Text>}
+            <Cell style={[sg.dist, { color: runText.distance }]}>{fmtDistance(km, unit)}</Cell>
+            <Cell style={[sg.pace, { color: runText.pace }]}>{pace > 0 ? fmtPace(pace, unit) : '—'}</Cell>
+            <Cell style={[sg.time, { color: runText.time }]}>{fmtMMSS(sec)}</Cell>
+            {showHr && <Cell style={[sg.hr, { color: runText.hr }]}>{seg.avgHr ?? '—'}</Cell>}
           </View>
         )
       })}
@@ -56,5 +56,12 @@ export function SegmentsTable({ run, typeColor, unit, limit, showHr, style }: {
 }
 
 const sg = StyleSheet.create({
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  name:    { flex: 1 },
+  small:   { ...font.caption, color: palette.ink },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dist:    { width: 70 },
+  pace:    { width: 68 },
+  time:    { width: 68 },
+  hr:      { width: 38 },
+  dot:     { width: 8, height: 8, borderRadius: 4 },
 })

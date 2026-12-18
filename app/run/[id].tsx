@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
-import { Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { runKudos } from '../../src/api/friends'
+import { Icon, type IconName } from '../../src/components/Icon'
 import { MapPlaceholder } from '../../src/components/MapPlaceholder'
 import { RunCard } from '../../src/components/RunCard'
 import { names, type Person } from '../../src/friends/friends'
@@ -15,7 +16,7 @@ import { displayName } from '../../src/shoes/shoes'
 import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
 import { fmtDateFull, fmtDistance, fmtMMSS, fmtPace, fmtTemp, parseMMSS } from '../../src/utils/format'
-import { buttons, colors, fonts, runTypeColor, spacing } from '../../src/utils/tokens'
+import { buttons, font, palette, runTypeColor, shape } from '../../src/utils/tokens'
 import { computePrimaryZone } from '../../src/utils/zones'
 import { HrRangeBarsChart, PaceBarsChart } from '../../src/components/Chart'
 import type { PaceBar, PaceKind } from '../../src/components/Chart'
@@ -29,6 +30,7 @@ import { runInsights } from '../../src/runinsights/index'
 import { useAchievements } from '../../src/achievements/useAchievements'
 import { runBadgeText } from '../../src/achievements/words'
 import { Badge, placeColor } from '../../src/components/Badge'
+import { Chevron, Group, Row, Section } from '../../src/components/ui'
 
 const SOURCE_LABEL: Record<string, string> = {
   apple_health: 'Apple Health',
@@ -59,42 +61,33 @@ function getPaceRange(splits: Split[], u: DistUnit): { fastest: number; slowest:
 
 // ─── Hero ────────────────────────────────────────────────────────────────────
 
-const ICONS = {
-  distance:  require('../../assets/distance.png'),
-  time:      require('../../assets/time.png'),
-  pace:      require('../../assets/pace.png'),
-  hr:        require('../../assets/heart-rate.png'),
-  elevation: require('../../assets/elevation.png'),
-  calories:  require('../../assets/calories.png'),
-  weather:   require('../../assets/weather.png'),
-}
-
-// lavender card: big distance + the three headline stats (Dashboard week-card style)
+// white card: big distance + the three headline stats
 function Hero({ run, unit }: { run: Run; unit: DistUnit }) {
   const [num, unitLabel] = fmtDistance(run.distanceKm, unit).split(' ')
-  const stats = [
-    { icon: ICONS.time, label: 'Time',     value: fmtMMSS(run.timeSec) },
-    { icon: ICONS.pace, label: 'Avg pace', value: fmtPace(run.timeSec / run.distanceKm, unit) },
-    { icon: ICONS.hr,   label: 'Avg HR',   value: run.avgHr != null ? `${run.avgHr} bpm` : '—' },
+  const stats: { icon: IconName; label: string; value: string }[] = [
+    { icon: 'stopwatch',   label: 'Time',     value: fmtMMSS(run.timeSec) },
+    { icon: 'speedometer', label: 'Avg pace', value: fmtPace(run.timeSec / run.distanceKm, unit) },
+    { icon: 'heart',       label: 'Avg HR',   value: run.avgHr != null ? `${run.avgHr} bpm` : '—' },
   ]
   return (
-    <View style={hero.card}>
-      <View style={hero.labelRow}>
-        <Image source={ICONS.distance} style={hero.icon} />
-        <Text style={hero.label}>DISTANCE</Text>
+    <View style={s.card}>
+      <View style={s.labelRow}>
+        <Icon name="ruler" size={14} color={palette.inkSecondary} />
+        <Text style={font.caption}>Distance</Text>
       </View>
       <View style={hero.bigRow}>
-        <Text style={hero.big}>{num}</Text>
-        <Text style={hero.unit}>{unitLabel}</Text>
+        <Text style={font.hero}>{num}</Text>
+        <Text style={font.support}>{unitLabel}</Text>
       </View>
+      {/* three columns of 98 pt on a 375 pt phone: "12:34/mi" and "01:02:45" are about 80 pt at 20 pt */}
       <View style={hero.stats}>
         {stats.map(st => (
           <View key={st.label} style={hero.stat}>
-            <View style={hero.labelRow}>
-              <Image source={st.icon} style={hero.icon} />
-              <Text style={hero.statLabel}>{st.label}</Text>
+            <View style={s.labelRow}>
+              <Icon name={st.icon} size={14} color={palette.inkSecondary} />
+              <Text style={font.caption} numberOfLines={1}>{st.label}</Text>
             </View>
-            <Text style={hero.statValue}>{st.value}</Text>
+            <Text style={font.stat} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{st.value}</Text>
           </View>
         ))}
       </View>
@@ -105,7 +98,7 @@ function Hero({ run, unit }: { run: Run; unit: DistUnit }) {
 // ─── Stat Grid ───────────────────────────────────────────────────────────────
 
 interface StatCardProps {
-  icon: ReturnType<typeof require>
+  icon: IconName
   label: string
   value: string
   sub?: string
@@ -114,23 +107,24 @@ interface StatCardProps {
 
 function StatCard({ icon, label, value, sub, why }: StatCardProps) {
   const head = (
-    <View style={s.statLabelRow}>
-      <Image source={icon} style={s.statIcon} />
-      <Text style={s.statLabel}>{label}</Text>
+    <View style={s.labelRow}>
+      <Icon name={icon} size={14} color={palette.inkSecondary} />
+      <Text style={font.caption} numberOfLines={1}>{label}</Text>
     </View>
   )
   if (why) return (
     <TouchableOpacity style={s.statCard} onPress={() => Alert.alert(...why)} accessibilityRole="button" accessibilityHint="Explains why there is no data">
       {head}
       <Text style={s.statNone}>No data</Text>
-      <Text style={s.statHint}>Tap to see why ›</Text>
+      <Text style={font.caption}>Tap to see why ›</Text>
     </TouchableOpacity>
   )
   return (
     <View style={s.statCard}>
       {head}
-      <Text style={s.statValue}>{value}</Text>
-      {sub ? <Text style={s.statSub}>{sub}</Text> : null}
+      {/* half a card is 137 pt inside its padding; "12:34–14:20" is about 120 pt at 20 pt */}
+      <Text style={font.stat} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+      {sub ? <Text style={font.caption}>{sub}</Text> : null}
     </View>
   )
 }
@@ -150,51 +144,38 @@ function StatGrid({ run, unit }: { run: Run; unit: DistUnit }) {
   const zone = computePrimaryZone(run.hrHist, useSourceStarts())
   const cards: StatCardProps[] = [
     {
-      icon: ICONS.pace, label: 'PACE RANGE',
+      icon: 'speedometer', label: 'Pace range',
       value: paceRange ? `${fmtMMSS(paceRange.fastest)}–${fmtMMSS(paceRange.slowest)}` : '—',
       sub: `min/${unit}`,
     },
     {
-      icon: ICONS.hr, label: 'HR RANGE',
+      icon: 'heart', label: 'HR range',
       value: run.minHr != null && run.maxHr != null ? `${run.minHr}–${run.maxHr}` : '—',
       sub: 'bpm',
     },
-    { icon: ICONS.elevation, label: 'ELEVATION', value: run.elevGain != null ? `${run.elevGain} m` : '—' },
-    { icon: ICONS.calories,  label: 'CALORIES',  value: run.calories != null ? `${run.calories} kcal` : '—' },
+    { icon: 'mountain.2', label: 'Elevation', value: run.elevGain != null ? `${run.elevGain} m` : '—' },
+    { icon: 'flame',      label: 'Calories',  value: run.calories != null ? `${run.calories} kcal` : '—' },
     {
-      icon: ICONS.weather, label: 'WEATHER',
+      icon: 'cloud.sun', label: 'Weather',
       value: run.weather != null ? fmtTemp(run.weather.tempC, temp) : '—',
       sub: run.weather != null ? `Humidity ${run.weather.humidity}%` : undefined,
     },
     {
-      icon: ICONS.hr, label: 'PRIMARY ZONE',
+      icon: 'heart', label: 'Primary zone',
       value: zone ? `Zone ${zone.zone}` : '—',
       sub: zone ? `${zone.name} · ${Math.round(zone.timeSec / 60)}m` : undefined,
     },
   ]
   // RA-43: no value → the card stays, says "No data" and explains why on tap
   cards.push(run.cadence != null
-    ? { icon: ICONS.pace, label: 'CADENCE', value: `${Math.round(run.cadence)}`, sub: 'spm' }
-    : { icon: ICONS.pace, label: 'CADENCE', value: '', why: NO_CADENCE })
+    ? { icon: 'metronome', label: 'Cadence', value: `${Math.round(run.cadence)}`, sub: 'spm' }
+    : { icon: 'metronome', label: 'Cadence', value: '', why: NO_CADENCE })
   cards.push(run.strideM != null
-    ? { icon: ICONS.distance, label: 'AVG STRIDE LENGTH', value: run.strideM.toFixed(2), sub: 'm' }
-    : { icon: ICONS.distance, label: 'AVG STRIDE LENGTH', value: '', why: NO_STRIDE })
+    ? { icon: 'shoeprints.fill', label: 'Avg stride length', value: run.strideM.toFixed(2), sub: 'm' }
+    : { icon: 'shoeprints.fill', label: 'Avg stride length', value: '', why: NO_STRIDE })
   return (
     <View style={s.grid}>
       {cards.map(c => <StatCard key={c.label} {...c} />)}
-    </View>
-  )
-}
-
-function SectionTitle({ title, link, onPress }: { title: string; link?: string; onPress?: () => void }) {
-  return (
-    <View style={s.sectionRow}>
-      <Text style={s.sectionTitle}>{title}</Text>
-      {link && (
-        <TouchableOpacity style={s.linkPill} onPress={onPress} hitSlop={6}>
-          <Text style={s.linkText}>{link} →</Text>
-        </TouchableOpacity>
-      )}
     </View>
   )
 }
@@ -220,9 +201,9 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
 
   return (
     <>
-      <View>
-        <SectionTitle title="Pace" />
-        <View style={ch.card}>
+      <View style={s.block}>
+        <Section title="Pace" />
+        <View style={s.chartCard}>
           <PaceBarsChart
             bars={paceBars}
             avgPace={avgPace}
@@ -231,9 +212,9 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
         </View>
       </View>
       {run.hrCurve && (  // no HR recorded → no HR section (never a fake line)
-        <TouchableOpacity activeOpacity={0.7} onLayout={e => onHrY(e.nativeEvent.layout.y)} onPress={() => router.push(`${base}/${run.id}/zones`)}>
-          <SectionTitle title="Heart rate" link="Zones" onPress={() => router.push(`${base}/${run.id}/zones`)} />
-          <View style={ch.card}>
+        <TouchableOpacity style={s.block} activeOpacity={0.7} onLayout={e => onHrY(e.nativeEvent.layout.y)} onPress={() => router.push(`${base}/${run.id}/zones`)}>
+          <Section title="Heart rate" link="Zones" onLink={() => router.push(`${base}/${run.id}/zones`)} />
+          <View style={s.chartCard}>
             <HrRangeBarsChart
               bars={run.hrCurve}
               timeSec={run.timeSec}
@@ -254,17 +235,18 @@ function TargetSection({ run }: { run: Run }) {
   const rows = targetVsActual(eff[run.id] ?? null, run.segments, dist)
   if (rows.length === 0) return null
   return (
-    <View>
-      <SectionTitle title="Target pace" />
+    <View style={s.block}>
+      <Section title="Target pace" />
       <View style={s.targetCard}>
         <View style={s.targetRow}>
-          <Text style={[s.targetCell, s.targetStep]}>Rep</Text><Text style={s.targetCell}>Target</Text><Text style={s.targetCell}>Ran</Text>
+          <Text style={[s.targetHead, s.targetStep]}>Rep</Text><Text style={s.targetHead}>Target</Text><Text style={s.targetHead}>Ran</Text>
         </View>
+        {/* 311 pt inside the card: the step takes 1.4 of 3.4 (128 pt), a pace 91 pt for "12:34/mi" (61 pt) */}
         {rows.map(r => (
           <View key={r.n} style={s.targetRow}>
             <Text style={[s.targetCell, s.targetStep]} numberOfLines={1}>{r.name ? `${r.n} · ${r.name}` : r.n}</Text>
-            <Text style={s.targetCell}>{fmtPace(r.target, dist)}</Text>
-            <Text style={s.targetCell}>{fmtPace(r.actual, dist)}</Text>
+            <Text style={s.targetCell} numberOfLines={1}>{fmtPace(r.target, dist)}</Text>
+            <Text style={s.targetCell} numberOfLines={1}>{fmtPace(r.actual, dist)}</Text>
           </View>
         ))}
       </View>
@@ -279,8 +261,8 @@ function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string
   const { base } = useRunSource()
   if (!run.segments) return null
   return (
-    <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`${base}/${run.id}/segments`)}>
-      <SectionTitle title="Structure" link="See all" onPress={() => router.push(`${base}/${run.id}/segments`)} />
+    <TouchableOpacity style={s.block} activeOpacity={0.7} onPress={() => router.push(`${base}/${run.id}/segments`)}>
+      <Section title="Structure" link="See all" onLink={() => router.push(`${base}/${run.id}/segments`)} />
       <SegmentsTable run={run} typeColor={typeColor} unit={unit} limit={5} />
     </TouchableOpacity>
   )
@@ -344,14 +326,15 @@ function EditRunModal({ run, onClose, onSave }: {
     : Object.values(ints).some(Number.isNaN) ? 'HR and elevation must be whole numbers'
     : null
 
+  // one row of the sheet's groups: label left, value right
   const field = (label: string, k: keyof typeof f, props: Partial<ComponentProps<typeof TextInput>> = {}) => (
-    <View style={ed.field}>
-      <Text style={ed.label}>{label}</Text>
+    <View style={ed.row} key={k}>
+      <Text style={font.body}>{label}</Text>
       <TextInput
         style={ed.input}
         value={f[k]}
         onChangeText={set(k)}
-        placeholderTextColor={colors.textGhost}
+        placeholderTextColor={palette.inkTertiary}
         {...props}
       />
     </View>
@@ -361,10 +344,12 @@ function EditRunModal({ run, onClose, onSave }: {
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <KeyboardAvoidingView style={ed.sheet} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={ed.bar}>
-          <TouchableOpacity onPress={onClose}><Text style={ed.cancel}>Cancel</Text></TouchableOpacity>
-          <Text style={ed.title}>Edit Run</Text>
+          <TouchableOpacity style={buttons.link} onPress={onClose} hitSlop={10}><Text style={buttons.linkText}>Cancel</Text></TouchableOpacity>
+          <Text style={font.bodyStrong}>Edit run</Text>
           <TouchableOpacity
+            style={[buttons.link, !!error && { opacity: 0.4 }]}
             disabled={!!error}
+            hitSlop={10}
             onPress={() => {
               // send only fields the user touched: the text round-trip (rounded time, trimmed name)
               // must not turn untouched HealthKit values into edits
@@ -373,26 +358,26 @@ function EditRunModal({ run, onClose, onSave }: {
                 .filter(([k]) => f[FORM_KEY[k as EditFields]] !== start[FORM_KEY[k as EditFields]])) as RunEdits)
             }}
           >
-            <View style={[buttons.primary, !!error && { opacity: 0.4 }]}><Text style={buttons.primaryText}>Save</Text></View>
+            <Text style={buttons.linkText}>Save</Text>
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={ed.body} keyboardShouldPersistTaps="handled">
-          {field('Name', 'name')}
-          <View style={ed.row}>
+          <Group>
+            {field('Name', 'name')}
             {field(`Distance (${dist})`, 'distance', { keyboardType: 'decimal-pad' })}
             {field('Time', 'time', { keyboardType: 'numbers-and-punctuation', placeholder: 'h:mm:ss' })}
-          </View>
-          <Text style={ed.pace}>
+          </Group>
+          <Text style={font.support}>
             Avg pace: {distanceKm > 0 && timeSec ? fmtPace(timeSec! / distanceKm, dist) : '—'}
           </Text>
-          <View style={ed.row}>
+          <Group>
             {field('Avg HR', 'avgHr', { keyboardType: 'number-pad', placeholder: '—' })}
             {field('Min HR', 'minHr', { keyboardType: 'number-pad', placeholder: '—' })}
             {field('Max HR', 'maxHr', { keyboardType: 'number-pad', placeholder: '—' })}
-          </View>
-          {field('Elevation gain (m)', 'elevGain', { keyboardType: 'number-pad', placeholder: '—' })}
+            {field('Elevation gain (m)', 'elevGain', { keyboardType: 'number-pad', placeholder: '—' })}
+          </Group>
           {error && <Text style={ed.error}>{error}</Text>}
-          <Text style={ed.note}>Splits and charts keep the original recorded data.</Text>
+          <Text style={font.caption}>Splits and charts keep the original recorded data.</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
@@ -420,16 +405,16 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={cs.sheet}>
         <View style={cs.header}>
-          <Text style={cs.title}>Compare with…</Text>
-          <TouchableOpacity onPress={onClose} hitSlop={8}>
-            <Text style={cs.close}>✕</Text>
+          <Text style={font.bodyStrong}>Compare with…</Text>
+          <TouchableOpacity onPress={onClose} hitSlop={14} accessibilityLabel="Close">
+            <Icon name="xmark" size={17} color={palette.inkSecondary} weight="semibold" />
           </TouchableOpacity>
         </View>
         <FlatList
           data={others}
           keyExtractor={r => r.id}
           contentContainerStyle={cs.list}
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           renderItem={({ item }) => (
             <RunCard
               run={item}
@@ -442,17 +427,14 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
           )}
           ListEmptyComponent={<Text style={cs.empty}>No other {typeName} runs</Text>}
         />
-        <TouchableOpacity
-          style={cs.allRow}
-          activeOpacity={0.7}
-          onPress={() => {
-            onClose()
-            router.dismissTo({ pathname: '/runs', params: { select: run.id } })
-          }}
-        >
-          <Text style={cs.allText}>Choose from all runs</Text>
-          <Text style={cs.allChevron}>›</Text>
-        </TouchableOpacity>
+        <View style={cs.all}>
+          <Group>
+            <Row label="Choose from all runs" chevron onPress={() => {
+              onClose()
+              router.dismissTo({ pathname: '/runs', params: { select: run.id } })
+            }} />
+          </Group>
+        </View>
       </View>
     </Modal>
   )
@@ -488,7 +470,7 @@ export default function RunDetail() {
   }
 
   const type = run.typeId ? typeMap[run.typeId] : null
-  const typeColor = type ? runTypeColor(type.hue) : colors.textGhost
+  const typeColor = type ? runTypeColor(type.hue) : palette.inkQuaternary
   const shoe = shoes.find(x => x.id === run.shoeId)
 
   // RA-8: pick a shoe; then offer it as this type's default (not if it already is, or the run has no type)
@@ -521,29 +503,33 @@ export default function RunDetail() {
           <View style={s.kickerRow}>
             {/* RA-39: tap to set/change the type (never renames the run) */}
             <TouchableOpacity
-              style={[s.typePill, { backgroundColor: typeColor + '40' }]}
+              style={[s.pill, { backgroundColor: typeColor + '33' }]}  // ink text on a light tint: the type colour itself is under 4.5:1 as text
               activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6 }}
               disabled={readOnly}
               onPress={() => pickRunType('Run type', run.needsType ? undefined : run.typeId, typeId => setType([run.id], typeId))}
             >
               <View style={[s.typeDot, { backgroundColor: typeColor }]} />
-              <Text style={[s.typePillText, { color: typeColor }]}>{type?.name ?? 'Unclassified'}{readOnly ? '' : ' ▾'}</Text>
+              <Text style={s.pillText}>{type?.name ?? 'Unclassified'}</Text>
+              {!readOnly && <Icon name="chevron.down" size={10} color={palette.ink} weight="semibold" />}
             </TouchableOpacity>
             {/* RA-42: saved or detected sub-type; tap to confirm / edit */}
             {run.typeId && (!readOnly || label(eff[run.id] ?? null, units.dist)) && (
-              <TouchableOpacity style={s.subPill} activeOpacity={0.7} disabled={readOnly} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
-                <Text style={s.subPillText} numberOfLines={1}>{label(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'}{readOnly ? '' : ' ▾'}</Text>
+              <TouchableOpacity style={[s.pill, s.pillWhite, { flexShrink: 1 }]} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6 }} disabled={readOnly} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
+                <Text style={[s.pillText, { flexShrink: 1 }]} numberOfLines={1}>{label(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'}</Text>
+                {!readOnly && <Icon name="chevron.down" size={10} color={palette.ink} weight="semibold" />}
               </TouchableOpacity>
             )}
-            <Text style={s.kicker}>{fmtDateFull(run.date).toUpperCase()}</Text>
+            <Text style={font.caption}>{fmtDateFull(run.date)}</Text>
           </View>
           {(!readOnly || shoe) && (
-            <TouchableOpacity style={s.shoePill} activeOpacity={0.7} disabled={readOnly} onPress={chooseShoe}>
-              <Text style={s.shoePillText}>Shoe: {shoe ? displayName(shoe) : 'none'}{readOnly ? '' : ' ▾'}</Text>
+            <TouchableOpacity style={[s.pill, s.pillWhite, { alignSelf: 'flex-start' }]} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6 }} disabled={readOnly} onPress={chooseShoe}>
+              <Text style={[s.pillText, { flexShrink: 1 }]} numberOfLines={1}>Shoe: {shoe ? displayName(shoe) : 'none'}</Text>
+              {!readOnly && <Icon name="chevron.down" size={10} color={palette.ink} weight="semibold" />}
             </TouchableOpacity>
           )}
-          <Text style={s.title}>{run.name}</Text>
-          <Text style={s.source}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
+          <Text style={font.number}>{run.name}</Text>
+          <Text style={font.caption}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
           {!readOnly && <KudosLine id={run.id} />}
         </View>
 
@@ -554,15 +540,16 @@ export default function RunDetail() {
           {facts.map((f, i) => (
             <TouchableOpacity
               key={f.key}
-              style={i === 0 ? [s.lime, s.factRow] : [s.factPlain, s.factRow]}
+              style={s.fact}
               activeOpacity={0.7}
               onPress={() =>
                 f.link.to === 'run' ? router.push(`${base}/${f.link.id}`)
                 : f.link.to === 'hrChart' ? scroll.current?.scrollTo({ y: hrY.current - headerH - 12, animated: true })
                 : router.push(`${base}/${run.id}/${f.link.to}`)}
             >
-              <Text style={i === 0 ? s.limeText : s.factText}>{f.text}</Text>
-              <Text style={[i === 0 ? s.limeText : s.factText, { flexShrink: 0 }]}>›</Text>
+              {i === 0 && <Icon name="bolt.fill" size={17} color={palette.running} />}
+              <Text style={[i === 0 ? font.bodyStrong : font.body, { flex: 1 }]}>{f.text}</Text>
+              <Chevron />
             </TouchableOpacity>
           ))}
         </View>
@@ -576,26 +563,28 @@ export default function RunDetail() {
               scroll.current?.scrollTo({ y: e.nativeEvent.layout.y - headerH - 8, animated: true })  // clear of the bar
             }}
           >
-            <SectionTitle title="Achievements" />
-            <View style={s.wonCard}>
-              {won.map((w, i) => (
-                <TouchableOpacity key={w.badge.key} style={[s.wonRow, i > 0 && s.wonLine]} activeOpacity={0.7}
-                  onPress={() => router.push(`/achievements/${w.badge.key}`)}>
-                  <Badge badge={w.badge} size={44} color={w.place ? placeColor(w.place) : undefined} />
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text style={s.wonName}>{w.badge.name}</Text>
-                    <Text style={s.wonText}>{runBadgeText(w, units.dist)}</Text>
-                  </View>
-                  <Text style={s.wonName}>›</Text>
-                </TouchableOpacity>
-              ))}
+            <View style={s.block}>
+              <Section title="Achievements" />
+              <Group inset={72}>
+                {won.map(w => (
+                  <TouchableOpacity key={w.badge.key} style={s.wonRow} activeOpacity={0.7}
+                    onPress={() => router.push(`/achievements/${w.badge.key}`)}>
+                    <Badge badge={w.badge} size={44} color={w.place ? placeColor(w.place) : undefined} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={font.bodyStrong}>{w.badge.name}</Text>
+                      <Text style={font.caption}>{runBadgeText(w, units.dist)}</Text>
+                    </View>
+                    <Chevron />
+                  </TouchableOpacity>
+                ))}
+              </Group>
             </View>
           </View>
         )}
 
         {/* splits — tap to open the full splits screen */}
-        <TouchableOpacity activeOpacity={0.7} onPress={() => router.push(`${base}/${run.id}/splits`)}>
-          <SectionTitle title="Splits" link="See all" onPress={() => router.push(`${base}/${run.id}/splits`)} />
+        <TouchableOpacity style={s.block} activeOpacity={0.7} onPress={() => router.push(`${base}/${run.id}/splits`)}>
+          <Section title="Splits" link="See all" onLink={() => router.push(`${base}/${run.id}/splits`)} />
           <SplitsTable run={run} unit={units.dist} limit={5} />
         </TouchableOpacity>
 
@@ -605,8 +594,8 @@ export default function RunDetail() {
 
         {/* charts */}
         <ChartsSection run={run} typeColor={typeColor} unit={units.dist} onHrY={y => { hrY.current = y }} />
-        <View>
-          <SectionTitle title="Map" />
+        <View style={s.block}>
+          <Section title="Map" />
           <MapPlaceholder />
         </View>
       </ScrollView>
@@ -630,118 +619,57 @@ export default function RunDetail() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  safe:    { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, gap: 26 },
+  safe:    shape.screen,
+  content: { ...shape.content, paddingTop: 12 },
+  block:   { gap: 8 },   // a section title and what is under it
 
-  header:    { gap: 6 },
+  header:   { gap: 8 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  subPill:      { maxWidth: '70%', flexShrink: 1, height: 28, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.bgSurface },
-  subPillText:  { fontFamily: fonts.mono, fontSize: 11, color: colors.textPrimary },
-  targetCard:   { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 14, gap: 6 },
-  targetRow:    { flexDirection: 'row', justifyContent: 'space-between' },
-  targetCell:   { flex: 1, fontFamily: fonts.mono, fontSize: 12, color: colors.textSecondary },
-  targetStep:   { flex: 1.4 },  // "12 · 3′20″" needs more room than a pace
-  typePill:     { flexDirection: 'row', alignItems: 'center', gap: 7, height: 28, paddingHorizontal: 11, borderRadius: 14 },
-  typePillText: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600' },
-  shoePill:     { alignSelf: 'flex-start', marginTop: 8, backgroundColor: colors.bgElevated, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  shoePillText: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
+  pill:      { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, borderRadius: 16 },
+  pillWhite: { backgroundColor: palette.card, maxWidth: '100%' },
+  pillText:  { ...font.caption, fontWeight: '600', color: palette.ink },
   typeDot:   { width: 8, height: 8, borderRadius: 4 },
-  kicker:    { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.3 },
-  title:     { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
-  kudos:     { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-  source:    { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
+  kudos:     { ...font.caption, fontWeight: '600', color: palette.ink },
 
-  summary: { gap: 10 },
-  grid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  statCard: { flexBasis: '47%', flexGrow: 1, backgroundColor: colors.bgSurface, borderRadius: 18, padding: 14, gap: 6 },
-  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statIcon:  { width: 13, height: 13, tintColor: colors.textPrimary },
-  statLabel: { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.3 },
-  statValue: { fontFamily: fonts.mono, fontSize: 18, fontWeight: '600', color: colors.textPrimary },
-  statSub:   { fontFamily: fonts.body, fontSize: 10, color: colors.textMuted, marginTop: -2 },
-  statNone:  { fontFamily: fonts.body, fontSize: 15, fontWeight: '600', color: colors.textMuted },
-  statHint:  { fontFamily: fonts.body, fontSize: 10, color: colors.textGhost, marginTop: -2 },
+  summary: { gap: 12 },
+  card:    shape.card,
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  grid:    { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  statCard: { ...shape.card, flexBasis: '47%', flexGrow: 1, padding: 14, gap: 6 },
+  statNone: { ...font.support, fontWeight: '600' },
 
-  lime:     { backgroundColor: colors.highlight, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
-  limeText: { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
-  factRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  wonCard:   { backgroundColor: colors.bgSurface, borderRadius: 18, paddingHorizontal: 14 },
-  wonRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  wonLine:   { borderTopWidth: 1, borderTopColor: colors.borderSubtle },
-  wonName:   { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  wonText:   { fontFamily: fonts.body, fontSize: 12, color: colors.textDim },
-  factPlain: { backgroundColor: colors.bgSurface, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
-  factText:  { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  fact:      { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  wonRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
 
-  sectionRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  sectionTitle: { fontFamily: fonts.body, fontSize: 19, fontWeight: '600', color: colors.textPrimary },
-  linkPill:     buttons.outline,
-  linkText:     buttons.outlineText,
+  chartCard:    { ...shape.card, padding: 0, overflow: 'hidden' },
+  targetCard:   { ...shape.card, gap: 8 },
+  targetRow:    { flexDirection: 'row', justifyContent: 'space-between' },
+  targetHead:   { ...font.caption, flex: 1 },
+  targetCell:   { ...font.support, flex: 1, color: palette.ink },
+  targetStep:   { flex: 1.4 },  // "12 · 3′20″" needs more room than a pace
 
-  notFound: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
+  notFound: { ...font.support, textAlign: 'center', marginTop: 40 },
 })
 
-// lavender hero, ink on lavender (Dashboard week-card language)
 const hero = StyleSheet.create({
-  card:      { backgroundColor: colors.highlight, borderRadius: 26, padding: 22 },
-  labelRow:  { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  icon:      { width: 13, height: 13, tintColor: colors.ink },
-  label:     { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink, letterSpacing: 0.3 },
-  bigRow:    { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 },
-  big:       { fontFamily: fonts.mono, fontSize: 56, fontWeight: '600', color: colors.ink },
-  unit:      { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.ink },
-  stats:     { flexDirection: 'row', marginTop: 14, gap: 8 },
-  stat:      { flex: 1, gap: 4 },
-  statLabel: { fontFamily: fonts.body, fontSize: 10, fontWeight: '500', color: colors.ink, opacity: 0.8 },
-  statValue: { fontFamily: fonts.mono, fontSize: 16, fontWeight: '600', color: colors.ink },
-})
-
-const ch = StyleSheet.create({
-  card: { backgroundColor: colors.bgSurface, borderRadius: 18, overflow: 'hidden' },
+  bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 },
+  stats:  { flexDirection: 'row', marginTop: 16, gap: 8 },
+  stat:   { flex: 1, gap: 4 },
 })
 
 const ed = StyleSheet.create({
-  sheet:  { flex: 1, backgroundColor: colors.bgApp },
-  bar:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.screenH, borderBottomWidth: 1, borderColor: colors.borderDefault },
-  title:  { fontFamily: fonts.body, fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  cancel: { fontFamily: fonts.body, fontSize: 15, color: colors.textMuted },
-  body:   { padding: spacing.screenH, gap: 14 },
-  row:    { flexDirection: 'row', gap: 10 },
-  field:  { flex: 1, gap: 6 },
-  label:  { fontFamily: fonts.body, fontSize: 12, color: colors.textDim },
-  input:  {
-    backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 10,
-    paddingVertical: 12, paddingHorizontal: 14, color: colors.textPrimary, fontFamily: fonts.mono, fontSize: 15,
-  },
-  pace:   { fontFamily: fonts.mono, fontSize: 13, color: colors.textSecondary },
-  error:  { fontFamily: fonts.body, fontSize: 13, color: colors.danger },
-  note:   { fontFamily: fonts.body, fontSize: 12, color: colors.textFaint },
+  sheet:  shape.screen,
+  bar:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.separatorStrong },
+  body:   { padding: 16, gap: 12 },
+  row:    { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16 },
+  input:  { ...font.body, flex: 1, minHeight: 44, textAlign: 'right' },
+  error:  { ...font.caption, color: palette.danger },
 })
 
 const cs = StyleSheet.create({
-  sheet:  { flex: 1, backgroundColor: colors.bgApp },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.screenH,
-    paddingVertical: 16,
-  },
-  title: { fontFamily: fonts.body, fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-  close: { fontFamily: fonts.body, fontSize: 18, color: colors.textSecondary },
-  list:  { paddingHorizontal: spacing.screenH, paddingBottom: 16 },
-  empty: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
-  allRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginHorizontal: spacing.screenH,
-    marginBottom: 32,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.lime,
-    borderRadius: 18,
-  },
-  allText:    { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.lime },
-  allChevron: { fontFamily: fonts.body, fontSize: 18, color: colors.lime },
+  sheet:  shape.screen,
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 16 },
+  list:   { paddingHorizontal: 16, paddingBottom: 16 },
+  empty:  { ...font.support, textAlign: 'center', marginTop: 40 },
+  all:    { marginHorizontal: 16, marginBottom: 32 },
 })
