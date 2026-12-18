@@ -2,7 +2,7 @@
 import type { Run, Segment, SubType } from '../types/index.ts'
 import {
   NONE, PRESETS, amount, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
-  singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual, withPlanned,
+  labelRows, singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual, withPlanned,
 } from './subtypes.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
@@ -29,24 +29,26 @@ eq(amount({ km: 1.609344, effort: 'work', planned: { value: 1, unit: 'mi' } }, '
 const miSub: SubType = { blocks: [{ reps: 3, steps: [{ km: 1.609344, effort: 'work', planned: { value: 1, unit: 'mi' } }] }] }
 eq(label(miSub), '3 × 1 mi', 'label uses planned')
 eq(key(miSub), key({ blocks: [{ reps: 3, steps: [{ km: 1.609344, effort: 'work' }] }] }), 'planned never changes the match key')
-eq(label(repsSub(6, { km: 0.8 }, undefined, 90), 'mi'), '6 × 0.5 mi / 90 s', 'mi mode names in miles')
-eq(label(repsSub(6, { km: 0.8 }, 225, 90), 'mi'), '6 × 0.5 mi @ 6:02 / 90 s', 'target pace per mile')
+eq(label(repsSub(6, { km: 0.8 }, undefined, 90), 'mi'), '6 × 0.5 mi / 1:30 min', 'mi mode names in miles')
+eq(label(repsSub(6, { km: 0.8 }, 225, 90), 'mi'), '6 × 0.5 mi @ 6:02 / 1:30 min', 'target pace per mile')
 eq(label({ blocks: [{ reps: 1, steps: [f(0.4), f(0.8)] }] }, 'mi'), '0.25–0.5 mi', 'mi mode joined list')
-eq(label(repsSub(6, { km: 0.8 }, 225, 90)), '6 × 800 m @ 3:45 / 90 s', 'classic with pace')
-eq(label(repsSub(5, { km: 1 }, undefined, 120)), '5 × 1 km / 2′', 'whole minutes')
+eq(label(repsSub(6, { km: 0.8 }, 225, 90)), '6 × 800 m @ 3:45 / 1:30 min', 'classic with pace')
+eq(label(repsSub(5, { km: 1 }, undefined, 120)), '5 × 1 km / 2 min', 'whole minutes')
 eq(label(singleSub({ km: 10 }, 270)), '10 km @ 4:30', 'single with pace')
-eq(label(singleSub({ sec: 3600 })), '60′', 'single time')
+eq(label(singleSub({ sec: 3600 })), '60 min', 'single time')
 eq(label(singleSub({ km: 21.1 })), '21.1 km', 'half')
 eq(label({ blocks: [{ reps: 1, steps: [f(0.4), r(90), f(0.8), r(90), f(1.2), r(90), f(0.8), r(90), f(0.4)] }] }),
-  '400–800–1200–800–400 m / 90 s', 'pyramid')
+  '400–800–1200–800–400 m / 1:30 min', 'pyramid')
 eq(label({ blocks: [{ reps: 2, steps: [f(0.4), f(0.8), f(1.2)] }] }), '2 × (400–800–1200 m)', 'ladder in sets')
 const fartlek: SubType = { blocks: [{ reps: 5, steps: [{ sec: 120, effort: 'fast' }, { sec: 60, effort: 'steady' }, { sec: 60, effort: 'easy' }] }] }
-eq(label(fartlek), '5 × (2′ F / 1′ S / 1′ E)', 'fartlek')
-eq(label({ blocks: [{ reps: 1, steps: [{ sec: 150, effort: 'fast' }, r(45)] }] }), '2′30″ / 45 s', 'minutes + seconds')
+eq(label(fartlek), '5 × (2 min F / 1 min S / 1 min E)', 'fartlek')
+eq(label({ blocks: [{ reps: 1, steps: [{ sec: 150, effort: 'fast' }, r(45)] }] }), '2:30 min / 45 sec', 'minutes + seconds')
 eq(label({ blocks: [...repsSub(4, { km: 0.4 }, undefined, 60).blocks, ...singleSub({ km: 2 }).blocks] }),
-  '4 × 400 m / 1′ + 2 km', 'two blocks')
+  '4 × 400 m / 1 min + 2 km', 'two blocks')
 eq(blockLabels({ blocks: [...repsSub(4, { km: 0.4 }, undefined, 60).blocks, ...singleSub({ km: 2 }).blocks] }),
-  ['4 × 400 m / 1′', '2 km'], 'one label per block')
+  ['4 × 400 m / 1 min', '2 km'], 'one label per block')
+eq([labelRows({ blocks: [...repsSub(4, { km: 0.4 }, undefined, 60).blocks, ...singleSub({ km: 2 }).blocks] }), labelRows(null), labelRows({ blocks: [] })],
+  ['4 × 400 m / 1 min\n2 km', null, null], 'a row per block')
 eq(blockLabels(NONE), [], 'none has no block labels')
 eq(label(NONE), null, 'none has no label')
 eq(label(null), null, 'null has no label')
@@ -71,7 +73,7 @@ eq(compress(pyr), { reps: 1, steps: pyr }, 'no repeat → one block')
 eq(stepsFromSegments([seg('main', 3, 900), seg('main', 5, 1500)]).map(s => s.effort), ['steady', 'steady'], 'main → steady')
 
 // ─── detect ───
-eq(label(detect(run({ segments: watch6x800 }), null)), '6 × 800 m / 90 s', 'detect from Watch steps')
+eq(label(detect(run({ segments: watch6x800 }), null)), '6 × 800 m / 1:30 min', 'detect from Watch steps')
 eq(detect(run({}), null), singleSub({ km: 10 }), 'no steps → rounded distance')
 eq(detect(run({ typeId: null }), null), null, 'unclassified → none')
 eq(detect(run({ distanceKm: 0.8 }), null), null, 'under 1 km → none')
@@ -94,7 +96,7 @@ eq(eff.d, def6, 'detected: no steps → most-used type default')
 eq(eff.e, NONE, 'None stays None')
 eq(eff.u, null, 'unclassified run has none')
 eq(key(defaultFor(runs, 't1')), key(def6), 'most used')
-eq(inUse(runs, eff, 't1').map(s => label(s)), ['6 × 800 m / 90 s', '5 × 1 km / 2′'], 'distinct, newest first, None skipped')
+eq(inUse(runs, eff, 't1').map(s => label(s)), ['6 × 800 m / 1:30 min', '5 × 1 km / 2 min'], 'distinct, newest first, None skipped')
 
 // ─── sheet tab ───
 eq([tabFor(null), tabFor(NONE), tabFor(singleSub({ km: 10 })), tabFor(def6), tabFor(fartlek)],
@@ -111,19 +113,19 @@ eq(PRESETS.every(p => subProblem(p) === null && label(p) !== null), true, 'prese
 // ─── target vs actual ───
 const paced = repsSub(2, { km: 0.8 }, 225, 90)
 const done = [seg('rest', 1, 400), seg('rep', 0.8, 176), seg('rest', 0.2, 90), seg('rep', 0.8, 184)]
-eq(targetVsActual(paced, done), [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 230 }], 'reps matched in order')
+eq(targetVsActual(paced, done), [{ n: 1, name: '800 meters', target: 225, actual: 220 }, { n: 2, name: '800 meters', target: 225, actual: 230 }], 'reps matched in order')
 eq(targetVsActual(def6, done), [], 'no pace set → no rows')
 eq(targetVsActual(paced, null), [], 'no Watch steps → no rows')
 // RA-40: plan target paces on the steps beat a saved sub-type without paces
 const g = (paceSec: number) => ({ km: 0.8, paceSec, effort: 'fast' as const, block: [0, 0, 2, 2] as [number, number, number, number] })
 const planned = [{ ...seg('rep', 0.8, 176), goal: g(225) }, seg('rest', 0.2, 90), { ...seg('rep', 0.81, 186), goal: g(225) }]
-eq(targetVsActual(def6, planned), [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 233 }], 'plan paces win over a saved sub-type; pace on the planned 800 m (0.81 km in 186 s)')
+eq(targetVsActual(def6, planned), [{ n: 1, name: '800 meters', target: 225, actual: 220 }, { n: 2, name: '800 meters', target: 225, actual: 233 }], 'plan paces win over a saved sub-type; pace on the planned 800 m (0.81 km in 186 s)')
 eq(targetVsActual(null, planned).length, 2, 'plan paces need no sub-type')
 const mixed = [{ ...seg('rep', 0.8, 176), goal: g(225) }, { ...seg('rep', 0.4, 82), goal: { ...g(210), km: 0.4 } }, { ...seg('rep', 0.81, 200), goal: { ...g(240), km: undefined, sec: 200 } }]
-eq(targetVsActual(null, mixed).map(r => r.name), ['800 m', '400 m', '3′20″'], 'rows named by the planned step')
+eq(targetVsActual(null, mixed).map(r => r.name), ['800 meters', '400 meters', '3:20 minutes'], 'rows named by the planned step')
 // RA-6: a Watch step planned in metres keeps its name in mi mode; one without a planned unit follows the user's unit
 const pm = [{ ...seg('rep', 0.8, 176), goal: { ...g(225), planned: { value: 800, unit: 'm' as const } } }, { ...seg('rep', 0.4, 82), goal: { ...g(210), km: 0.4 } }]
-eq(targetVsActual(null, pm, 'mi').map(r => r.name), ['800 m', '0.25 mi'], 'mi mode: planned metres kept, unplanned in miles')
+eq(targetVsActual(null, pm, 'mi').map(r => r.name), ['800 meters', '0.25 miles'], 'mi mode: planned metres kept, unplanned in miles')
 
 // ─── review fixes: tolerant repeats, time reps, edge trim, all-steady, slow types, labels, validation ───
 const wr = (n: number, rests: number[], km = 0.812, sec = 180) => {  // n reps, rests between them
@@ -132,20 +134,20 @@ const wr = (n: number, rests: number[], km = 0.812, sec = 180) => {  // n reps, 
   return out
 }
 eq(label(detect(run({ segments: [seg('rest', 1.8, 600), ...wr(6, [88, 95, 68, 92, 90]), seg('rest', 1.5, 540)] }), null)),
-  '6 × 800 m / 90 s', 'varying rests still repeat')
+  '6 × 800 m / 1:30 min', 'varying rests still repeat')
 const timeReps: Segment[] = []
 ;[0.82, 0.76, 0.8, 0.74].forEach((km, i) => { timeReps.push(seg('rep', km, 180)); if (i < 3) timeReps.push(seg('rest', 0.2, 90)) })
 eq(label(detect(run({ segments: [seg('rest', 1.8, 600), ...timeReps, seg('rest', 1.5, 540)] }), null)),
-  '4 × 3′ / 90 s', 'time-based reps')
+  '4 × 3 min / 1:30 min', 'time-based reps')
 const asRep: Segment[] = [seg('rep', 2, 600)]
 for (let i = 0; i < 6; i++) asRep.push(seg('rep', 0.8, 180), seg('rest', 0.02, 90))
 asRep.push(seg('rep', 1.5, 495), seg('rest', 0, 60))
-eq(label(detect(run({ segments: asRep }), null)), '6 × 800 m / 90 s', 'warm-up and cool-down typed as rep')
+eq(label(detect(run({ segments: asRep }), null)), '6 × 800 m / 1:30 min', 'warm-up and cool-down typed as rep')
 eq(detect(run({ distanceKm: 8.5, segments: [seg('main', 2, 600), seg('main', 5, 1400), seg('main', 1.5, 455)] }), null),
   singleSub({ km: 5 }), 'warm-up / tempo / cool-down all typed main → the 5 km tempo only')
 eq(stepsFromSegments([seg('warmup', 2, 600), seg('rep', 0.8, 180), seg('cooldown', 0.1, 60), seg('rep', 0.8, 180), seg('cooldown', 2, 600)]).map(s => s.effort),
   ['fast', 'rest', 'fast'], 'warmup / cooldown are slow')
-eq(label({ blocks: [{ reps: 1, steps: [{ sec: 120, effort: 'fast' }, { sec: 60, effort: 'easy' }] }] }), '2′ F / 1′ E', 'no parentheses for one rep')
+eq(label({ blocks: [{ reps: 1, steps: [{ sec: 120, effort: 'fast' }, { sec: 60, effort: 'easy' }] }] }), '2 min F / 1 min E', 'no parentheses for one rep')
 eq(subProblem(repsSub(6, { km: 0.8 }, undefined, 90.5)), 'Time must be whole seconds', 'fractional rest')
 eq(subProblem(singleSub({ sec: 60.5 })), 'Time must be whole seconds', 'fractional time')
 eq(subProblem(singleSub({ km: 5 }, 225.5)), 'Time must be whole seconds', 'fractional pace')
@@ -155,29 +157,29 @@ eq(subProblem(singleSub({ km: 21.1 })), null, 'two decimals fine')
 // ─── re-review: edge trim by pace, strict time reps, zero-km steps ───
 const lab = (segs: Segment[]) => label(detect(run({ segments: segs }), null))
 const reps3 = (): Segment[] => [seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 180)]
-eq(lab([...reps3(), seg('rest', 0.02, 90), seg('rep', 1.5, 495)]), '3 × 800 m / 90 s', 'slow cool-down typed rep is trimmed')
-eq(lab([seg('rep', 2, 600), seg('rest', 0.02, 90), ...reps3()]), '3 × 800 m / 90 s', 'slow warm-up typed rep is trimmed')
-eq(lab([seg('rep', 1.6, 360), seg('rest', 0.02, 90), ...reps3()]), '1600–800–800–800 m / 90 s', 'a real first rep at rep pace is kept')
+eq(lab([...reps3(), seg('rest', 0.02, 90), seg('rep', 1.5, 495)]), '3 × 800 m / 1:30 min', 'slow cool-down typed rep is trimmed')
+eq(lab([seg('rep', 2, 600), seg('rest', 0.02, 90), ...reps3()]), '3 × 800 m / 1:30 min', 'slow warm-up typed rep is trimmed')
+eq(lab([seg('rep', 1.6, 360), seg('rest', 0.02, 90), ...reps3()]), '1600–800–800–800 m / 1:30 min', 'a real first rep at rep pace is kept')
 const uneven: Segment[] = []
 ;[60, 80, 100].forEach(r => uneven.push(seg('rep', 0.4, 75), seg('rest', 0.02, r)))
 uneven.push(seg('rep', 0.4, 75))
 eq(lab(uneven)?.startsWith('2 ×'), false, 'uneven rests are not a false 2×')
 eq(lab([seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.76, 190), seg('rest', 0.02, 90), seg('rep', 0.84, 197)]),
-  '3 × 800 m / 90 s', 'durations 17 s apart are not a timed rep')
+  '3 × 800 m / 1:30 min', 'durations 17 s apart are not a timed rep')
 eq(lab([seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0, 60), seg('rest', 0.02, 90), seg('rep', 0.8, 180)]) !== null, true, 'zero-km step does not crash')
 eq(stepsFromSegments([seg('rep', 0, 60), seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 180)]).length, 3, 'zero-km work step dropped')
 
 // ─── final review: target rows vs trimmed Watch steps, tabFor effort, timed reps by duration ───
 const tgt = repsSub(3, { km: 0.8 }, 225, 90)
 const reps3w = (): Segment[] => [seg('rep', 0.8, 176), seg('rest', 0.02, 90), seg('rep', 0.8, 180), seg('rest', 0.02, 90), seg('rep', 0.8, 184)]
-const expectRows = [{ n: 1, name: '800 m', target: 225, actual: 220 }, { n: 2, name: '800 m', target: 225, actual: 225 }, { n: 3, name: '800 m', target: 225, actual: 230 }]
+const expectRows = [{ n: 1, name: '800 meters', target: 225, actual: 220 }, { n: 2, name: '800 meters', target: 225, actual: 225 }, { n: 3, name: '800 meters', target: 225, actual: 230 }]
 eq(targetVsActual(tgt, [seg('rest', 2, 600), ...reps3w(), seg('rest', 1.5, 500)]), expectRows, 'warm-up/cool-down typed rest')
 eq(targetVsActual(tgt, [seg('rep', 2, 600), seg('rest', 0.02, 90), ...reps3w(), seg('rest', 0.02, 90), seg('rep', 1.5, 495)]), expectRows, 'slow warm-up/cool-down typed rep')
 eq(tabFor(repsSub(5, { km: 1 }, undefined, 90)), 'reps', 'fast reps tab')
 eq(tabFor({ blocks: [{ reps: 5, steps: [{ km: 1, effort: 'steady' }, { sec: 90, effort: 'rest' }] }] }), 'builder', 'steady reps → builder')
 eq(tabFor({ blocks: [{ reps: 1, steps: [{ km: 1, effort: 'easy' }] }] }), 'builder', 'easy single → builder')
 eq(lab([seg('rep', 0.85, 180), seg('rest', 0.02, 90), seg('rep', 0.95, 180), seg('rest', 0.02, 90), seg('rep', 1.0, 180)]),
-  '3 × 3′ / 90 s', 'same time, different distance → timed reps')
+  '3 × 3 min / 1:30 min', 'same time, different distance → timed reps')
 
 // ─── round time vs round distance (Bar's 4′/1′ run) ───
 const fourOne: Segment[] = [seg('rest', 2, 720)]
@@ -185,13 +187,13 @@ const fourOne: Segment[] = [seg('rest', 2, 720)]
   fourOne.push(seg('rep', km, s)); if (i < 4) fourOne.push(seg('rest', 0.15, 60))
 })
 fourOne.push(seg('rest', 1.5, 600))
-eq(label(detect(run({ segments: fourOne }), null)), '5 × 4′ / 1′', 'time goal: round, steady time beats a near-round distance')
+eq(label(detect(run({ segments: fourOne }), null)), '5 × 4 min / 1 min', 'time goal: round, steady time beats a near-round distance')
 const distGoal: Segment[] = []
 ;[[0.8, 178], [0.81, 184], [0.8, 181], [0.79, 186]].forEach(([km, s], i) => { distGoal.push(seg('rep', km, s)); if (i < 3) distGoal.push(seg('rest', 0.02, 90)) })
-eq(label(detect(run({ segments: distGoal }), null)), '4 × 800 m / 90 s', 'distance goal: round, steady km beats a wandering time')
+eq(label(detect(run({ segments: distGoal }), null)), '4 × 800 m / 1:30 min', 'distance goal: round, steady km beats a wandering time')
 eq(stepsFromSegments([seg('rep', 0.93, 240), seg('rest', 0.1, 60), seg('rep', 0.68, 180)]).map(s => s.sec ?? s.km), [240, 60, 180], 'ladder of timed steps stays in time')
 eq(label(detect(run({ distanceKm: 13.4, timeSec: 4150 }), null)), '13.5 km', 'single: nearest 0.5 km')
-eq(label(detect(run({ distanceKm: 8.37, timeSec: 2703 }), null)), '45′', 'single: time goal (45:03, 8.37 km) → 45′')
+eq(label(detect(run({ distanceKm: 8.37, timeSec: 2703 }), null)), '45 min', 'single: time goal (45:03, 8.37 km) → 45 min')
 eq(label(detect(run({ distanceKm: 8.5, timeSec: 2700 }), null)), '8.5 km', 'single: round distance wins over round time')
 eq(label(detect(run({ distanceKm: 10.1, timeSec: 2700 }), null)), '10 km', 'single: race distance first')
 
@@ -199,7 +201,7 @@ eq(label(detect(run({ distanceKm: 10.1, timeSec: 2700 }), null)), '10 km', 'sing
 eq(label(detect(run({ distanceKm: 9.6, segments: [seg('rest', 2, 660), seg('rep', 6.03, 1560), seg('rest', 1.6, 540)] }), null)),
   '6 km', 'tempo with slow warm-up / cool-down → main set only')
 eq(label(detect(run({ distanceKm: 7.9, segments: [seg('rest', 2, 660), seg('rep', 4.62, 1200), seg('rest', 1.3, 450)] }), null)),
-  '20′', 'timed tempo (20:00, 4.62 km) → 20′')
+  '20 min', 'timed tempo (20:00, 4.62 km) → 20 min')
 eq(label(detect(run({ distanceKm: 8, segments: [seg('main', 3, 840), seg('main', 5, 1395)] }), null)),
   '8 km', 'steady steps at one pace, no warm-up → whole run')
 
@@ -210,12 +212,12 @@ const warm: Segment = { type: 'warmup', label: 'Warm-up', distanceKm: 2, timeSec
 const plan800 = (its: number, done = its) => [warm, ...Array.from({ length: done }, (_, it) => [
   gseg({ km: 0.8, paceSec: 225, effort: 'fast', block: [0, it, its, 2] }),
   gseg({ sec: 90, effort: 'rest', block: [0, it, its, 2] }, 0.2, 90)]).flat()]
-eq(label(detect(run({ segments: plan800(6) }), null)), '6 × 800 m @ 3:45 / 90 s', 'goals: distance reps with pace')
-eq(label(detect(run({ segments: plan800(6, 2) }), null)), '6 × 800 m @ 3:45 / 90 s', 'goals: stopped early keeps planned reps')
+eq(label(detect(run({ segments: plan800(6) }), null)), '6 × 800 m @ 3:45 / 1:30 min', 'goals: distance reps with pace')
+eq(label(detect(run({ segments: plan800(6, 2) }), null)), '6 × 800 m @ 3:45 / 1:30 min', 'goals: stopped early keeps planned reps')
 const plan41 = Array.from({ length: 5 }, (_, it) => [
   gseg({ sec: 240, effort: 'fast', block: [0, it, 5, 2] }, 0.75, 240),
   gseg({ sec: 60, effort: 'rest', block: [0, it, 5, 2] }, 0.15, 60)]).flat()
-eq(label(detect(run({ segments: plan41 }), null)), '5 × 4′ / 1′', 'goals: time reps')
+eq(label(detect(run({ segments: plan41 }), null)), '5 × 4 min / 1 min', 'goals: time reps')
 eq(label(fromGoals([gseg({ km: 0.25, effort: 'fast', block: [0, 0, 2, 1] }), gseg({ km: 0.25, effort: 'fast', block: [0, 1, 2, 1] })])),
   '2 × 250 m', 'goals: 250 m not rounded')
 eq(detect(run({ segments: [warm, gseg({ km: 6, effort: 'steady', block: [0, 0, 1, 1] }, 6, 1500)] }), null),
@@ -231,24 +233,24 @@ const twoB = fromGoals([
   gseg({ km: 0.4, effort: 'fast', block: [0, 1, 2, 2] }), gseg({ sec: 60, effort: 'rest', block: [0, 1, 2, 2] }),
   gseg({ km: 0.2, effort: 'fast', block: [1, 0, 2, 2] }), gseg({ sec: 60, effort: 'rest', block: [1, 0, 2, 2] })])
 eq(twoB!.blocks.map(b => b.reps), [2, 2], 'goals: two blocks')
-eq(label(twoB), '2 × 400 m / 1′ + 2 × 200 m / 1′', 'goals: two blocks label')
+eq(label(twoB), '2 × 400 m / 1 min + 2 × 200 m / 1 min', 'goals: two blocks label')
 // a walk after the warm-up (own one-off block, or first step of one) isn't part of the session
 const reps800 = [0, 1, 2].flatMap(it => [
   gseg({ km: 0.8, effort: 'fast', block: [1, it, 3, 2] }), gseg({ sec: 90, effort: 'rest', block: [1, it, 3, 2] })])
 eq(label(fromGoals([gseg({ sec: 150, effort: 'rest', block: [0, 0, 1, 1] }), ...reps800])),
-  '3 × 800 m / 90 s', 'goals: walk block after warm-up dropped')
+  '3 × 800 m / 1:30 min', 'goals: walk block after warm-up dropped')
 eq(label(fromGoals([gseg({ sec: 150, effort: 'rest', block: [0, 0, 1, 2] }), gseg({ km: 2, effort: 'easy', block: [0, 0, 1, 2] }), ...reps800])),
-  '2 km + 3 × 800 m / 90 s', 'goals: leading walk dropped, easy start kept')
+  '2 km + 3 × 800 m / 1:30 min', 'goals: leading walk dropped, easy start kept')
 eq(label(fromGoals([0, 1, 2].flatMap(it => [
   gseg({ sec: 60, effort: 'rest', block: [0, it, 3, 2] }), gseg({ km: 0.4, effort: 'fast', block: [0, it, 3, 2] })]))),
-  '3 × (1′ / 400 m F)', 'goals: rest inside repeats kept')
+  '3 × (1 min / 400 m F)', 'goals: rest inside repeats kept')
 eq(fromGoals([gseg({ sec: 150, effort: 'rest', block: [0, 0, 1, 1] })]), null, 'goals: only a walk → guess')
 eq(tabFor({ blocks: [{ reps: 6, steps: [{ km: 0.8, effort: 'fast' }, { km: 0.2, effort: 'rest' }] }] }), 'builder', 'distance recovery → builder')
 // effort levels: a Fast + Steady plan (Bar's 8 / 2.5) → F / S, same key with or without a target pace
 const fs = (paceSec?: number) => fromGoals([
   gseg({ sec: 480, ...(paceSec ? { paceSec } : {}), effort: 'fast', kind: 'work', block: [0, 0, 1, 2] }, 1.6, 480),
   gseg({ sec: 150, effort: 'steady', kind: 'work', block: [0, 0, 1, 2] }, 0.45, 150)])
-eq(label(fs()), '8′ F / 2′30″ S', 'goals: fast + steady label')
+eq(label(fs()), '8 min F / 2:30 min S', 'goals: fast + steady label')
 eq(key(fs(300)), key(fs()), 'goals: fast + steady key ignores pace')
 
 // ─── plain Work effort (2026-12-09): F / S / E only on Fartlek or when the user sets them ───
@@ -256,8 +258,8 @@ const mixedFS: SubType = { blocks: [{ reps: 3, steps: [{ km: 0.8, effort: 'fast'
 eq(plain(mixedFS), { blocks: [{ reps: 3, steps: [{ km: 0.8, effort: 'work' }, { sec: 90, effort: 'rest' }, { km: 0.4, effort: 'work' }] }] }, 'plain: F/S/E → work, rest kept')
 eq(plain(plain(mixedFS)), plain(mixedFS), 'plain: idempotent')
 eq(plain(NONE), NONE, 'plain: None stays None')
-eq(label(plain(mixedFS)), '3 × (800–400 m / 90 s)', 'plain mixed reps read without letters')
-eq(label({ blocks: [{ reps: 1, steps: [{ sec: 120, effort: 'work' }, { sec: 60, effort: 'easy' }] }] }), '2′ / 1′ E', 'work next to a hand-set effort: no stray space')
+eq(label(plain(mixedFS)), '3 × (800–400 m / 1:30 min)', 'plain mixed reps read without letters')
+eq(label({ blocks: [{ reps: 1, steps: [{ sec: 120, effort: 'work' }, { sec: 60, effort: 'easy' }] }] }), '2 min / 1 min E', 'work next to a hand-set effort: no stray space')
 eq(repsSub(6, { km: 0.8 }, undefined, 90).blocks[0].steps[0].effort, 'work', 'Reps form builds work')
 eq(singleSub({ km: 10 }).blocks[0].steps[0].effort, 'work', 'Single form builds work')
 eq([tabFor(repsSub(6, { km: 0.8 }, undefined, 90)), tabFor(singleSub({ km: 10 }))], ['reps', 'single'], 'tabFor: work reps / single')
@@ -270,12 +272,12 @@ eq([...fartlekIds([{ id: 'a', name: 'Fartlek' }, { id: 'b', name: 'Interval' }])
 const fsG = [gseg({ sec: 120, effort: 'fast', kind: 'work', block: [0, 0, 3, 2] } as any, 0.5, 120),
              gseg({ sec: 60, effort: 'easy', kind: 'work', block: [0, 0, 3, 2] } as any, 0.2, 60)]
 const fsRun = run({ segments: [0, 1, 2].flatMap(it => fsG.map(g => ({ ...g, goal: { ...g.goal!, block: [0, it, 3, 2] as [number, number, number, number] } }))) })
-eq(label(detect(fsRun, null)), '3 × (2′ / 1′)', 'not Fartlek: plain work, no letters')
-eq(label(detect(fsRun, null, true)), '3 × (2′ F / 1′ E)', 'Fartlek: guessed efforts kept')
+eq(label(detect(fsRun, null)), '3 × (2 min / 1 min)', 'not Fartlek: plain work, no letters')
+eq(label(detect(fsRun, null, true)), '3 × (2 min F / 1 min E)', 'Fartlek: guessed efforts kept')
 eq(detect(fsRun, null)!.blocks[0].steps.map(s => s.effort), ['work', 'work'], 'not Fartlek: saved as work')
 const fRuns = [run({ id: 'x', typeId: 'fk', segments: fsRun.segments }), run({ id: 'y', typeId: 't1', segments: fsRun.segments })]
 const effF = effectiveAll(fRuns, new Set(['fk']))
-eq([label(effF.x), label(effF.y)], ['3 × (2′ F / 1′ E)', '3 × (2′ / 1′)'], 'effectiveAll: Fartlek type guesses, others plain')
+eq([label(effF.x), label(effF.y)], ['3 × (2 min F / 1 min E)', '3 × (2 min / 1 min)'], 'effectiveAll: Fartlek type guesses, others plain')
 eq(effectiveAll([run({ id: 'z', subType: mixedFS })], new Set()).z, mixedFS, 'a saved sub-type is shown as saved (clean-up is the migration)')
 
 // I2: a mile-planned Watch goal keeps its planned unit (label), the match key still comes from km

@@ -3,7 +3,7 @@ import { cmToFtIn, cToF, kgToLb, type HeightUnit, type TempUnit, type WeightUnit
 export function fmtDuration(sec: number): string {
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
-  return h > 0 ? `${h}h ${m}m` : `${m}m`
+  return h > 0 ? `${h} h ${m} min` : `${m} min`
 }
 
 export function fmtPace(secPerKm: number, unit: 'km' | 'mi'): string {

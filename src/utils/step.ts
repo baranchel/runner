@@ -2,7 +2,7 @@
 // (200 m, 2:30), not HealthKit's stored figure (209 m, 2:29 — distance chunks run past the step's end).
 // Display only: stored segments stay as imported. Pure — `node src/utils/step.check.ts` imports it.
 import type { Segment } from '../types/index.ts'
-import { amount } from '../subtypes/subtypes.ts'   // import cycle with subtypes.ts (it imports shownPace): fine, both only call at runtime
+import { amount, amountWords } from '../subtypes/subtypes.ts'   // import cycle with subtypes.ts (it imports shownPace): fine, both only call at runtime
 import type { DistUnit } from './units.ts'
 
 export const TIME_TOL = 5      // s: a time goal counts as reached within ±5 s
@@ -35,4 +35,13 @@ export function stepName(s: Segment, u: DistUnit = 'km'): string {
   const i = s.label.indexOf(' · ')
   if (!g || g.km == null || i < 0) return s.label
   return `${s.label.slice(0, i)} · ${amount({ km: g.km, effort: g.effort, planned: g.planned }, u)}`
+}
+
+/** stepName on two lines for the Structure tables: "Work · 800 m" → Work / 800 meters; amount null = one line.
+ *  The amount comes from the goal, with the unit as a word, whatever the stored label looks like. */
+export function stepLines(s: Segment, u: DistUnit = 'km'): { name: string; amount: string | null } {
+  const full = stepName(s, u)
+  const i = full.indexOf(' · ')
+  if (i < 0) return { name: full, amount: null }
+  return { name: full.slice(0, i), amount: s.goal && (s.goal.km != null || s.goal.sec != null) ? amountWords(s.goal, u) : full.slice(i + 3) }
 }

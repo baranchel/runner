@@ -90,7 +90,7 @@ function efficiency({ today, runs, starts, unit: u = 'km' }: Inputs): Finding | 
   const a = median(then.map(f => f.pace!))!, b = median(now.map(f => f.pace!))!
   return {
     key: 'efficiency', side: 'running', ...change(b - a, 5), boost: false,
-    values: { period: '3 MONTHS', from: fmtPace(a, u), to: fmtPace(b, u), delta: `${Math.round(Math.abs(b - a) / distIn(1, u))} s/${u}`, then: monthName(addDays(today, -75)) },
+    values: { period: '3 MONTHS', from: fmtPace(a, u), to: fmtPace(b, u), delta: `${Math.round(Math.abs(b - a) / distIn(1, u))} sec/${u}`, then: monthName(addDays(today, -75)) },
     evidence: `${fmtPace(a, u)} → ${fmtPace(b, u)}`,
     series: series(ok, today, 'month', 6, fs => { const m = median(fs.map(f => f.pace!)); return m == null ? null : m / distIn(1, u) }), seriesKind: 'line',
     runIds: now.map(f => f.id),

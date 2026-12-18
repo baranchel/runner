@@ -19,9 +19,9 @@ export interface RunFinding {
 
 export type TypeNames = Record<string, { name: string }>   // useTypeMap() fits this shape
 
-// "within 0 s/km" reads oddly; "within 1" is still true for anything under 1
+// "within 0 sec/km" reads oddly; "within 1" is still true for anything under 1
 // x is s/km; a mile is 1.609344 km, so the same gap reads bigger per mile
-const perUnit = (x: number, u: DistUnit) => `${Math.max(1, Math.round(Math.abs(u === 'mi' ? x * 1.609344 : x)))} s/${u}`
+const perUnit = (x: number, u: DistUnit) => `${Math.max(1, Math.round(Math.abs(u === 'mi' ? x * 1.609344 : x)))} sec/${u}`
 
 /** Watch-plan work steps (not the "Open" time after the last step). */
 const workSteps = (r: Run): Segment[] =>

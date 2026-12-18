@@ -47,13 +47,23 @@ const fmtPlanned = (p: PlannedDist) => `${+p.value.toFixed(2)} ${p.unit}`
 /** No planned unit: km mode as before ("800 m" under 1 km), mi mode always miles. */
 const fmtKm = (km: number, u: DistUnit) =>
   u === 'mi' ? `${+distIn(km, 'mi').toFixed(2)} mi` : km < 1 ? `${Math.round(km * 1000)} m` : `${+km.toFixed(2)} km`
-// 60 → 1′, 90 → 90 s, 150 → 2′30″
-export const fmtSec = (sec: number) =>
-  sec >= 60 && sec % 60 === 0 ? `${sec / 60}′` : sec < 120 ? `${sec} s` : `${Math.floor(sec / 60)}′${String(sec % 60).padStart(2, '0')}″`
+// Unit rule (Bar, 2026-12-18): sub-types and buttons write m, km, min, sec; tables write the whole word (amountWords).
+// One unit per time: under a minute seconds, else minutes. 45 → 45 sec, 60 → 1 min, 150 → 2:30 min
+const clock = (sec: number) => (sec < 60 ? String(sec) : sec % 60 === 0 ? String(sec / 60) : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`)
+export const fmtSec = (sec: number) => `${clock(sec)} ${sec < 60 ? 'sec' : 'min'}`
 const fmtPaceS = (p: number) => `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`
 /** A step's name: its planned unit if the Watch plan / user set one, else the user's distance unit. */
 export const amount = (s: SubStep, u: DistUnit = 'km') =>
   s.planned ? fmtPlanned(s.planned) : s.km != null ? fmtKm(s.km, u) : fmtSec(s.sec ?? 0)
+const WORDS: Record<string, [one: string, many: string]> = {
+  m: ['meter', 'meters'], km: ['kilometer', 'kilometers'], mi: ['mile', 'miles'], yd: ['yard', 'yards'], ft: ['foot', 'feet'],
+  min: ['minute', 'minutes'], sec: ['second', 'seconds'],
+}
+/** amount() for a table, with the unit as a word: "800 meters", "3:30 minutes". */
+export const amountWords = (s: SubStep, u: DistUnit = 'km') => {
+  const [n, unit] = amount(s, u).split(' ')
+  return `${n} ${WORDS[unit][n === '1' ? 0 : 1]}`
+}
 // target pace is stored per km; mi mode shows it per mile
 const pace = (s: SubStep, u: DistUnit) => (s.paceSec ? ` @ ${fmtPaceS(Math.round(u === 'mi' ? s.paceSec * 1.609344 : s.paceSec))}` : '')
 // any step under 1 km → all in metres ("400–800–1200 m"), else km ("1–2–3 km")
@@ -90,6 +100,9 @@ export const label = (sub: SubType | null, u: DistUnit = 'km'): string | null =>
 
 /** One label per block (the New run card lists them line by line); [] for no sub-type or "None". */
 export const blockLabels = (sub: SubType | null, u: DistUnit = 'km'): string[] => (sub ? sub.blocks.map(b => blockLabel(b, u)) : [])
+
+/** The label with every block on its own row, for screens that have room (Bar, 2026-12-18); null like label(). */
+export const labelRows = (sub: SubType | null, u: DistUnit = 'km'): string | null => blockLabels(sub, u).join('\n') || null
 
 /** "Same sub-type" key: the structure without target paces. */
 export const key = (sub: SubType | null): string | null =>
@@ -196,7 +209,7 @@ export function compress(steps: Raw[]): SubBlock {
 const stepCount = (sub: SubType) => sub.blocks.reduce((n, b) => n + b.reps * b.steps.length, 0)
 
 /** One distance or time: race distance (±3 %), else a time goal (≥ 20 min, within 10 s of a 5-minute mark,
- *  distance not round) → "45′", else the nearest 0.5 km. */
+ *  distance not round) → "45 min", else the nearest 0.5 km. */
 function singleOf(km: number, t: number): SubType {
   const race = RACES.some(r => Math.abs(km - r) / r <= 0.03)
   if (!race && t >= 1200 && Math.abs(t - Math.round(t / 300) * 300) <= 10 && Math.abs(km - Math.round(km * 2) / 2) > 0.05)
@@ -340,19 +353,19 @@ export function subProblem(sub: SubType): string | null {
       if (!((s.km ?? s.sec)! > 0)) return 'Distance and time must be above 0'
       if ((s.sec != null && !Number.isInteger(s.sec)) || (s.paceSec != null && !Number.isInteger(s.paceSec))) return 'Time must be whole seconds'
       if (s.km != null && Math.abs(s.km * 100 - Math.round(s.km * 100)) > 1e-9) return 'Distance: up to 2 decimals'
-      if (s.paceSec != null && !(s.paceSec > 0)) return 'Pace must be m:ss'
+      if (s.paceSec != null && !(s.paceSec > 0)) return 'Pace must be min:sec'
     }
   }
   return null
 }
 
 /** Target pace vs what was run, per work step that has a target. Work steps matched to Watch steps in order.
- *  name = the step's planned amount ("800 m", "4′"), so a mixed session shows which rep is which; '' if unknown. */
+ *  name = the step's planned amount ("800 meters", "4 minutes"), so a mixed session shows which rep is which; '' if unknown. */
 export function targetVsActual(sub: SubType | null, segs: Segment[] | null, u: DistUnit = 'km'): { n: number; name: string; target: number; actual: number }[] {
   // RA-40: the Watch plan's own target paces win (also when a sub-type saved before RA-40, or no type, has none)
   const plan = (segs ?? []).filter(g => g.goal?.paceSec && g.type !== 'rest' && g.distanceKm > 0)
   if (plan.length > 0) return plan.map((g, i) => ({
-    n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amount(g.goal!, u) : '',
+    n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amountWords(g.goal!, u) : '',
     target: g.goal!.paceSec!, actual: Math.round(shownPace(g)),  // on the planned distance, like Fitness
   }))
   if (!sub || !segs) return []
@@ -363,6 +376,6 @@ export function targetVsActual(sub: SubType | null, segs: Segment[] | null, u: D
     done = done.slice(first ? 1 : 0, done.length - (last ? 1 : 0))
   }
   return planned.flatMap((p, i) => (p.paceSec && done[i]
-    ? [{ n: i + 1, name: amount(p, u), target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
+    ? [{ n: i + 1, name: amountWords(p, u), target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
     : []))
 }

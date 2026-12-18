@@ -32,12 +32,12 @@ eq(kmAt(kms([300, 320]), 460), 1.5, '300 s + half of 320 s → 1.5 km')
 eq(split(run({ splits: kms([300, 300, 300, 290, 290, 290]) }))?.direction, 'down', 'second half 10 s/km quicker → negative split')
 eq(split(run({ splits: kms([300, 300, 300, 290, 290, 290]) }))?.score, 1, 'score = 10 ÷ 10')
 eq(split(run({ splits: kms([300, 300, 300, 291, 291, 291]) }))?.direction, 'steady', '9 s/km → even pacing')
-eq(split(run({ splits: kms([300, 300, 300, 315, 315, 315]) }))?.values, { delta: '15 s/km' }, 'fade: 15 s/km slower')
+eq(split(run({ splits: kms([300, 300, 300, 315, 315, 315]) }))?.values, { delta: '15 sec/km' }, 'fade: 15 s/km slower')
 eq(split(run({ splits: kms([300, 300]) })), null, 'under 3 km → none')
 eq(split(run({ splits: kms([300, 300, 300, 300, 300]), segments: [seg({}), seg({ type: 'rest' }), seg({}), seg({})] })), null, 'interval run → none')
 eq(split(run({ splits: kms([300, 300, 300, 300, 300]), segments: [seg({}), seg({}), seg({})] }))?.key, 'split',
   'same-pace steps with no recovery are not intervals')
-eq(split(run({ splits: kms([300, 300, 300, 300, 300]) }))?.values, { delta: '1 s/km' }, 'dead even reads "within 1", not 0')
+eq(split(run({ splits: kms([300, 300, 300, 300, 300]) }))?.values, { delta: '1 sec/km' }, 'dead even reads "within 1", not 0')
 // partial last km: 5.5 km, halves split at 2.75 km
 eq(Math.round(split(run({ splits: kms([300, 300, 300, 300, 300], { km: 0.5, sec: 150 }) }))!.score * 10), 0, '5.5 km all 300 s/km → even')
 
@@ -115,7 +115,7 @@ eq(weather(run({ id: 'me', date: '2026-12-01', weather: w(15) }), ten, T), null,
 const rest = seg({ type: 'rest', distanceKm: 0.2, timeSec: 90 })
 const rep = (sec: number) => seg({ distanceKm: 1, timeSec: sec })
 eq(reps(run({ segments: [rep(250), rest, rep(255), rest, rep(252)] }))?.values,
-  { n: '3', fast: '4:10/km', slow: '4:15/km', delta: '2 s/km' }, '3 reps, range + first→last')
+  { n: '3', fast: '4:10/km', slow: '4:15/km', delta: '2 sec/km' }, '3 reps, range + first→last')
 eq(reps(run({ segments: [rep(250), rest, rep(255), rest, rep(252)] }))?.direction, 'steady', 'last within 5 s/km of first')
 eq(reps(run({ segments: [rep(250), rest, rep(248), rest, rep(244)] }))?.direction, 'down', 'last 6 s/km quicker')
 eq(reps(run({ segments: [rep(250), rest, rep(250)] })), null, '2 reps → none')
@@ -136,7 +136,7 @@ eq(findings(withMileSplits, [], {}).find(f => f.key === 'fastestKm')!.values.uni
 eq(findings(run({ splits: kms([300, 280, 310]) }), [], {}, 'mi').find(f => f.key === 'fastestKm')!.values.unit, 'km', 'no mile splits yet → km')
 eq(findings(run({ splits: kms([300, 280, 310]) }), [], {}, 'mi').find(f => f.key === 'fastestKm')!.values.pace, '7:31/mi', 'km rows, pace per mile')
 eq(word(mi, 'r1'), 'Fastest mile: mile 2 · 6:30/mi', 'mile text')
-eq(split(run({ splits: kms([300, 300, 300, 315, 315, 315]) }), 'mi')?.values, { delta: '24 s/mi' }, 'pace gap per mile')
+eq(split(run({ splits: kms([300, 300, 300, 315, 315, 315]) }), 'mi')?.values, { delta: '24 sec/mi' }, 'pace gap per mile')
 eq(weather(run({ id: 'me', date: '2026-12-01', weather: { tempC: 29, humidity: 70 } }), ten, T, 'f')?.values.temp, '84°F', '°F weather')
 
 // ─── ranking ─────────────────────────────────────────────────────────────────
@@ -149,7 +149,7 @@ eq(pickShown([f('fastestKm', 0.5)]).map(x => x.key), ['fastestKm'], 'fastest km 
 eq(pickShown([]), [], 'nothing → no card')
 
 // ─── phrases ─────────────────────────────────────────────────────────────────
-const SLOTS: Record<string, string> = { delta: '6 s/km', pct: '4 %', since: 'since Aug 3 (a Long run)', n: '6', fast: '4:10/km',
+const SLOTS: Record<string, string> = { delta: '6 sec/km', pct: '4 %', since: 'since Aug 3 (a Long run)', n: '6', fast: '4:10/km',
   slow: '4:18/km', temp: '29°C', hum: '70 %', km: '4', pace: '4:32/km', unit: 'km' }
 const banned = new RegExp(`\\b(${BANNED.join('|')})\\b`, 'i')
 for (const [key, byDir] of Object.entries(PHRASES))
@@ -165,6 +165,6 @@ eq(word(f('split', 2), 'r1') === word(f('split', 2), 'r1'), true, 'same run → 
 // ─── runInsights ─────────────────────────────────────────────────────────────
 const out = runInsights(run({ splits: kms([300, 300, 300, 285, 285, 285]) }), [], {})
 eq(out.map(x => x.key), ['split'], 'negative split shows alone (fastest km stays hidden)')
-eq(out[0].text.includes('15 s/km'), true, 'text carries the number')
+eq(out[0].text.includes('15 sec/km'), true, 'text carries the number')
 
 console.log('runinsights.check: ok')
