@@ -13,16 +13,18 @@ export function project(lat: number, lon: number): Pt {
 
 type Location = { latitude: number; longitude: number; horizontalAccuracy: number; date: Date }
 const MAX_ERROR_M = 50
+/** For the live map, which can be zoomed: at most about 2 m off the recorded line. */
+export const FINE = 3
 
-/** All route parts of one workout → the line to keep, or null when there is nothing to draw. */
-export function toRoute(parts: readonly { locations: readonly Location[] }[]): Pt[] | null {
+/** All route parts of one workout → the line to keep, or null when there is nothing to draw. `maxTol`: see FINE. */
+export function toRoute(parts: readonly { locations: readonly Location[] }[], maxTol = Infinity): Pt[] | null {
   const pts = parts.flatMap(p => p.locations)
     .filter(l => l.horizontalAccuracy >= 0 && l.horizontalAccuracy <= MAX_ERROR_M)   // negative = invalid fix
     .sort((a, b) => a.date.getTime() - b.date.getTime())
     .map(l => project(l.latitude, l.longitude))
   if (pts.length < 2) return null
   const b = bounds(pts), size = Math.max(b.x1 - b.x0, b.y1 - b.y0)
-  return size > 0 ? simplify(pts, size / 400) : null   // under 1 pt at full screen width
+  return size > 0 ? simplify(pts, Math.min(size / 400, maxTol)) : null   // under 1 pt at full screen width
 }
 
 function bounds(pts: readonly Pt[]) {
@@ -53,12 +55,14 @@ function distance([px, py]: Pt, [ax, ay]: Pt, [bx, by]: Pt): number {
 const MIN_SIZE = 400 / 40_075_017 * WORLD   // a run on a track still shows some streets around it
 
 /** The piece of map that fits the route into width × height with `pad` points around it, and the line in those points. */
-export function frame(pts: readonly Pt[], width: number, height: number, pad: number): { rect: Rect; d: string } {
+export function frame(pts: readonly Pt[], width: number, height: number, pad: number): { rect: Rect; d: string; ends: [Pt, Pt] } {
   const b = bounds(pts)
   const perPt = Math.max((b.x1 - b.x0) / (width - 2 * pad), (b.y1 - b.y0) / (height - 2 * pad), MIN_SIZE / Math.min(width, height))
   const left = (b.x0 + b.x1) / 2 - width / 2 * perPt, top = (b.y0 + b.y1) / 2 - height / 2 * perPt
+  const at = ([x, y]: Pt): Pt => [(x - left) / perPt, (y - top) / perPt]
   return {
     rect: { x: left / WORLD, y: top / WORLD, w: width * perPt / WORLD, h: height * perPt / WORLD },
-    d: 'M' + pts.map(([x, y]) => `${((x - left) / perPt).toFixed(1)} ${((y - top) / perPt).toFixed(1)}`).join('L'),
+    d: 'M' + pts.map(p => at(p).map(n => n.toFixed(1)).join(' ')).join('L'),
+    ends: [at(pts[0]), at(pts[pts.length - 1])],
   }
 }

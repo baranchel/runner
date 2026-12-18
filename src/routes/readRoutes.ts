@@ -2,13 +2,28 @@
 import { rowToRun } from '../db/merge'
 import { loadRuns, routeState } from '../db/queries'
 import { hk } from '../healthkit/native'
-import { toRoute } from './route'
+import { FINE, toRoute, type Pt } from './route'
 import { saveRoute } from './useRoute'
 
 const DAY = 86_400_000
 const LATE = 2 * DAY     // a Watch can deliver the route after the run, so "no route" is only believed later
 const PROBE = 20         // Health never says that access was refused, it just returns nothing: then look at a few runs only
 const MAX_ERRORS = 3     // locked phone: every run would fail
+
+type Health = NonNullable<Awaited<ReturnType<typeof hk>>>
+/** null = the workout has no route; undefined = the workout is not on this phone. */
+async function fetchRoute(m: Health, uuid: string, maxTol?: number) {
+  const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [uuid.toUpperCase()] } })
+  return w ? toRoute(await w.getWorkoutRoutes(), maxTol) : undefined
+}
+
+/** A sharper line of one run for the live map. Not stored; null = keep the saved line. */
+export async function fineRoute(uuid: string): Promise<Pt[] | null> {
+  try {
+    const m = await hk()
+    return (m && await fetchRoute(m, uuid, FINE)) ?? null
+  } catch { return null }
+}
 
 let reading = false
 export async function readRoutes(stale: () => boolean) {
@@ -22,8 +37,7 @@ export async function readRoutes(stale: () => boolean) {
     /** null = the workout has no route; undefined = not known (not on this phone, error). */
     const read = async (uuid: string) => {
       try {
-        const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [uuid.toUpperCase()] } })
-        return w ? toRoute(await w.getWorkoutRoutes()) : undefined
+        return await fetchRoute(m, uuid)
       } catch (e) { errors++; console.warn('[routes] not read', e); return undefined }
     }
 

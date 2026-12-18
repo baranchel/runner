@@ -96,4 +96,6 @@ db.execSync(`CREATE TABLE IF NOT EXISTS targets (
 );`)
 // GPS routes of the user's own runs. Only on this phone: not in the outbox, not in the cloud. points '' = the run has none.
 db.execSync('CREATE TABLE IF NOT EXISTS routes (run_id TEXT PRIMARY KEY, points TEXT NOT NULL);')
+// Place name of the route ("Tel Aviv, Israel"). NULL = not looked up yet, '' = Apple knows none.
+if (!hasColumn('routes', 'place')) db.execSync('ALTER TABLE routes ADD COLUMN place TEXT;')
 if (v < 16) db.execSync(`PRAGMA user_version = ${VERSION};`)
