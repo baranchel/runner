@@ -2,7 +2,7 @@
   "expo": {
     "name": "Soleprint",
     "slug": "chronodrom",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "scheme": "chronodrom",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
