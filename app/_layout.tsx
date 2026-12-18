@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Stack } from 'expo-router'
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
@@ -15,14 +15,28 @@ function SplashGate() {
   return null
 }
 
+// Light navigation theme: whatever shows between screens is the page grey, not React Navigation's default.
+const navTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    background: colors.bgApp,
+    card: colors.bgSurface,
+    primary: colors.accent,
+    text: colors.textPrimary,
+    border: colors.borderSubtle,
+  },
+}
+
 export default function RootLayout() {
   const session = useAuthStore(s => s.session)
   const loading = useAuthStore(s => s.loading)
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bgApp }}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <SplashGate />
+      <ThemeProvider value={navTheme}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgApp } }}>
         {/* Always reachable. index redirects by session; it is also where guards fall back to. */}
         <Stack.Screen name="index" />
@@ -70,6 +84,7 @@ export default function RootLayout() {
           <Stack.Screen name="shoes/[id]" />
         </Stack.Protected>
       </Stack>
+      </ThemeProvider>
     </GestureHandlerRootView>
   )
 }

@@ -1,0 +1,38 @@
+// Run: node src/utils/tokens.check.ts — every text / mark pair of the light palette meets its contrast minimum.
+import assert from 'node:assert/strict'
+import { palette as p, groupLabelColors } from './tokens.ts'
+
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+// [foreground, background, minimum, what]. 4.5 = normal text, 3 = icons, chart marks, hints.
+const pairs: [string, string, number, string][] = [
+  [p.ink, p.card, 7, 'ink on card'],
+  [p.ink, p.page, 7, 'ink on page'],
+  [p.inkSecondary, p.card, 4.5, 'secondary text on card'],
+  [p.inkSecondary, p.page, 4.5, 'secondary text on page'],
+  [p.inkTertiary, p.card, 3, 'times and hints on card'],
+  [p.runningStrong, p.card, 4.5, 'link on card'],
+  [p.runningStrong, p.page, 4.5, 'link on page'],
+  [p.runningStrong, p.fillSoft, 4.5, 'link on a soft tile'],
+  [p.onRunning, p.runningStrong, 4.5, 'button text on Tartan'],
+  [p.running, p.card, 3, 'chart mark on card'],
+  [p.danger, p.card, 4.5, 'destructive text'],
+  [p.success, p.card, 4.5, 'success text'],
+  [p.goldText, p.goldFill, 3, 'badge icon on gold'],
+  [p.inkTertiary, p.page, 3, 'times and hints on page'],
+  ...Object.entries(groupLabelColors).map(([k, c]): [string, string, number, string] => [c, p.card, 4.5, 'group label ' + k]),
+]
+
+for (const [fg, bg, min, what] of pairs) {
+  const r = contrast(fg, bg)
+  assert.ok(r >= min, `${what}: ${fg} on ${bg} is ${r.toFixed(2)}, needs ${min}`)
+}
+console.log(`tokens.check: ${pairs.length} contrast pairs pass`)
