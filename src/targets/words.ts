@@ -35,10 +35,10 @@ export function nameOf(g: Goal, u: DistUnit, from?: string): string {
 export const titleOf = (s: Standing, u: DistUnit) => nameOf(s.target, u, s.target.kind === 'run' || s.target.repeats ? undefined : s.from)
 export const medalName = (g: Goal, m: Medal, u: DistUnit) => nameOf(g, u, g.kind === 'run' ? undefined : m.from)
 
-/** "DECEMBER TARGET" above the main card. */
+/** "December target" above the main card. */
 export function eyebrow(s: Standing): string {
   const p = s.target.period
-  return p === 'week' ? "THIS WEEK'S TARGET" : p === 'month' ? `${month(s.from).toUpperCase()} TARGET` : p === 'year' ? `${s.from.slice(0, 4)} TARGET` : 'TARGET'
+  return p === 'week' ? "This week's target" : p === 'month' ? `${month(s.from)} target` : p === 'year' ? `${s.from.slice(0, 4)} target` : 'Target'
 }
 
 export const leftText = (s: Standing): string =>

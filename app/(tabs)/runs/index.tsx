@@ -10,6 +10,7 @@ import { RunCard } from '../../../src/components/RunCard'
 import { MonthHeader, SORTS, buildSections, pickRunType, type RunSection, type SortKey } from '../../../src/components/RunPickerList'
 import { useNews } from '../../../src/achievements/useAchievements'
 import { FiltersSheet } from '../../../src/components/FiltersSheet'
+import { Icon } from '../../../src/components/Icon'
 import { ProgressView } from '../../../src/components/ProgressView'
 import { Segmented } from '../../../src/components/Segmented'
 import { Side } from '../../../src/components/Side'
@@ -23,7 +24,7 @@ import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
 import { key, label } from '../../../src/subtypes/subtypes'
 import type { Run } from '../../../src/types'
 import { fmtDate } from '../../../src/utils/format'
-import { buttons, colors, fonts, palette } from '../../../src/utils/tokens'
+import { buttons, font, palette } from '../../../src/utils/tokens'
 
 const VIEWS = [{ key: 'runs', label: 'Runs' }, { key: 'progress', label: 'Progress' }] as const
 
@@ -253,8 +254,9 @@ export default function Runs() {
             {pills.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={s.chips}>
                 {pills.map((p, i) => (
-                  <TouchableOpacity key={`${i}-${p.label}`} style={s.pill} onPress={() => setPills(pills.filter((_, j) => j !== i))}>
-                    <Text style={s.pillText}>{p.label}  ✕</Text>
+                  <TouchableOpacity key={`${i}-${p.label}`} style={s.pill} hitSlop={CHIP_SLOP} accessibilityLabel={`Remove ${p.label}`} onPress={() => setPills(pills.filter((_, j) => j !== i))}>
+                    <Text style={s.pillText}>{p.label}</Text>
+                    <Icon name="xmark" size={10} color={palette.inkSecondary} weight="bold" />
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -262,8 +264,8 @@ export default function Runs() {
             {showChips && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={s.chips}>
                 {chips.map((c, i) => (
-                  <TouchableOpacity key={c.token.label} style={[s.chip, i === 0 && s.chipOn]} onPress={() => pickChip(c.token)}>
-                    <Text style={[s.chipText, i === 0 && s.chipTextOn]}>{c.token.label} · {c.count}</Text>
+                  <TouchableOpacity key={c.token.label} style={[s.pill, i === 0 && s.chipOn]} hitSlop={CHIP_SLOP} onPress={() => pickChip(c.token)}>
+                    <Text style={[s.pillText, i === 0 && s.chipTextOn]}>{c.token.label} · {c.count}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -271,8 +273,9 @@ export default function Runs() {
             {chipList.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
                 {chipList.map(c => (
-                  <TouchableOpacity key={c.group} style={s.pill} onPress={() => setFilters(clearGroup(filters, c.group))}>
-                    <Text style={s.pillText}>{c.label}  ✕</Text>
+                  <TouchableOpacity key={c.group} style={s.pill} hitSlop={CHIP_SLOP} accessibilityLabel={`Remove ${c.label}`} onPress={() => setFilters(clearGroup(filters, c.group))}>
+                    <Text style={s.pillText}>{c.label}</Text>
+                    <Icon name="xmark" size={10} color={palette.inkSecondary} weight="bold" />
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -287,9 +290,9 @@ export default function Runs() {
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.textSecondary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.inkSecondary} />}
           renderSectionHeader={({ section }) => (allTime ? null : (
-            <MonthHeader section={section as RunSection} badge={active ? { name: 'Filtered', color: colors.accent } : null} />
+            <MonthHeader section={section as RunSection} badge={active ? { name: 'Filtered', color: palette.runningStrong } : null} />
           ))}
           renderSectionFooter={() => <View style={{ height: 14 }} />}
           extraData={[mode, selectedIds, tokens, units.dist, units.temp]}
@@ -306,7 +309,7 @@ export default function Runs() {
           contentContainerStyle={[s.listContent, barShown && { paddingBottom: 32 + BAR_SPACE }]}
           ListEmptyComponent={
             <View style={s.empty}>
-              <Text style={s.emptyText}>{searching ? 'No runs match your search.' : active ? 'No runs match these filters.' : 'No runs yet.'}</Text>
+              <Text style={font.support}>{searching ? 'No runs match your search.' : active ? 'No runs match these filters.' : 'No runs yet.'}</Text>
             </View>
           }
         />
@@ -321,21 +324,21 @@ export default function Runs() {
                     {fmtDate(pair[0].date)} vs {fmtDate(pair[1].date)}
                   </Text>
                   <TouchableOpacity
-                    style={s.barBtn}
+                    style={s.barBtn} hitSlop={4}
                     onPress={() => router.push({ pathname: '/compare/result', params: { a: pair[0].id, b: pair[1].id } })}
                   >
                     <Text style={s.barBtnText}>Compare ›</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={exitSelection} hitSlop={8} accessibilityLabel="Stop comparing">
-                    <Text style={s.barClose}>✕</Text>
+                  <TouchableOpacity onPress={exitSelection} hitSlop={14} accessibilityLabel="Stop comparing">
+                    <Icon name="xmark" size={15} color={palette.inkSecondary} weight="semibold" />
                   </TouchableOpacity>
                 </>
               ) : (
                 <>
-                  <TouchableOpacity hitSlop={8} onPress={() => setSelectedIds(allChecked ? [] : visibleIds)}>
+                  <TouchableOpacity hitSlop={12} onPress={() => setSelectedIds(allChecked ? [] : visibleIds)}>
                     <Text style={s.barLink}>{allChecked ? 'Deselect all' : 'Select all'}</Text>
                   </TouchableOpacity>
-                  <Text style={[s.barText, { textAlign: 'center' }]} numberOfLines={1}>{chosen.length} selected</Text>
+                  <Text style={[s.barText, { textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit>{chosen.length} selected</Text>
                   <TouchableOpacity
                     style={[s.barBtn, chosen.length === 0 && { opacity: 0.4 }]}
                     disabled={chosen.length === 0}
@@ -347,8 +350,8 @@ export default function Runs() {
                   >
                     <Text style={s.barBtnText}>Set type ▾</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={exitSelection} hitSlop={8} accessibilityLabel="Stop selecting">
-                    <Text style={s.barClose}>✕</Text>
+                  <TouchableOpacity onPress={exitSelection} hitSlop={14} accessibilityLabel="Stop selecting">
+                    <Icon name="xmark" size={15} color={palette.inkSecondary} weight="semibold" />
                   </TouchableOpacity>
                 </>
               )}
@@ -364,26 +367,25 @@ export default function Runs() {
   )
 }
 
+// The row is 44 pt high: a horizontal ScrollView cuts off touches outside itself, so the space is inside it.
+const CHIP_SLOP = { top: 8, bottom: 8, left: 4, right: 4 }
+
 const s = StyleSheet.create({
-  top:         { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 6, gap: 8 },
-  pill:        { backgroundColor: colors.bgElevated, borderRadius: 10, paddingVertical: 4, paddingHorizontal: 8 },
-  pillText:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textPrimary },
-  chips:       { gap: 8 },
-  chip:        { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: palette.card },
-  chipOn:      buttons.outline,
-  chipText:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textSecondary },
-  chipTextOn:  { color: colors.lime },
+  top:         { paddingHorizontal: 16 },
+  chips:       { gap: 8, paddingVertical: 8 },
+  pill:        { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: palette.fill },
+  pillText:    { ...font.caption, fontWeight: '600', color: palette.ink },
+  chipOn:      { backgroundColor: palette.runningTint },
+  chipTextOn:  { color: palette.ink },
 
-  listContent: { paddingHorizontal: 24, paddingBottom: 32 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 32 },
   empty:       { alignItems: 'center', paddingTop: 60 },
-  emptyText:   { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
 
-  barHost:    { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 8 },
+  barHost:    { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: 8 },
   bar:        { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, paddingVertical: 10, paddingHorizontal: 14 },
   barFlat:    { backgroundColor: palette.card },
-  barText:    { flex: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+  barText:    { ...font.support, fontWeight: '600', color: palette.ink, flex: 1 },
   barBtn:     buttons.primary,
   barBtnText: buttons.primaryText,
-  barLink:    { fontFamily: fonts.body, fontSize: 12, fontWeight: '600', color: colors.lime },
-  barClose:   { fontFamily: fonts.body, fontSize: 18, color: colors.textSecondary },
+  barLink:    buttons.linkText,
 })

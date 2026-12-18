@@ -6,9 +6,10 @@ import type { Family } from '../achievements/badges'
 import { useAchievements } from '../achievements/useAchievements'
 import { underText } from '../achievements/words'
 import { useUnits } from '../store/useProfileStore'
-import { colors, fonts } from '../utils/tokens'
+import { font, palette, shape } from '../utils/tokens'
 import { Badge, familyColor } from './Badge'
 import { ProgressBar } from './ProgressBar'
+import { Section } from './ui'
 
 const GROUPS: readonly [title: string, family: Family][] = [
   ['Distances', 'distance'], ['Longest run', 'longest'], ['Week streaks', 'week'], ['Month streaks', 'month'],
@@ -21,17 +22,17 @@ export function AchievementsGrid() {
   const units = useUnits()
 
   return (
-    <View>
-      <Text style={s.sub}>{earnedCount} of {list.length} earned</Text>
+    <View style={s.all}>
+      <Text style={font.support}>{earnedCount} of {list.length} earned</Text>
       {GROUPS.map(([title, family]) => (
-        <View key={family}>
-          <Text style={s.section}>{title}</Text>
+        <View key={family} style={s.group}>
+          <Section title={title} />
           <View style={s.grid}>
             {list.filter(x => x.badge.family === family).map(x => (
               <TouchableOpacity key={x.badge.key} style={s.cell} activeOpacity={0.7} onPress={() => router.push(`/achievements/${x.badge.key}`)}>
                 <Badge badge={x.badge} size={64} locked={!x.earned} />
-                <Text style={[s.name, !x.earned && { color: colors.textGhost }]} numberOfLines={1}>{x.badge.name}</Text>
-                <Text style={s.value} numberOfLines={1}>{underText(x, units.dist)}</Text>
+                <Text style={[s.name, !x.earned && { color: palette.inkSecondary }]} numberOfLines={2}>{x.badge.name}</Text>
+                <Text style={font.caption} numberOfLines={1}>{underText(x, units.dist)}</Text>
                 {!x.earned && x.progress != null && (
                   <View style={s.bar}><ProgressBar value={x.progress} goal={x.badge.n} color={familyColor(family)} /></View>
                 )}
@@ -45,11 +46,10 @@ export function AchievementsGrid() {
 }
 
 const s = StyleSheet.create({
-  sub:      { fontFamily: fonts.body, fontSize: 12, color: colors.textDim },
-  section:  { fontFamily: fonts.body, fontSize: 15, fontWeight: '600', color: colors.textPrimary, marginTop: 24, marginBottom: 12 },
-  grid:     { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
-  cell:     { width: '33.33%', alignItems: 'center', gap: 2, paddingHorizontal: 4 },
-  name:     { fontFamily: fonts.body, fontSize: 12, fontWeight: '600', color: colors.textPrimary, marginTop: 6 },
-  bar:      { width: 64, marginTop: 4 },
-  value:    { fontFamily: fonts.mono, fontSize: 11, color: colors.textDim },
+  all:   { gap: 12 },
+  group: { gap: 12 },
+  grid:  { ...shape.card, flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
+  cell:  { width: '33.33%', alignItems: 'center', gap: 2, paddingHorizontal: 4 },
+  name:  { ...font.caption, fontWeight: '600', color: palette.ink, marginTop: 6, textAlign: 'center' },
+  bar:   { width: 64, marginTop: 4 },
 })

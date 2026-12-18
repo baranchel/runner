@@ -1,7 +1,7 @@
 // RA-37: one badge = a white icon (light fill baked in) tinted with one colour + its number as text.
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native'
 import type { Badge as BadgeDef, Family, Icon } from '../achievements/badges'
-import { badgeColors, fonts } from '../utils/tokens'
+import { badgeColors } from '../utils/tokens'
 
 // Where the number sits, in the icons' 512 px: centre y and the room it has across.
 const ICONS: Record<Icon, { src: ImageSourcePropType; y: number; w: number }> = {
@@ -20,7 +20,7 @@ export const familyColor = (f: Family): string => FAMILY[f]
 /** Podium colour of a place (1–3). */
 export const placeColor = (place: 1 | 2 | 3): string => [badgeColors.gold, badgeColors.silver, badgeColors.bronze][place - 1]
 
-// Inter Bold: rough glyph widths in em
+// Rough glyph widths in em, wide enough for SF Pro Bold too
 const em = (t: string) => [...t].reduce((n, c) => n + (c === '.' ? 0.3 : c === '1' ? 0.5 : 0.68), 0)
 
 export function Badge({ badge, size, locked, color }: { badge: BadgeDef; size: number; locked?: boolean; color?: string }) {
@@ -44,5 +44,5 @@ export function Badge({ badge, size, locked, color }: { badge: BadgeDef; size: n
 }
 
 const s = StyleSheet.create({
-  mark: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.body, fontWeight: '700' },
+  mark: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontWeight: '700' },
 })

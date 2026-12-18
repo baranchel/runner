@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Icon, type IconName } from '../../../src/components/Icon'
+import { Section } from '../../../src/components/ui'
 import { RunCard } from '../../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
 import { TargetHero, TargetRow } from '../../../src/components/TargetCard'
@@ -19,7 +20,7 @@ import type { Run } from '../../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../../src/utils/stats'
 import { daysIntoWeek, type DistUnit, type WeekStart } from '../../../src/utils/units'
-import { colors, fonts, spacing, buttons, runTypeColor, zoneColor } from '../../../src/utils/tokens'
+import { buttons, font, palette, runColors, runTypeColor, shape, zoneColor } from '../../../src/utils/tokens'
 import { sumZoneTimes, zonePcts } from '../../../src/utils/zones'
 
 // ─── Module-level constants ───────────────────────────────────────────────────
@@ -68,21 +69,22 @@ function WeekCard() {
   const [num, unit] = splitDist(w.dist, units.dist)
 
   return (
-    <View style={s.weekCard}>
-      <Text style={s.weekTitle}>This week</Text>
-      <Text style={s.weekRange}>{fmtDate(w.days[0])} – {fmtDate(w.days[6])}</Text>
+    <View style={shape.card}>
+      <Text style={s.cardTitle}>This week</Text>
+      <Text style={font.caption}>{fmtDate(w.days[0])} – {fmtDate(w.days[6])}</Text>
 
       <View style={s.heroRow}>
         <View style={s.heroNum}>
-          <Text style={s.heroValue}>{num}</Text>
-          <Text style={s.heroUnit}>{unit}</Text>
+          <Text style={font.number}>{num}</Text>
+          <Text style={font.support}>{unit}</Text>
         </View>
         {w.pct != null && (
-          <View style={s.growth}>
-            <View style={s.growthPill}>
-              <Text style={s.growthText}>{w.pct >= 0 ? '↗' : '↘'}  {Math.abs(w.pct)}%</Text>
+          <View style={s.growth} accessible accessibilityLabel={`${w.pct >= 0 ? 'Up' : 'Down'} ${Math.abs(w.pct)}% vs. last week`}>
+            <View style={s.growthRow}>
+              <Icon name={w.pct >= 0 ? 'arrow.up' : 'arrow.down'} size={13} color={palette.ink} weight="semibold" />
+              <Text style={font.bodyStrong}>{Math.abs(w.pct)}%</Text>
             </View>
-            <Text style={s.growthLabel}>vs. last week</Text>
+            <Text style={font.caption}>vs. last week</Text>
           </View>
         )}
       </View>
@@ -94,20 +96,20 @@ function WeekCard() {
             <View key={i} style={s.barCol}>
               <View style={s.track}>
                 {km > 0 && (
-                  <View style={[s.bar, { height: TRACK_H * km / max }, isMax && { backgroundColor: colors.lime }]} />
+                  <View style={[s.bar, { height: TRACK_H * km / max }, isMax && { backgroundColor: palette.running }]} />
                 )}
               </View>
-              <Text style={[s.barLabel, isMax && { color: colors.ink }]}>{DAY_LETTERS(weekStart)[i]}</Text>
+              <Text style={[font.chart, isMax && { color: palette.ink }]}>{DAY_LETTERS(weekStart)[i]}</Text>
             </View>
           )
         })}
       </View>
 
-      <View style={s.weekDivider} />
+      <View style={[shape.divider, s.weekDivider]} />
       <View style={s.weekFooter}>
-        <Text style={s.footerStrong}>{w.runCount} runs</Text>
-        <Text style={s.footerText}>{fmtDuration(w.time)}</Text>
-        <Text style={s.footerText}>{w.pace > 0 ? fmtPace(w.pace, units.dist) : '—'} avg. pace</Text>
+        <Text style={[font.caption, s.strong]}>{w.runCount} runs</Text>
+        <Text style={font.caption}>{fmtDuration(w.time)}</Text>
+        <Text style={font.caption}>{w.pace > 0 ? fmtPace(w.pace, units.dist) : '—'} avg. pace</Text>
       </View>
     </View>
   )
@@ -150,11 +152,11 @@ interface Stat { label: string; value: string; dir: DeltaDir; delta: string }
 function StatCell({ label, value, dir, delta }: Stat) {
   return (
     <View style={s.cell}>
-      <Text style={s.cellLabel}>{label}</Text>
-      <Text style={s.cellValue}>{value}</Text>
+      <Text style={font.caption}>{label}</Text>
+      <Text style={[font.bodyStrong, { marginTop: 2 }]}>{value}</Text>
       <View style={s.deltaRow}>
-        <Icon name={ARROW[dir]} size={11} color={colors.ink} weight="semibold" />
-        {dir !== 'flat' && <Text style={s.deltaText}>{delta}</Text>}
+        <Icon name={ARROW[dir]} size={11} color={palette.ink} weight="semibold" />
+        {dir !== 'flat' && <Text style={font.caption}>{delta}</Text>}
       </View>
     </View>
   )
@@ -190,45 +192,46 @@ function ThirtyDayCard() {
     : null
 
   return (
-    <View style={s.limeCard}>
-      <Text style={s.limeEyebrow}>LAST 30 DAYS</Text>
-      <View style={s.limeHero}>
-        <View>
-          <Text style={s.limeValue}>{fmtDistance(c.totalDistanceKm, du)}</Text>
-          {hasPrev && <Text style={s.limeSub}>vs. {fmtDistance(p.totalDistanceKm, du)} prev 30 days</Text>}
+    <View style={shape.card}>
+      <Text style={s.cardTitle}>Last 30 days</Text>
+      <View style={s.hero}>
+        <View style={s.heroLeft}>
+          <Text style={font.number}>{fmtDistance(c.totalDistanceKm, du)}</Text>
+          {hasPrev && <Text style={font.caption}>vs. {fmtDistance(p.totalDistanceKm, du)} prev 30 days</Text>}
         </View>
         {distPct != null && (
-          <View style={s.limeRight}>
-            <Text style={s.limePct}>{distPct >= 0 ? '+' : '−'}{Math.abs(distPct)}%</Text>
-            <Text style={s.limeSub}>{distPct >= 0 ? 'more' : 'less'} distance</Text>
+          <View style={s.heroRight}>
+            <Text style={font.stat}>{distPct >= 0 ? '+' : '−'}{Math.abs(distPct)}%</Text>
+            <Text style={font.caption}>{distPct >= 0 ? 'more' : 'less'} distance</Text>
           </View>
         )}
       </View>
-      <View style={s.limeDivider} />
+      <View style={[shape.divider, s.divider]} />
       <View style={s.grid}>
         {stats.map(st => <StatCell key={st.label} {...st} />)}
       </View>
-      <View style={s.limeDivider} />
+      <View style={[shape.divider, s.divider]} />
       <View style={s.zonesHead}>
-        <Text style={s.limeEyebrow}>TIME IN ZONES</Text>
-        <TouchableOpacity style={s.inkPill} onPress={() => pickType(setZoneType)}>
-          <Text style={s.inkPillText}>{typeLabel(zoneType)} ▾</Text>
+        <Text style={s.cardTitle}>Time in zones</Text>
+        <TouchableOpacity style={s.typePick} hitSlop={13} onPress={() => pickType(setZoneType)}>
+          <Text style={font.link}>{typeLabel(zoneType)}</Text>
+          <Icon name="chevron.up.chevron.down" size={12} color={palette.runningStrong} weight="semibold" />
         </TouchableOpacity>
       </View>
       {zoneSec ? (
         <View style={s.zoneRows}>
           {zonePcts(zoneSec).map((pct, i) => (
             <View key={i} style={s.zoneRow}>
-              <Text style={s.zoneNum}>{i + 1}</Text>
+              <Text style={[font.caption, s.zoneNum]}>{i + 1}</Text>
               <View style={s.zoneTrack}>
                 {pct > 0 && <View style={[s.zoneFill, { width: `${pct}%`, backgroundColor: zoneColor(i) }]} />}
               </View>
-              <Text style={s.zonePct}>{pct}%</Text>
+              <Text style={[font.caption, s.zonePct]}>{pct}%</Text>
             </View>
           ))}
         </View>
       ) : (
-        <Text style={s.zonesEmpty}>No heart-rate data in the last 30 days</Text>
+        <Text style={font.caption}>No heart-rate data in the last 30 days</Text>
       )}
     </View>
   )
@@ -240,17 +243,10 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
   const recent = useRunStore(s => s.runs).slice(0, 4)  // store is newest first
   const { dist } = useUnits()
   return (
-    <View style={{ gap: 11 }}>
-      <View style={s.rowBetween}>
-        <Text style={s.sectionTitle}>Recent runs</Text>
-        {recent.length > 0 && (
-          <TouchableOpacity style={s.pill} onPress={() => router.navigate({ pathname: '/runs', params: { mine: '1' } })}>
-            <Text style={s.pillText}>All runs ›</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+    <View style={{ gap: 12 }}>
+      <Section title="Recent runs" link={recent.length > 0 ? 'All runs' : undefined} onLink={() => router.navigate({ pathname: '/runs', params: { mine: '1' } })} />
       {recent.length === 0
-        ? <Text style={s.emptyRuns}>Your first run from Apple Health will show up here.</Text>
+        ? <Text style={[font.support, s.emptyRuns]}>Your first run from Apple Health will show up here.</Text>
         : recent.map(run => <RunCard key={run.id} run={run} unit={dist} />)}
     </View>
   )
@@ -265,12 +261,12 @@ function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
   if (!main) return null
   const open = () => router.push('/targets')
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       <TargetHero s={main} unit={dist} onPress={open} />
       {more.length > 0 && (
         <TouchableOpacity style={s.targets} activeOpacity={0.8} onPress={open}>
           {more.slice(0, 2).map(t => <TargetRow key={t.target.id} s={t} unit={dist} />)}
-          <Text style={s.targetsAll}>All {more.length + 1} targets ›</Text>
+          <Text style={[font.link, s.targetsAll]}>All {more.length + 1} targets ›</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -280,6 +276,16 @@ function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
 // ─── New run card (RA-39) ─────────────────────────────────────────────────────
 // Runs that started after signup wait here until the user answers (a type or Unclassified).
 // RA-15: the card suggests a type when suggestType() has a good guess; else it asks as before.
+
+function NewRunHead({ count }: { count?: number }) {
+  return (
+    <View style={s.newRunHead}>
+      <Icon name="figure.run" size={17} color={palette.running} weight="semibold" />
+      <Text style={s.newRunTitle}>New run</Text>
+      {count != null && count > 1 && <Text style={font.caption}>1 of {count}</Text>}
+    </View>
+  )
+}
 
 function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const runs = useRunStore(s => s.runs)
@@ -310,20 +316,21 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   if (confirmRun && label(sub, du) && sub && !subProblem(sub)) {
     return (
       <View style={s.newRun}>
-        <Text style={s.newRunKicker}>NEW RUN · SUB-TYPE</Text>
-        <Text style={s.newRunName} numberOfLines={1}>{confirmRun.name}</Text>
-        <Text style={s.newRunSub}>{label(sub, du)}</Text>
+        <NewRunHead />
+        <Text style={font.bodyStrong} numberOfLines={1}>{confirmRun.name}</Text>
+        <Text style={font.caption}>Sub-type</Text>
+        <Text style={[font.bodyStrong, s.blocks]}>{label(sub, du)}</Text>
         <View style={s.newRunActions}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity style={s.newRunBtn} onPress={() => { setSubType(confirmRun.id, sub); setConfirmId(null) }}>
-              <Text style={s.newRunBtnText}>Confirm</Text>
+          <View style={s.newRunGroup}>
+            <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { setSubType(confirmRun.id, sub); setConfirmId(null) }}>
+              <Text style={buttons.primaryText}>Confirm</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={buttons.outline} onPress={() => { setConfirmId(null); router.push(`/run/${confirmRun.id}/sub-type`) }}>
-              <Text style={buttons.outlineText}>Edit</Text>
+            <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { setConfirmId(null); router.push(`/run/${confirmRun.id}/sub-type`) }}>
+              <Text style={buttons.linkText}>Edit</Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity hitSlop={8} onPress={() => setConfirmId(null)}>
-            <Text style={s.newRunLink}>Skip</Text>
+          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => setConfirmId(null)}>
+            <Text style={buttons.linkText}>Skip</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -356,48 +363,46 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const lines = blockLabels(blocks, du)
   return (
     <TouchableOpacity style={s.newRun} activeOpacity={0.8} onPress={() => router.push(`/run/${run.id}`)}>
-      <View style={s.newRunKickerRow}>
-        <Text style={s.newRunKicker}>{suggested ? 'NEW RUN · SUGGESTED TYPE' : 'NEW RUN · NEEDS A TYPE'}</Text>
-        {waiting.length > 1 && <Text style={s.newRunBadge}>1 of {waiting.length}</Text>}
-      </View>
-      <Text style={s.newRunName} numberOfLines={1}>{run.name}</Text>
-      <Text style={s.newRunMeta}>{fmtDate(run.date)} · {fmtDistance(run.distanceKm, du)} · {fmtDuration(run.timeSec)}</Text>
+      <NewRunHead count={waiting.length} />
+      <Text style={font.bodyStrong} numberOfLines={1}>{run.name}</Text>
+      <Text style={font.support}>{fmtDate(run.date)} · {fmtDistance(run.distanceKm, du)} · {fmtDuration(run.timeSec)}</Text>
+      <Text style={font.caption}>{suggested ? 'Suggested type' : 'Needs a type'}</Text>
       {suggested && suggestion && (
         <>
           <View style={s.newRunTypeRow}>
             <View style={[s.newRunDot, { backgroundColor: runTypeColor(suggested.hue) }]} />
-            <Text style={s.newRunType} numberOfLines={1}>{suggested.name}</Text>
+            <Text style={[font.bodyStrong, { flexShrink: 1 }]} numberOfLines={1}>{suggested.name}</Text>
           </View>
-          {lines.slice(0, 3).map((l, i) => <Text key={i} style={s.newRunBlock} numberOfLines={1}>{l}</Text>)}
+          {lines.slice(0, 3).map((l, i) => <Text key={i} style={s.block} numberOfLines={1}>{l}</Text>)}
           {lines.length > 3 && (
-            <Text style={s.newRunMore}>+ {lines.length - 3} more block{lines.length - 3 > 1 ? 's' : ''}</Text>
+            <Text style={s.block}>+ {lines.length - 3} more block{lines.length - 3 > 1 ? 's' : ''}</Text>
           )}
-          <Text style={s.newRunReason} numberOfLines={1}>{suggestion.reason}</Text>
+          <Text style={font.caption} numberOfLines={1}>{suggestion.reason}</Text>
         </>
       )}
       <View style={s.newRunActions}>
         {suggested ? (
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TouchableOpacity style={s.newRunBtn} onPress={() => confirm(suggested.id)}>
-              <Text style={s.newRunBtnText}>Confirm</Text>
+          <View style={s.newRunGroup}>
+            <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => confirm(suggested.id)}>
+              <Text style={buttons.primaryText}>Confirm</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={buttons.outline} onPress={() => pickRunType(run.name, suggested.id, choose)}>
-              <Text style={buttons.outlineText}>Change</Text>
+            <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => pickRunType(run.name, suggested.id, choose)}>
+              <Text style={buttons.linkText}>Change</Text>
             </TouchableOpacity>
             {blocks && (
-              <TouchableOpacity hitSlop={8} onPress={() => editBlocks(suggested.id)}>
-                <Text style={s.newRunLink}>Edit blocks</Text>
+              <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => editBlocks(suggested.id)}>
+                <Text style={buttons.linkText}>Edit blocks</Text>
               </TouchableOpacity>
             )}
           </View>
         ) : (
-          <TouchableOpacity style={s.newRunBtn} onPress={() => pickRunType(run.name, undefined, choose)}>
-            <Text style={s.newRunBtnText}>Choose type ▾</Text>
+          <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => pickRunType(run.name, undefined, choose)}>
+            <Text style={buttons.primaryText}>Choose type ▾</Text>
           </TouchableOpacity>
         )}
         {waiting.length > 1 && (
-          <TouchableOpacity hitSlop={8} onPress={() => router.navigate({ pathname: '/runs', params: { bulk: '1' } })}>
-            <Text style={s.newRunLink}>Set all {waiting.length} ›</Text>
+          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => router.navigate({ pathname: '/runs', params: { bulk: '1' } })}>
+            <Text style={buttons.linkText}>Set all {waiting.length} ›</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -406,7 +411,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
 }
 
 // ─── Shoe alert (RA-8) ────────────────────────────────────────────────────────
-// Orange card from 90% (and again at 100%) until dismissed; one card per shoe.
+// Warning card from 90% (and again at 100%) until dismissed; one card per shoe.
 
 function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
   const shoes = useShoeStore(s => s.shoes)
@@ -423,16 +428,17 @@ function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
         return (
           <TouchableOpacity key={shoe.id} style={s.shoeAlert} activeOpacity={0.8} onPress={() => router.push(`/shoes/${shoe.id}`)}>
             <View style={s.shoeAlertRow}>
-              <Text style={s.shoeAlertTitle} numberOfLines={1}>
+              <Icon name="exclamationmark.triangle.fill" size={17} color={runColors.warn} />
+              <Text style={[font.bodyStrong, s.flex]} numberOfLines={1}>
                 {displayName(shoe)} {l === 100 ? 'has reached its limit' : `is at ${pct}%`}
               </Text>
-              <TouchableOpacity hitSlop={10} onPress={() => update(shoe.id, { card_dismissed: l })}>
-                <Text style={s.shoeAlertX}>✕</Text>
+              <TouchableOpacity hitSlop={16} accessibilityLabel="Dismiss" accessibilityRole="button" onPress={() => update(shoe.id, { card_dismissed: l })}>
+                <Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" />
               </TouchableOpacity>
             </View>
-            <Text style={s.shoeAlertText}>
+            <Text style={font.support}>
               {shoeKmText(dist, shoe.limit_km, du)} · Time to get a new pair.{' '}
-              <Text style={s.shoeAlertLink} onPress={() =>
+              <Text style={font.link} onPress={() =>
                 Alert.alert(`Retire ${displayName(shoe)}?`, 'It keeps its runs and moves to the Retired list.', [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Retire', style: 'destructive', onPress: () => retire(shoe.id) },
@@ -451,10 +457,10 @@ export default function Dashboard() {
   const router = useRouter()
   return (
     // the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view
-    <ScrollView contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
-      <TargetCards router={router} />
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={shape.screen} contentContainerStyle={s.content}>
       <NewRunCard router={router} />
       <ShoeAlertCards router={router} />
+      <TargetCards router={router} />
       <ThirtyDayCard />
       <WeekCard />
       <RecentRuns router={router} />
@@ -465,94 +471,58 @@ export default function Dashboard() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
+  content:  { ...shape.content, paddingTop: 8 },
+  flex:     { flex: 1 },
+  strong:   { fontWeight: '600', color: palette.ink },
+  cardTitle:{ ...font.support, fontWeight: '600' },
+  divider:  { marginVertical: 14 },
+
   // Targets (RA-23)
-  targets:        { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 18, padding: 14, gap: 14 },
-  targetsAll:     { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textPrimary, textAlign: 'right' },
+  targets:        { ...shape.card, gap: 14 },
+  targetsAll:     { textAlign: 'right' },
   // Shoe alert (RA-8)
-  shoeAlert:      { backgroundColor: '#3a2414', borderWidth: 1, borderColor: colors.iconOrange, borderRadius: 18, padding: 14, gap: 4 },
-  shoeAlertRow:    { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  shoeAlertTitle:  { flex: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '700', color: '#ffd0ad' },
-  shoeAlertX:      { fontSize: 14, color: '#ffb27a' },
-  shoeAlertText:   { fontFamily: fonts.body, fontSize: 13, color: '#ffb27a' },
-  shoeAlertLink:   { textDecorationLine: 'underline', fontWeight: '600' },
-  // New run card (dark, lime border) — RA-39; lime stays for the summary
-  newRun:          { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.lime, borderRadius: 18, padding: 14, gap: 3 },
-  newRunKickerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  newRunKicker:    { fontFamily: fonts.body, fontSize: 10, fontWeight: '700', letterSpacing: 0.4, color: colors.lime },
-  newRunBadge:     { fontFamily: fonts.body, fontSize: 9, fontWeight: '700', color: colors.textPrimary, backgroundColor: colors.textPrimary + '22',
-                     borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
-  newRunSub:       { fontFamily: fonts.mono, fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: 4 },
-  newRunName:      { fontFamily: fonts.body, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  newRunMeta:      { fontFamily: fonts.mono, fontSize: 10, color: colors.textSecondary },
-  newRunTypeRow:   { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  newRunDot:       { width: 8, height: 8, borderRadius: 4 },
-  newRunType:      { fontFamily: fonts.body, fontSize: 15, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
-  newRunBlock:     { fontFamily: fonts.mono, fontSize: 13, fontWeight: '700', color: colors.accent },
-  newRunMore:      { fontFamily: fonts.body, fontSize: 11, color: colors.accent },
-  newRunReason:   { fontFamily: fonts.body, fontSize: 11, color: colors.textSecondary },
-  newRunActions:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 },
-  newRunBtn:       { backgroundColor: colors.lime, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
-  newRunBtnText:   { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.onAccent },
-  newRunLink:      { fontFamily: fonts.body, fontSize: 11, fontWeight: '700', color: colors.lime, textDecorationLine: 'underline' },
+  shoeAlert:      { ...shape.card, gap: 4 },
+  shoeAlertRow:   { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // New run card (RA-39)
+  newRun:         { ...shape.card, gap: 4 },
+  newRunHead:     { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  newRunTitle:    { ...font.support, fontWeight: '600', color: palette.runningStrong, flex: 1 },
+  newRunTypeRow:  { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  newRunDot:      { width: 10, height: 10, borderRadius: 5 },
+  block:          { ...font.support, color: palette.ink },
+  blocks:         { marginTop: 2 },
+  newRunActions:  { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 8 },
+  newRunGroup:    { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
 
-  safe:    { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 24, paddingVertical: spacing.screenH, gap: 22 },
+  // Week card
+  heroRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, marginTop: 8 },
+  heroNum:    { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
+  growth:     { alignItems: 'flex-end' },
+  growthRow:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
 
-  // Week card (lavender)
-  weekCard:   { backgroundColor: colors.highlight, borderRadius: 26, padding: 22 },
-  weekTitle:  { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
-  weekRange:  { fontFamily: fonts.body, fontSize: 11, fontWeight: '500', color: colors.ink, opacity: 0.7, marginTop: 6 },
-  heroRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 8 },
-  heroNum:    { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  heroValue:  { fontFamily: fonts.mono, fontSize: 56, fontWeight: '600', color: colors.ink },
-  heroUnit:   { fontFamily: fonts.body, fontSize: 17, fontWeight: '500', color: colors.ink },
-  growth:     { alignItems: 'center', marginTop: 15, gap: 8 },
-  growthPill: { backgroundColor: colors.highlight, borderRadius: 14, paddingHorizontal: 17, paddingVertical: 7, minWidth: 98 },
-  growthText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: '600', color: colors.ink },
-  growthLabel:{ fontFamily: fonts.body, fontSize: 10, color: colors.ink, opacity: 0.75 },
+  bars:      { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, paddingHorizontal: 4 },
+  barCol:    { alignItems: 'center', gap: 6 },
+  track:     { width: 28, height: TRACK_H, borderRadius: 7, backgroundColor: palette.fillSoft, justifyContent: 'flex-end', overflow: 'hidden' },
+  bar:       { width: 28, borderRadius: 7, backgroundColor: palette.runningPale },
 
-  bars:      { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, paddingHorizontal: 4 },
-  barCol:    { alignItems: 'center', gap: 8 },
-  track:     { width: 28, height: TRACK_H, borderRadius: 7, backgroundColor: 'rgba(28,28,30,0.06)', justifyContent: 'flex-end', overflow: 'hidden' },
-  bar:       { width: 28, borderRadius: 7, backgroundColor: 'rgba(28,28,30,0.6)' },
-  barLabel:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '500', color: 'rgba(28,28,30,0.65)' },
+  weekDivider: { marginTop: 14 },
+  weekFooter:  { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, marginTop: 12 },
 
-  weekDivider: { height: 1, backgroundColor: 'rgba(28,28,30,0.14)', marginTop: 13 },
-  weekFooter:  { flexDirection: 'row', justifyContent: 'space-between', marginTop: 13 },
-  footerStrong:{ fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink },
-  footerText:  { fontFamily: fonts.mono, fontSize: 11, fontWeight: '500', color: colors.ink },
-
-  // 30-day card (lime)
-  limeCard:    { backgroundColor: colors.highlight, borderRadius: 22, padding: 18 },
-  limeEyebrow: { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', color: colors.ink },
-  limeHero:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 8 },
-  limeValue:   { fontFamily: fonts.mono, fontSize: 26, fontWeight: '600', color: colors.ink },
-  limeSub:     { fontFamily: fonts.body, fontSize: 11, fontWeight: '500', color: colors.ink, marginTop: 4 },
-  limeRight:   { alignItems: 'flex-start' },
-  limePct:     { fontFamily: fonts.mono, fontSize: 25, fontWeight: '600', color: colors.ink },
-  limeDivider: { height: 1, backgroundColor: 'rgba(28,28,30,0.14)', marginVertical: 14 },
-  grid:        { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
-  cell:        { width: '33.33%' },
-  cellLabel:   { fontFamily: fonts.body, fontSize: 10, fontWeight: '500', color: colors.ink, opacity: 0.7 },
-  cellValue:   { fontFamily: fonts.mono, fontSize: 16, fontWeight: '600', color: colors.ink, marginTop: 3 },
-  deltaRow:    { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3 },
-  deltaText:   { fontFamily: fonts.body, fontSize: 10, color: colors.ink },
-  zonesHead:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  inkPill:     { borderWidth: 1, borderColor: colors.ink, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 4 },
-  inkPillText: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink },
-  zoneRows:    { gap: 6 },
+  // 30-day card
+  hero:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginTop: 8 },
+  heroLeft:    { flexShrink: 1 },
+  heroRight:   { alignItems: 'flex-end' },
+  grid:        { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
+  cell:        { width: '50%', paddingRight: 8 },
+  deltaRow:    { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  zonesHead:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10 },
+  typePick:    { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  zoneRows:    { gap: 8 },
   zoneRow:     { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  zoneNum:     { width: 12, fontFamily: fonts.mono, fontSize: 13, fontWeight: '700', color: colors.ink },
-  zoneTrack:   { flex: 1, height: 14, borderRadius: 5, backgroundColor: 'rgba(28,28,30,0.10)', overflow: 'hidden' },
+  zoneNum:     { width: 14, color: palette.ink },
+  zoneTrack:   { flex: 1, height: 14, borderRadius: 5, backgroundColor: palette.fillSoft, overflow: 'hidden' },
   zoneFill:    { height: 14, borderRadius: 5 },
-  zonePct:     { width: 36, textAlign: 'right', fontFamily: fonts.mono, fontSize: 11, fontWeight: '600', color: colors.ink },
-  zonesEmpty:  { fontFamily: fonts.body, fontSize: 12, color: colors.ink, opacity: 0.7 },
+  zonePct:     { width: 40, textAlign: 'right', color: palette.ink },
 
-  // Recent runs
-  rowBetween:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontFamily: fonts.body, fontSize: 19, fontWeight: '600', color: colors.textPrimary },
-  pill:         buttons.outline,
-  pillText:     buttons.outlineText,
-  emptyRuns:    { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary, textAlign: 'center', paddingVertical: 14 },
-
+  emptyRuns:    { textAlign: 'center', paddingVertical: 14 },
 })

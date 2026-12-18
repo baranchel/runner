@@ -1,6 +1,6 @@
 // Thin bar: how far `value` is towards `goal`. Used by the achievement badges (RA-37) and targets (RA-23).
 import { StyleSheet, View } from 'react-native'
-import { colors } from '../utils/tokens'
+import { palette } from '../utils/tokens'
 
 export function ProgressBar({ value, goal, color, height = 4, track }: { value: number; goal: number; color: string; height?: number; track?: string }) {
   const pct = Math.min(100, Math.max(0, (value / goal) * 100))
@@ -12,5 +12,5 @@ export function ProgressBar({ value, goal, color, height = 4, track }: { value: 
 }
 
 const s = StyleSheet.create({
-  track: { alignSelf: 'stretch', backgroundColor: colors.bgElevated, overflow: 'hidden' },
+  track: { alignSelf: 'stretch', backgroundColor: palette.fillSoft, overflow: 'hidden' },
 })
