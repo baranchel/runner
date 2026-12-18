@@ -56,6 +56,11 @@ export default function RootLayout() {
           <Stack.Screen name="friends/index" />
           <Stack.Screen name="friends/[id]" />
           <Stack.Screen name="friend-run/[owner]/[id]" />
+          <Stack.Screen name="trainee/[tid]" />
+          <Stack.Screen name="trainee/[tid]/run/[id]" />
+          <Stack.Screen name="trainee/[tid]/run/[id]/segments" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="trainee/[tid]/run/[id]/splits" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="trainee/[tid]/run/[id]/zones" options={{ presentation: 'modal' }} />
           <Stack.Screen name="targets/index" />
           <Stack.Screen name="targets/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="shoes/index" />

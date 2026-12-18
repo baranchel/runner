@@ -3,6 +3,7 @@ import { Image, View, type ColorValue, type ImageSourcePropType } from 'react-na
 import { Tabs, useIsFocused, useRouter } from 'expo-router';
 import { useNews } from '../../src/achievements/useAchievements';
 import { useFriendsStore } from '../../src/store/useFriendsStore';
+import { useCoachStore } from '../../src/store/useCoachStore';
 import { useProfileStore, useZoneStarts } from '../../src/store/useProfileStore';
 import { colors, fonts } from '../../src/utils/tokens';
 
@@ -65,7 +66,9 @@ function useSavedZones() {
 export default function TabLayout() {
   useMoment();
   useSavedZones();
-  const waiting = useFriendsStore(s => !!s.home && s.home.received.length + s.home.kudos.length > 0);
+  const friendNews = useFriendsStore(s => !!s.home && s.home.received.length + s.home.kudos.length > 0);
+  const coachRequest = useCoachStore(s => (s.home?.received.length ?? 0) > 0);  // RA-49
+  const waiting = friendNews || coachRequest;
   return (
     <Tabs
       screenOptions={{
