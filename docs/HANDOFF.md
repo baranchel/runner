@@ -16,7 +16,8 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ### START HERE: where the last session stopped (2026-12-18)
 
-- **Branch:** `feature/design-refresh`, everything committed and pushed. **Not merged, no PR yet.** `main` has Friends (RA-48) and Coach (RA-49, PR 47).
+- **Newest (2026-12-18, JS only, not published yet):** sub-types have no pace any more and the same workout entered in different ways is one entry, equal blocks back to back are joined (`architecture.md` → Run sub-types). Hand-typed target paces are gone; the Target pace table shows only Watch plan targets. Phone check: sub-type editor without pace fields, Recent list, Filters, Compare.
+- **Branch:** `feature/design-refresh`. **Not merged, no PR yet.** `main` has Friends (RA-48) and Coach (RA-49, PR 47).
 - **On the phone:** build **1.3.0** (preview) plus the latest `eas update` on branch `preview`. The update holds the same app code as this branch. Friends' phones with 1.3.0 get it too.
 - **Last work in that session (all JS, published):**
   - Tables (Splits, Structure, Target pace, Compare): number columns and headers centred, names left; a step's planned amount on a second grey line (`StepLabel`, `stepLines()`).
