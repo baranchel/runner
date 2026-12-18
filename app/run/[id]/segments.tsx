@@ -3,8 +3,7 @@ import { ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-nati
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useUnits } from '../../../src/store/useProfileStore'
-import { useRunStore } from '../../../src/store/useRunStore'
-import { useTypeMap } from '../../../src/store/useRunTypeStore'
+import { useRunSource } from '../../../src/run/RunSource'
 import { SEGMENT_DISPLAY } from '../../../src/components/SegmentsTable'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { shownStep, stepName } from '../../../src/utils/step'
@@ -22,8 +21,8 @@ export default function SegmentsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const run = useRunStore(s => s.runs.find(r => r.id === id))
-  const typeMap = useTypeMap()
+  const { runs, typeMap } = useRunSource()  // RA-49: own or a trainee's
+  const run = runs.find(r => r.id === id)
   const units = useUnits()
   const [filter, setFilter] = useState<SegFilter>(NO_FILTER)  // RA-47: not saved, resets on open
 

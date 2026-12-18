@@ -8,6 +8,8 @@ import {
 } from '../../src/components/RunPickerList'
 import { useNews } from '../../src/achievements/useAchievements'
 import { FriendsFeed } from '../../src/components/FriendsFeed'
+import { TraineesList } from '../../src/components/TraineesList'
+import { useCoachStore } from '../../src/store/useCoachStore'
 import { FiltersSheet } from '../../src/components/FiltersSheet'
 import { activeCount, chips as filterChips, clearGroup, keep, NO_FILTERS, subOptions, UNCLASSIFIED, type RunFilters } from '../../src/runs/filters'
 import { importNewRuns } from '../../src/healthkit/importRuns'
@@ -21,6 +23,8 @@ import { key, label } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate } from '../../src/utils/format'
 import { buttons, colors, fonts } from '../../src/utils/tokens'
+
+const SIDE_LABEL = { mine: 'Mine', friends: 'Friends', trainees: 'Trainees' } as const
 
 const BAR_SPACE = 76 // extra list bottom padding while the compare bar is showing
 
@@ -108,8 +112,10 @@ export default function Runs() {
   // Tab screens stay mounted, so the mode persists until ✕ / Done / icon re-tap.
   const [mode, setMode] = useState<'none' | 'compare' | 'bulk'>('none')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [side, setSide] = useState<'mine' | 'friends'>('mine')  // RA-48
+  const [side, setSide] = useState<'mine' | 'friends' | 'trainees'>('mine')  // RA-48, RA-49
   const friends = useFriendsStore(s => s.home?.friends.length ?? 0)
+  const coaching = useCoachStore(s => (s.home?.trainees.length ?? 0) > 0)  // the Trainees side only for a coach
+  useEffect(() => { if (side === 'trainees' && !coaching) setSide('mine') }, [coaching])
 
   // Arriving from the Dashboard "All runs": the tab may still be on the Friends side.
   useEffect(() => {
@@ -184,13 +190,23 @@ export default function Runs() {
 
   const sides = (
     <View style={s.sides}>
-      {(['mine', 'friends'] as const).map(x => (
+      {(coaching ? ['mine', 'friends', 'trainees'] as const : ['mine', 'friends'] as const).map(x => (
         <TouchableOpacity key={x} style={[s.side, side === x && s.sideOn]} activeOpacity={0.7} accessibilityRole="button"
           accessibilityState={{ selected: side === x }} onPress={() => { exitSelection(); setSide(x) }}>
-          <Text style={[s.sideText, side === x && s.sideTextOn]}>{x === 'mine' ? 'Mine' : 'Friends'}</Text>
+          <Text style={[s.sideText, side === x && s.sideTextOn]}>{SIDE_LABEL[x]}</Text>
         </TouchableOpacity>
       ))}
     </View>
+  )
+
+  if (side === 'trainees' && coaching) return (
+    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
+      <View style={s.top}>
+        <View style={s.titleRow}><Text style={s.title}>Runs</Text></View>
+        {sides}
+      </View>
+      <TraineesList />
+    </SafeAreaView>
   )
 
   if (side === 'friends') return (

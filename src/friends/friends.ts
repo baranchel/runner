@@ -28,7 +28,7 @@ export const sharesText = (on: readonly Share[]) =>
 
 export interface Person { id: string; username: string | null; name: string }
 export type Relation = 'none' | 'sent' | 'received' | 'friend' | 'self'
-export interface Found extends Person { relation: Relation }
+export interface Found extends Person { relation: Relation; coaching: 'none' | 'sent' | 'coach' }  // coaching: whether I coach them (RA-49)
 export interface Link { person: Person; shares: Share[] }  // friends + sent: what I share; received: what they will share
 export interface NewKudos { person: Person; runId: string; createdAt: string }
 export interface Home { friends: Link[]; received: Link[]; sent: Link[]; kudos: NewKudos[] }  // kudos: not opened yet, newest first

@@ -3,7 +3,7 @@
 import { supabase } from './supabase'
 import type { FeedItem, Found, FriendRun, Home, Person, Relation, Share } from '../friends/friends'
 
-async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<{ data: T } | null> {
+export async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<{ data: T } | null> {
   try {
     const timeout = new Promise<null>(r => setTimeout(() => r(null), 10_000))
     const res = await Promise.race([supabase.rpc(fn, args), timeout])

@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-nati
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useUnits } from '../../../src/store/useProfileStore'
-import { useRunStore } from '../../../src/store/useRunStore'
+import { useRunSource } from '../../../src/run/RunSource'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { colors, fonts } from '../../../src/utils/tokens'
 import { splitsIn } from '../../../src/utils/units'
@@ -17,7 +17,7 @@ export default function SplitsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const run = useRunStore(s => s.runs.find(r => r.id === id))
+  const run = useRunSource().runs.find(r => r.id === id)  // RA-49: own or a trainee's
   const units = useUnits()
 
   if (!run) {

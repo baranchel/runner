@@ -5,6 +5,7 @@ import { onSessionChange, type Session } from '../api/auth'
 import { clearAll, getMeta, setMeta } from '../db/queries'
 import { onPulled } from '../db/sync'
 import { importNewRuns } from '../healthkit/importRuns'
+import { useCoachStore } from './useCoachStore'
 import { useFriendsStore } from './useFriendsStore'
 import { useProfileStore } from './useProfileStore'
 import { useRunStore } from './useRunStore'
@@ -30,6 +31,7 @@ onPulled(loadStores)
 const syncThenImport = () => {
   importNewRuns()
   useFriendsStore.getState().loadHome()  // RA-48: requests and kudos for the dot on the Runs tab
+  useCoachStore.getState().loadHome()    // RA-49: coach requests (the dot) and whether I coach anyone
 }
 const syncSoon = () => setTimeout(syncThenImport, 0)
 
@@ -41,6 +43,7 @@ onSessionChange(session => {
   if (userId !== currentUser) {
     currentUser = userId
     useFriendsStore.getState().reset()  // memory only, so also when one account replaces another without a logout
+    useCoachStore.getState().reset()
     if (userId) {
       // The phone holds one user's data. Another owner (e.g. app killed mid-logout) → start clean.
       if (getMeta('owner') !== userId) { clearAll(); setMeta('owner', userId) }
