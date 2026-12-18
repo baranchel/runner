@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Chronodrom",
+    "name": "Soleprint",
     "slug": "chronodrom",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "chronodrom",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
@@ -36,7 +36,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Chronodrom reads your runs, heart rate, sleep, activity and body data from Apple Health to build your run history and Insights. It never writes to Apple Health.",
+          "NSHealthShareUsageDescription": "Soleprint reads your runs, heart rate, sleep, activity and body data from Apple Health to build your run history and Insights. It never writes to Apple Health.",
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }
