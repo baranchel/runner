@@ -34,7 +34,8 @@ export default function RunInsight() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
-      <Stack.Screen options={{ title: w.eyebrow }} />
+      {/* see insight/[key].tsx: dragging the chart must not go back */}
+      <Stack.Screen options={{ title: w.eyebrow, fullScreenGestureEnabled: false }} />
 
       <View style={{ gap: 6 }}>
         <Text style={font.section}>{w.headline}</Text>
@@ -44,7 +45,8 @@ export default function RunInsight() {
 
       {f.series.length > 0 && (
         <View style={s.chartBox}>
-          <TrendChart points={f.series} kind={f.seriesKind} color={palette.runningStrong} format={FORMAT[f.key] ?? (v => fmtNum(v, 0))} />
+          <TrendChart points={f.series} kind={f.seriesKind} color={palette.runningStrong} format={FORMAT[f.key] ?? (v => fmtNum(v, 0))}
+            bucket={f.series.every(p => p.date.endsWith('-01')) ? 'month' : 'week'} />
         </View>
       )}
       {!!f.method && <Text style={font.caption}>How this is worked out: {f.method}</Text>}

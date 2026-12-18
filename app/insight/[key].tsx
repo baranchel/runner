@@ -50,7 +50,8 @@ export default function InsightDetail() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
-      <Stack.Screen options={{ title: metric.label }} />
+      {/* iOS 26 goes back on a swipe anywhere, which would take the drag on the chart; a swipe from the edge still works */}
+      <Stack.Screen options={{ title: metric.label, fullScreenGestureEnabled: false }} />
 
       {head && (
         <View style={{ gap: 4 }}>
@@ -78,7 +79,7 @@ export default function InsightDetail() {
         <Text style={s.none}>No data in this period.</Text>
       ) : (
         <View style={s.chartBox}>
-          <TrendChart points={dShown.points} kind={metric.kind === 'line' ? 'line' : 'bars'} color={color} format={format} />
+          <TrendChart points={dShown.points} kind={metric.kind === 'line' ? 'line' : 'bars'} color={color} format={format} bucket={metric.kind === 'workouts' && bucketFor(period) === 'day' ? 'week' : bucketFor(period)} />
         </View>
       )}
 

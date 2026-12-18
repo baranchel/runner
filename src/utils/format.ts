@@ -22,7 +22,7 @@ export function fmtDistance(km: number, unit: 'km' | 'mi'): string {
   return Number.isInteger(v) ? `${v} km` : `${v.toFixed(2)} km`  // whole km splits stay "1 km"
 }
 
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+export const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
 export function fmtDate(iso: string): string {
   const [, m, d] = iso.split('-').map(Number)
