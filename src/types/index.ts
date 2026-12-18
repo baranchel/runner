@@ -33,7 +33,7 @@ export interface Split {
 
 /** RA-42: run structure. A sub-type is blocks; a block is reps × steps. Label + match key are computed. */
 export type Effort = 'work' | 'fast' | 'steady' | 'easy' | 'rest'  // work = a work step with no intensity (default; F/S/E only on Fartlek or set by hand)
-export interface SubStep { km?: number; sec?: number; effort: Effort; planned?: PlannedDist }  // exactly one of km / sec; rows saved before 2026-12-18 may carry a paceSec, ignored
+export interface SubStep { km?: number; sec?: number; effort: Effort; paceSec?: number; planned?: PlannedDist }  // exactly one of km / sec; paceSec (s/km) only tells equal blocks apart, never shown in the name
 export interface SubBlock { reps: number; steps: SubStep[] }
 export interface SubType { blocks: SubBlock[] }  // blocks: [] = the user chose "None"
 

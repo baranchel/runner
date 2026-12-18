@@ -1,6 +1,6 @@
 // Run: node src/subtypes/subtypes.check.ts
 import type { Run, Segment, SubType } from '../types/index.ts'
-import {
+import { hasTwins, reuse, workoutKey,
   NONE, PRESETS, amount, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
   labelRows, singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual, withPlanned,
 } from './subtypes.ts'
@@ -81,6 +81,29 @@ eq(label({ blocks: [four, two, four] }), '4 × 400 m / 1:30 min + 2 km + 4 × 40
 eq([rest3, two].some(b => key({ blocks: [four, b, four] }) === key(base8)), false, 'a block between → another sub-type')
 eq(key(repsSub(6, { km: 0.8 }, 90)) === key(repsSub(5, { km: 0.8 }, 90)), false, 'reps matter')
 eq(key(NONE), null, 'none has no key')
+
+// ─── blocks at different paces (Bar, 2026-12-18): apart in the name and the filter, one workout in Compare ───
+const at = (reps: number, paceSec?: number) => ({ reps, steps: [{ ...w4, ...(paceSec ? { paceSec } : {}) }, r(90)] })
+const rows2 = '4 × 400 m / 1:30 min\n4 × 400 m / 1:30 min'
+const split44: SubType = { blocks: [at(4, 300), at(4, 280)] }
+const split44Steps: SubType = { blocks: [{ reps: 1, steps: [300, 300, 300, 300, 280, 280, 280, 280].flatMap(p => at(1, p).steps) }] }
+eq([labelRows(split44), labelRows(split44Steps)], [rows2, rows2], '5:00 then 4:40 → two blocks, no pace shown, also typed one by one')
+eq(key(split44Steps), key(split44), 'same split, entered in two ways → one entry')
+eq(key(split44) === key(base8), false, 'filter: 4 + 4 at two paces is not 8 × 400')
+eq(workoutKey(split44), workoutKey(base8), 'compare: 4 + 4 at two paces is the same workout as 8 × 400')
+eq(key({ blocks: [at(4, 310), at(4, 290)] }), key(split44), 'the same split at other paces → same sub-type')
+eq([label({ blocks: [at(4, 300), at(4, 300)] }), label({ blocks: [at(4), at(4)] })], ['8 × 400 m / 1:30 min', '8 × 400 m / 1:30 min'], 'same pace or none → joined')
+eq(labelRows({ blocks: [at(2, 300), at(2, 280), at(2, 300)] }), Array(3).fill('2 × 400 m / 1:30 min').join('\n'), 'back to the first pace → a third block')
+eq(labelRows({ blocks: [at(3, 300), at(5, 280)] }), '3 × 400 m / 1:30 min\n5 × 400 m / 1:30 min', '3 + 5')
+eq(labelRows({ blocks: [at(4, 300), at(4, 280), two] }), `${rows2}\n2 km`, 'two paces before another block')
+eq(label({ blocks: [{ reps: 3, steps: [...at(1, 300).steps, ...at(1, 280).steps] }] }), '3 × (400–400 m / 1:30 min)', 'two paces inside one set: the set stays')
+const ladder = (p?: number) => ({ blocks: [{ reps: 3, steps: [{ km: 0.8, effort: 'work' as const, ...(p ? { paceSec: p } : {}) }, r(90), { ...w4, ...(p ? { paceSec: p - 20 } : {}) }, r(90)] }] })
+eq([key(ladder(300)), label(ladder(300))], [key(ladder()), label(ladder())], 'each distance at its own pace: the pace says nothing')
+eq(inUse([run({ id: 'a', subType: split44 }), run({ id: 'b', subType: base8 })], { a: split44, b: base8 }, 't1').length, 2, 'two entries in Recent and Filters')
+eq(reuse(split44), { blocks: [at(4), at(4)] }, 'picked from Recent: two blocks, paces to fill in')
+eq(reuse(split44Steps), { blocks: [at(4), at(4)] }, 'picked from Recent: typed one by one → two blocks')
+eq([hasTwins(reuse(split44)), hasTwins(split44), hasTwins(base8)], [true, false, false], 'equal blocks without a pace are pointed out')
+eq(subProblem({ blocks: [at(4, -1)] }), 'Pace must be min:sec', 'bad pace refused')
 
 // ─── rounding ───
 eq([roundKm(10.2), roundKm(9.8), roundKm(21.3), roundKm(7.6), roundKm(7.8), roundKm(13.5), roundKm(13.3), roundKm(0.6)],
@@ -262,6 +285,10 @@ const fs = (paceSec?: number) => fromGoals([
   gseg({ sec: 150, effort: 'steady', kind: 'work', block: [0, 0, 1, 2] }, 0.45, 150)])
 eq(label(fs()), '8 min F / 2:30 min S', 'goals: fast + steady label')
 eq(key(fs(300)), key(fs()), 'goals: fast + steady key ignores pace')
+
+const planSplit = [0, 1].flatMap(b => [0, 1, 2, 3].flatMap(it => [
+  gseg({ km: 0.4, paceSec: b ? 280 : 300, effort: 'fast', block: [b, it, 4, 2] }, 0.4, 115), gseg({ sec: 90, effort: 'rest', block: [b, it, 4, 2] })]))
+eq(labelRows(detect(run({ segments: planSplit }), null)), rows2, 'Watch plan with two target paces → two blocks, past runs too')
 
 // ─── plain Work effort (2026-12-09): F / S / E only on Fartlek or when the user sets them ───
 const mixedFS: SubType = { blocks: [{ reps: 3, steps: [{ km: 0.8, effort: 'fast' }, { sec: 90, effort: 'rest' }, { km: 0.4, effort: 'steady' }] }] }

@@ -78,30 +78,69 @@ function flat(sub: SubType): SubStep[] {
 }
 const stepKey = (s: SubStep) => JSON.stringify([s.km ?? null, s.sec ?? null, s.effort])
 
+/** Pace splits a session only where the same step was entered at different paces: 4 × 400 m at 5:00 + 4 × 400 m at 4:40
+ *  (Bar, 2026-12-18). One mark per step: '' = its pace says nothing, else '@0', '@1'… in the order the paces appear.
+ *  The figure itself never counts, so the same session a bit quicker stays the same sub-type. */
+function paceMarks(steps: SubStep[]): string[] {
+  const seen = new Map<string, (number | undefined)[]>()
+  for (const s of steps) {
+    const ps = seen.get(stepKey(s)) ?? []
+    if (!ps.includes(s.paceSec)) seen.set(stepKey(s), [...ps, s.paceSec])
+  }
+  return steps.map(s => { const ps = seen.get(stepKey(s))!; return ps.length > 1 ? `@${ps.indexOf(s.paceSec)}` : '' })
+}
+
 /** The shortest way to write it: 8 steps typed one by one, or 7 × 400 m + 400 m → 8 × 400 m.
  *  ponytail: only when the whole session is one repeat; a mix (4 × 400 + 4 × 200) keeps the blocks it was entered with,
- *  except that equal blocks right after each other are joined. A block in between (rest or work) keeps them apart. */
+ *  except that equal blocks right after each other are joined. A block in between (rest or work) keeps them apart,
+ *  and so does another pace. */
 export function short(sub: SubType): SubType {
   const steps = flat(sub)
   if (steps.length === 0) return sub
   if (steps.length === 1) return { blocks: [{ reps: 1, steps }] }
+  const marks = paceMarks(steps)
+  const split = marks.some(m => m !== '')
+  if (split && sub.blocks.length === 1 && sub.blocks[0].reps > 1) return sub  // 3 × (400 quick / 400 slow): one set, as entered
   const keys = steps.map(stepKey)
   for (let len = 1; len <= Math.ceil(steps.length / 2); len++) {
     // the last rest is trimmed, so a repeat that ends in a rest is one step short
     const reps = (steps.length + (steps[len - 1].effort === 'rest' ? 1 : 0)) / len
     if (!Number.isInteger(reps) || !keys.every((k, i) => k === keys[i % len])) continue
     if (reps > 50) break  // subProblem's limit
-    return { blocks: [{ reps, steps: steps.slice(0, len) }] }
+    if (!split) return { blocks: [{ reps, steps: steps.slice(0, len) }] }
+    // one repeat at several paces: a new block wherever the pace changes
+    const blocks: SubBlock[] = []
+    let before = ''
+    for (let r = 0; r < reps; r++) {
+      const rep = steps.slice(0, len).map((u, i) => steps[r * len + i] ?? u)  // the last rep gets its trimmed rest back
+      const mark = rep.map((_, i) => marks[r * len + i] ?? '').join()
+      if (r > 0 && mark === before) blocks[blocks.length - 1].reps++
+      else blocks.push({ reps: 1, steps: rep })
+      before = mark
+    }
+    return { blocks }
   }
   const one = new Set(steps.filter(s => s.effort !== 'rest').map(s => s.effort)).size === 1
   const blocks: SubBlock[] = []
   for (const b of (one ? plain(sub) : sub).blocks) {
     const last = blocks[blocks.length - 1]
-    if (last && last.reps + b.reps <= 50 && last.steps.map(stepKey).join() === b.steps.map(stepKey).join()) blocks[blocks.length - 1] = { ...last, reps: last.reps + b.reps }
+    if (last && last.reps + b.reps <= 50 && sameBlock(last, b)) blocks[blocks.length - 1] = { ...last, reps: last.reps + b.reps }
     else blocks.push(b)
   }
   return { blocks }
 }
+const sameBlock = (a: SubBlock, b: SubBlock) => {
+  const k = (x: SubBlock) => x.steps.map(s => `${stepKey(s)}${s.paceSec ?? ''}`).join()
+  return k(a) === k(b)
+}
+/** Two equal blocks in a row, same pace or none: they count as one (the Builder says so). */
+export const hasTwins = (sub: SubType): boolean => sub.blocks.some((b, i) => i > 0 && sameBlock(sub.blocks[i - 1], b))
+
+/** A sub-type picked for another run: its blocks, without the paces (they belong to the run they were entered for). */
+export const reuse = (sub: SubType): SubType => ({
+  blocks: (paceMarks(flat(sub)).some(m => m !== '') ? short(sub) : sub).blocks
+    .map(b => ({ ...b, steps: b.steps.map(({ paceSec: _, ...s }) => s) })),
+})
 
 function blockLabel(b: SubBlock, u: DistUnit): string {
   const works = b.steps.filter(s => s.effort !== 'rest')
@@ -133,10 +172,15 @@ export const blockLabels = (sub: SubType | null, u: DistUnit = 'km'): string[] =
 /** The label with every block on its own row, for screens that have room (Bar, 2026-12-18); null like label(). */
 export const labelRows = (sub: SubType | null, u: DistUnit = 'km'): string | null => blockLabels(sub, u).join('\n') || null
 
-/** "Same sub-type" key: the steps in running order, however they were entered (blocks, reps, one by one). */
-export const key = (sub: SubType | null): string | null =>
-  !sub || sub.blocks.length === 0 ? null
-    : flat(sub).map(stepKey).join() || null
+/** "Same sub-type" key (filters, Recent): the steps in running order, however they were entered (blocks, reps, one by one).
+ *  Blocks at different paces are another sub-type than one block; the pace figures themselves don't count. */
+export const key = (sub: SubType | null): string | null => {
+  if (!sub || sub.blocks.length === 0) return null
+  const steps = flat(sub), marks = paceMarks(steps)
+  return steps.map((s, i) => stepKey(s) + marks[i]).join() || null
+}
+/** "Same workout" key (Compare): key() without any pace, so 4 + 4 at two paces = 8 × 400 m. */
+export const workoutKey = (sub: SubType | null): string | null => (!sub ? null : flat(sub).map(stepKey).join() || null)
 
 /** F / S / E → plain Work (Rest stays): what a non-Fartlek run shows and saves unless the user sets efforts. */
 export const plain = (sub: SubType): SubType => ({
@@ -259,7 +303,7 @@ export function fromGoals(segs: Segment[] | null): SubType | null {
     if (first.length === 0 || first.length !== first[0].block[3] || first[0].block[2] > 50) return null  // subProblem allows 1–50 reps
     blocks.push({
       reps: first[0].block[2],
-      steps: first.map(g => ({ ...(g.km != null ? { km: g.km } : { sec: g.sec }), effort: g.effort, ...(g.planned ? { planned: g.planned } : {}) })),
+      steps: first.map(g => ({ ...(g.km != null ? { km: g.km } : { sec: g.sec }), effort: g.effort, ...(g.paceSec ? { paceSec: g.paceSec } : {}), ...(g.planned ? { planned: g.planned } : {}) })),
     })
   }
   // A walk between the warm-up and the first rep isn't part of the session (Bar): drop rest steps before the
@@ -383,13 +427,14 @@ export function subProblem(sub: SubType): string | null {
       if ((s.km != null) === (s.sec != null)) return 'Each step needs a distance or a time'
       if (!((s.km ?? s.sec)! > 0)) return 'Distance and time must be above 0'
       if (s.sec != null && !Number.isInteger(s.sec)) return 'Time must be whole seconds'
+      if (s.paceSec != null && !(Number.isInteger(s.paceSec) && s.paceSec > 0)) return 'Pace must be min:sec'
       if (s.km != null && Math.abs(s.km * 100 - Math.round(s.km * 100)) > 1e-9) return 'Distance: up to 2 decimals'
     }
   }
   return null
 }
 
-/** The Watch plan's target pace vs what was run, per work step that has a target. A sub-type has no pace (Bar, 2026-12-18).
+/** The Watch plan's target pace vs what was run, per work step that has a target. Paces typed in the Builder only split blocks, they are no target (Bar, 2026-12-18).
  *  name = the step's planned amount ("800 meters", "4 minutes"), so a mixed session shows which rep is which; '' if unknown. */
 export function targetVsActual(segs: Segment[] | null, u: DistUnit = 'km'): { n: number; name: string; target: number; actual: number }[] {
   const plan = (segs ?? []).filter(g => g.goal?.paceSec && g.type !== 'rest' && g.distanceKm > 0)

@@ -23,7 +23,7 @@ import type { PaceBar, PaceKind } from '../../src/components/Chart'
 import { SplitsTable } from '../../src/components/SplitsTable'
 import { SegmentsTable } from '../../src/components/SegmentsTable'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
-import { key, label, labelRows, targetVsActual } from '../../src/subtypes/subtypes'
+import { key, label, labelRows, targetVsActual, workoutKey } from '../../src/subtypes/subtypes'
 import { shownPace, shownStep } from '../../src/utils/step'
 import { distIn, parseDist, splitsIn, type DistUnit } from '../../src/utils/units'
 import { runInsights } from '../../src/runinsights/index'
@@ -392,13 +392,13 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
   const eff = useEffectiveSubTypes()
   const { dist } = useUnits()
   const typeName = run.typeId ? (typeMap[run.typeId]?.name ?? 'Unclassified') : 'unclassified'
-  const k = key(eff[run.id] ?? null)
+  const k = key(eff[run.id] ?? null), w = workoutKey(eff[run.id] ?? null)
   const sameType = runs
     .filter(r => r.id !== run.id && r.typeId === run.typeId)
     .sort((x, y) => y.date.localeCompare(x.date))
-  // RA-42: same sub-type first, then the rest of the type
-  const same = (r: Run) => k !== null && key(eff[r.id] ?? null) === k
-  const others = [...sameType.filter(same), ...sameType.filter(r => !same(r))]
+  // RA-42: same sub-type first, then the same workout with its blocks at other paces, then the rest of the type
+  const rank = (r: Run) => (k === null ? 2 : key(eff[r.id] ?? null) === k ? 0 : workoutKey(eff[r.id] ?? null) === w ? 1 : 2)
+  const others = sameType.map(r => ({ r, n: rank(r) })).sort((a, b) => a.n - b.n).map(x => x.r)  // a stable sort keeps the newest first
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
