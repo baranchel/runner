@@ -7,6 +7,7 @@ import { hk } from './native'
 // iOS shows it once per install; types added later are asked about once more (only the new ones).
 const BASE = [
   'HKWorkoutTypeIdentifier',
+  'HKWorkoutRouteTypeIdentifier',  // the map in the run row
   'HKQuantityTypeIdentifierHeartRate',
   'HKQuantityTypeIdentifierDistanceWalkingRunning',
   'HKQuantityTypeIdentifierStepCount',
@@ -38,5 +39,8 @@ export async function requestHealthAccess(): Promise<void> {
 
 // "Not now" on the Health screen: don't show it again on every launch (Settings → Connect brings it back).
 // Lives in sync_state, so logout clears it — fine, the next login asks once more.
-export const healthSkipped = () => getMeta('health_skipped') === '1'
-export const skipHealth = () => setMeta('health_skipped', '1')
+// Raise the number with every type added to READ: the import waits for the answer, so an old "Not now"
+// (perhaps from before the user connected in More) must not hide the question.
+const SKIPPED = 'health_skipped_2'  // _2: workout routes
+export const healthSkipped = () => getMeta(SKIPPED) === '1'
+export const skipHealth = () => setMeta(SKIPPED, '1')

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native'
 import { router } from 'expo-router'
-import { colors } from '../src/utils/tokens'
+import { buttons, font, palette, shape } from '../src/utils/tokens'
 import { resetPassword } from '../src/api/auth'
 
 export default function ForgotPassword() {
@@ -30,7 +30,7 @@ export default function ForgotPassword() {
           <TextInput
             style={s.input}
             placeholder="your@email.com"
-            placeholderTextColor={colors.textGhost}
+            placeholderTextColor={palette.inkTertiary}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -40,25 +40,23 @@ export default function ForgotPassword() {
             onSubmitEditing={submit}
           />
           {error && <Text style={s.error}>{error}</Text>}
-          <TouchableOpacity style={s.primaryBtn} onPress={submit} activeOpacity={0.82}>
-            <Text style={s.primaryBtnText}>{busy ? 'Sending…' : 'Send reset link'}</Text>
+          <TouchableOpacity style={[buttons.primary, s.cta]} onPress={submit} activeOpacity={0.82}>
+            <Text style={buttons.primaryText}>{busy ? 'Sending…' : 'Send reset link'}</Text>
           </TouchableOpacity>
         </>
       )}
-      <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
-        <Text style={s.link}>Back to log in</Text>
+      <TouchableOpacity style={buttons.link} onPress={() => router.back()} activeOpacity={0.7}>
+        <Text style={buttons.linkText}>Back to log in</Text>
       </TouchableOpacity>
     </View>
   )
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bgApp, justifyContent: 'center', paddingHorizontal: 32, gap: 14 },
-  title:  { fontSize: 20, fontWeight: '700', color: colors.textPrimary },
-  body:   { fontSize: 14, color: colors.textSecondary, lineHeight: 20 },
-  input:  { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 10, paddingVertical: 15, paddingHorizontal: 16, color: colors.textPrimary, fontSize: 15 },
-  error:  { fontSize: 13, color: colors.danger },
-  primaryBtn:     { backgroundColor: colors.accentBg, borderRadius: 10, paddingVertical: 16, alignItems: 'center' },
-  primaryBtnText: { color: '#f5eeff', fontSize: 15, fontWeight: '700' },
-  link:   { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
+  screen: { ...shape.screen, justifyContent: 'center', paddingHorizontal: 32, gap: 14 },
+  title:  font.section,
+  body:   font.support,
+  input:  shape.field,
+  error:  { ...font.caption, color: palette.danger },
+  cta:    { height: 50 },
 })

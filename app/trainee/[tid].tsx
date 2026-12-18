@@ -1,8 +1,7 @@
 // RA-49: one trainee for their coach: last 30 days, this week, 8 weeks, their runs. Memory only (useCoachStore).
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { removeCoaching } from '../../src/api/coach'
 import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
 import { PersonRow } from '../../src/components/Person'
@@ -12,7 +11,8 @@ import { useAuthStore } from '../../src/store/useAuthStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDistance, fmtPace } from '../../src/utils/format'
-import { colors, fonts } from '../../src/utils/tokens'
+import { Section } from '../../src/components/ui'
+import { font, palette, shape } from '../../src/utils/tokens'
 
 const BAR_H = 56
 
@@ -57,88 +57,79 @@ export default function TraineePage() {
 
   const header = (
     <View style={s.head}>
-      <TouchableOpacity onPress={() => router.back()} style={s.back} activeOpacity={0.7} accessibilityLabel="Back">
-        <Text style={s.backIcon}>‹</Text>
-      </TouchableOpacity>
       <PersonRow name={name} sub={[username ? `@${username}` : null, since ? `your trainee since ${monthYear(since)}` : null].filter(Boolean).join(' · ')} />
-      {failed && <Text style={s.note}>Couldn't load {first}'s runs. Check your connection and pull down to try again.</Text>}
+      {failed && <Text style={font.caption}>Couldn't load {first}'s runs. Check your connection and pull down to try again.</Text>}
       {sum && (
         <>
-          <View style={s.lime}>
-            <Text style={s.limeEyebrow}>LAST 30 DAYS</Text>
-            <Text style={s.limeValue}>{fmtDistance(sum.d30.km, units.dist)}</Text>
-            <Text style={s.limeText}>
+          <View style={s.card}>
+            <Text style={[font.support, s.title]}>Last 30 days</Text>
+            <Text style={font.number}>{fmtDistance(sum.d30.km, units.dist)}</Text>
+            <Text style={font.support}>
               {sum.d30.runs} {sum.d30.runs === 1 ? 'run' : 'runs'}
               {sum.d30.pace > 0 ? ` · avg ${fmtPace(sum.d30.pace, units.dist)}` : ''}
               {sum.d30.zone ? ` · Z${sum.d30.zone.n} ${sum.d30.zone.pct}%` : ''}
             </Text>
           </View>
           <View style={s.card}>
-            <Text style={s.eyebrow}>THIS WEEK</Text>
-            <Text style={s.value}>{fmtDistance(sum.week.km, units.dist)} · {sum.week.runs} {sum.week.runs === 1 ? 'run' : 'runs'}</Text>
+            <Text style={[font.support, s.title]}>This week</Text>
+            <Text style={font.stat}>{fmtDistance(sum.week.km, units.dist)} · {sum.week.runs} {sum.week.runs === 1 ? 'run' : 'runs'}</Text>
           </View>
           <View style={s.card} accessible accessibilityLabel={`Last 8 weeks: ${sum.weeks.map(w => fmtDistance(w.km, units.dist)).join(', ')}`}>
-            <Text style={s.eyebrow}>LAST 8 WEEKS</Text>
+            <Text style={[font.support, s.title]}>Last 8 weeks</Text>
             <View style={s.bars}>
               {sum.weeks.map(w => (
                 <View key={w.from} style={s.barCol}>
-                  {w.km > 0 && <View style={[s.bar, { height: BAR_H * w.km / maxWeek }, w.km === maxWeek && { backgroundColor: colors.lime }]} />}
+                  {w.km > 0 && <View style={[s.bar, { height: BAR_H * w.km / maxWeek }, w.km === maxWeek && { backgroundColor: palette.running }]} />}
                 </View>
               ))}
             </View>
           </View>
-          <Text style={s.label}>RUNS</Text>
+          <Section title="Runs" />
         </>
       )}
     </View>
   )
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
+    <>
       {source ? (
         <RunSourceProvider value={source}>
           <FlatList
             data={source.runs}
             keyExtractor={r => r.id}
+            style={s.safe}
             contentContainerStyle={s.list}
-            ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSecondary} />}
+            contentInsetAdjustmentBehavior="automatic"
+            ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}
             ListHeaderComponent={header}
             renderItem={({ item }) => <RunCard run={item} unit={units.dist} isNew={isNewRun(item, before)} />}
-            ListEmptyComponent={<Text style={s.note}>No runs from {first} yet.</Text>}
+            ListEmptyComponent={<Text style={font.caption}>No runs from {first} yet.</Text>}
             ListFooterComponent={
               <TouchableOpacity onPress={remove} activeOpacity={0.7} style={s.remove}><Text style={s.removeText}>Remove trainee</Text></TouchableOpacity>
             }
           />
         </RunSourceProvider>
       ) : (
-        <View style={s.list}>
+        <ScrollView style={s.safe} contentContainerStyle={s.list} contentInsetAdjustmentBehavior="automatic"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}>
           {header}
-          {!failed && <ActivityIndicator style={{ marginTop: 40 }} color={colors.textSecondary} />}
-        </View>
+          {!failed && <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />}
+        </ScrollView>
       )}
-    </SafeAreaView>
+    </>
   )
 }
 
 const s = StyleSheet.create({
-  safe:     { flex: 1, backgroundColor: colors.bgApp },
-  list:     { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32 },
-  head:     { gap: 12, marginBottom: 10 },
-  back:     { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { fontFamily: fonts.body, fontSize: 28, lineHeight: 30, color: colors.textPrimary, marginTop: -3 },
-  note:     { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted },
-  lime:        { backgroundColor: colors.lime, borderRadius: 18, padding: 16, gap: 4 },
-  limeEyebrow: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.ink },
-  limeValue:   { fontFamily: fonts.mono, fontSize: 26, fontWeight: '600', color: colors.ink },
-  limeText:    { fontFamily: fonts.body, fontSize: 13, color: colors.ink },
-  card:     { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 16, gap: 6 },
-  eyebrow:  { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textGhost },
-  value:    { fontFamily: fonts.mono, fontSize: 18, fontWeight: '500', color: colors.textPrimary },
+  safe:     shape.screen,
+  list:     { paddingHorizontal: 16, paddingBottom: 32 },
+  head:     { gap: 12, marginBottom: 12 },
+  card:     { ...shape.card, gap: 6 },
+  title:    { fontWeight: '600' },
   bars:     { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: BAR_H, marginTop: 4 },
   barCol:   { flex: 1, height: BAR_H, justifyContent: 'flex-end' },
-  bar:      { backgroundColor: colors.accent, borderRadius: 4 },
-  label:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textGhost, marginTop: 10 },
+  bar:      { backgroundColor: palette.runningPale, borderRadius: 4 },
   remove:     { alignItems: 'center', paddingVertical: 20 },
-  removeText: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.danger },
+  removeText: { ...font.link, color: palette.danger },
 })

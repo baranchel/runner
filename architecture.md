@@ -1,4 +1,4 @@
-# Chronodrom — Architecture
+# Soleprint — Architecture
 
 ## What We're Building
 
@@ -103,12 +103,13 @@ app/
   reset-password.tsx           ← deep-link target: set new password
   auth-callback.tsx            ← deep-link target: email confirmation
   (tabs)/
-    _layout.tsx                ← bottom tab bar (Insights, Health, Dashboard, Runs, More); opens on Dashboard
-    insights.tsx               ← RA-45 Smart Insights feed
-    health.tsx                 ← Apple Health trend cards (RA-29)
-    dashboard.tsx              ← Dashboard (running only)
-    runs.tsx                   ← Runs tab (Mine = the run list, Friends = `FriendsFeed`, Trainees = `TraineesList`, only for a coach)
-    more.tsx                   ← profile card + settings rows
+    _layout.tsx                ← native tab bar (Home, Runs, Health, People, More); opens on Home
+    <tab>/_layout.tsx          ← the tab's native Stack (header options from src/components/headers.ts)
+    dashboard/index.tsx        ← Home (running only)
+    runs/index.tsx             ← Runs (run list, search, filters, select, compare) | Progress (`ProgressView`: targets, badges)
+    health/index.tsx           ← Health (Apple Health trend cards, RA-29) | Insights (`InsightsFeed`, RA-45)
+    people/index.tsx           ← Friends (`FriendsFeed`) | Trainees (`TraineesList`)
+    more/index.tsx             ← profile card + settings rows
   insight/[key].tsx           ← RA-29 metric detail (Month / 3 months / Year / All)
   insight-run/[key].tsx       ← RA-45 running insight detail
   achievements/                ← RA-37: index (all badges), [key] (badge + podium), runs (?from&to, runs of a streak / month), new (full-screen moment)
@@ -129,7 +130,7 @@ src/
   shoes/                       ← RA-8 pure: shoes.ts (distance, percent / level, stats, colours, default fill, past-runs maths, `shoeProblem`; `node src/shoes/shoes.check.ts`); alerts.ts (`checkShoeAlerts`, `editShoe` — uses Alert + stores, not pure)
   db/                          ← schema.ts (SQLite tables), queries.ts (reads/writes + outbox), merge.ts (pure, `node src/db/sync.check.ts`), sync.ts (syncNow)
   friends/                     ← RA-48 pure: friends.ts (username rule, sharing groups, names, feed pages; `node src/friends/friends.check.ts`)
-  coach/                       ← RA-49 pure: coach.ts (server answer → runs, search / order, lime dots, page numbers, words; `node src/coach/coach.check.ts`)
+  coach/                       ← RA-49 pure: coach.ts (server answer → runs, search / order, new-run dots, page numbers, words; `node src/coach/coach.check.ts`)
   run/                         ← RA-49: RunSource.tsx (where the run screens read runs from: own or a trainee's)
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
@@ -141,6 +142,40 @@ src/
   types/                       ← index.ts (Run, RunType, User interfaces)
   utils/                       ← format.ts, chart.ts, stats.ts, zones.ts (pure zone math, `node src/utils/zones.check.ts`), compare.ts (metrics + per-row "better" rule), profile.ts (pure profile + HRmax logic, `node src/utils/profile.check.ts`)
 ```
+
+### Navigation (design refresh phase 2, 2026-12-18)
+
+- **Tab bar:** `NativeTabs`. Each tab has its own native `Stack`; pushed pages and modals stay in the root `Stack` (`app/_layout.tsx`), so they cover the tab bar.
+- **Headers:** `pageHeader` (transparent, content scrolls under), `largeHeader` (large title), `solidHeader` (opaque: tabs with a switch, sheets, anything with a fixed part under the bar). iOS 26+ draws the glass; older versions get a blur.
+- **All tabs are mounted from the start**, so work tied to a tab goes in `useFocusEffect`, not `useEffect`.
+- **Going back to a tab from a pushed page:** `router.dismissTo`, not `navigate`, which would push a second set of tabs.
+- **Edit mode** of `personal-info`, `hr-zones`, `health-access` (`?mode=edit`) has a header; onboarding has none (`editBar` in `app/_layout.tsx`).
+
+### Styles (design refresh phase 3, 2026-12-18)
+
+- `src/utils/tokens.ts` is the only place with colours and text sizes: `palette` (roles), `font` (type scale), `shape` (page, card, field, divider), `buttons`, `runColors` / `runText`, zones, groups, badges. `Chart.tsx` keeps its pace blues.
+- `src/components/ui.tsx` holds the shared list parts: `Section`, `Group`, `Row`, `Chevron`, `Check`. `groupIcons.ts` = the symbol per Health group.
+- `runTypeColor(hue)` computes `oklch(0.66 0.17 hue)` as hex, so any hue works (a lookup table used to give five of the seven types the same grey).
+
+### Charts, heatmap, motion (design refresh phase 4, 2026-12-18)
+
+- `Chart.tsx`: `useScrub()` (touch and drag → index) and `Bubble` (dark label) are shared by every chart. `TrendChart` needs `bucket` (day / week / month) for the date in the label.
+- `TrackOval.tsx` draws target progress with `stadium()` from `src/utils/chart.ts`.
+- `src/heatmap/heatmap.ts`: `heat()` (days, levels, stats), `layout()`, `pick()` (tap → nearest day with a run, because squares are small). Levels are quarters of the days shown. Nothing stored. Several runs on one day open `achievements/runs`.
+- `useArrivals()` (`Rolling.tsx`) counts new runs while a screen is open: one to three runs, newer than the newest one. First import, sync and a changed start date never animate.
+
+### Routes (2026-12-18)
+
+- **Only on this phone** (and in the user's own iPhone backup). A route shows where someone lives. The `routes` table (`run_id`, `points`) is not in the outbox or in `supabase/schema.sql`; `clearAll()` deletes it and the pictures. Friends and coaches get no route, so their "Map" switch still shows the placeholder. Ask every user again before that changes.
+- **Reading:** `readRoutes()` runs after every import for runs without an answer yet, newest first, so it also fills older runs once. Apple Health never says that access was refused. So "no route" is stored only when some route was found before and the run is over 2 days old; without any route it looks at 20 runs spread over the history per start. `health_skipped_N` in `permissions.ts` goes up with every added Health type, so an old "Not now" can't hide the new question.
+- **Storage:** Web Mercator points in whole units (`WORLD` = 2^26, about 0.6 m), simplified to about 20 to 400 points.
+- **Picture:** `modules/route-map/` makes a still Apple Maps picture for exactly the rectangle from `frame()` and keeps it in the caches folder. The line is SVG on top, so a new run type only recolours the line. Offline or in an older build the line is drawn on a plain background. A saved picture is found at once (`savedPicture()`); new ones are made one at a time, only for rows that stay on screen. Run lists use `ROW_LIST` (fewer rows prepared ahead).
+
+### Speed (2026-12-18)
+
+- `loadRuns()` keeps parsed rows in memory and reads only the rows written to since. Every write to `runs` goes through `writeChange()` or `upsertLocal()`, which drop that row's copy (`forget()`); the tripwire is in `src/db/sync.check.ts`. The rows are shared, so never change one in place.
+- The stores' `load()` uses `keep()` / `keepList()` (`src/utils/keep.ts`): data that didn't change keeps its object, so a sync doesn't redraw the screens.
+- `RunCard` is a `memo`: lists pass one stable `onPress`, which gets the run. `Side` builds the hidden side of a tab when it is first shown.
 
 ### Data Model
 
@@ -254,19 +289,21 @@ The Run Detail **Edit** button fixes bad HealthKit readings (name, distance, tim
 - **Set the type:** every change goes through `useRunStore.setType(ids, typeId)` → `writeChange('runs', 'update', { id, type_id, needs_type: false })` per run → `load()` → `syncNow()` (offline-safe, never renames). One function for one run or many.
 - **Picker:** `pickRunType(title, current, onPick)` in `src/components/RunPickerList.tsx`, the native `ActionSheetIOS` (same `pick()` as the All runs filters): Unclassified + the user's types, `✓` on `current` (`undefined` = no ✓, bulk). RA-15's **Change** button reuses it.
 - **Where:** Run Detail type pill (type colour, "Unclassified ▾" grey); Dashboard New run card; All runs **Select** mode (no limit, separate from Compare's 2-run mode) with Select all / Deselect all and **Set type** on the selected runs the current filter shows. The type filter has an **Unclassified** option (`UNCLASSIFIED` sentinel; `null` = all types).
-- **New runs must be answered:** `runs.needs_type` (bool, default false). The import sets it when the run started after the Supabase account was created (`needsType(startedAt, session.user.created_at)` in `src/healthkit/mapWorkout.ts`), so pre-signup history never asks and a run made while logged out still asks after the next login. While any run has it, a lime card tops the Dashboard (oldest first, "1 of N", **Choose type**; 2+ → **Set all N ›** opens All runs in Select mode with those runs checked, via the `bulk` route param). Any `setType` clears it.
+- **New runs must be answered:** `runs.needs_type` (bool, default false). The import sets it when the run started after the Supabase account was created (`needsType(startedAt, session.user.created_at)` in `src/healthkit/mapWorkout.ts`), so pre-signup history never asks and a run made while logged out still asks after the next login. While any run has it, a card tops the Dashboard (oldest first, "1 of N", **Choose type**; 2+ → **Set all N ›** opens All runs in Select mode with those runs checked, via the `bulk` route param). Any `setType` clears it.
 
 ### Run sub-types (RA-42)
 
 Spec: `docs/superpowers/specs/2026-11-28-run-sub-type-design.md`. Plan: `docs/superpowers/plans/2026-11-28-run-sub-type.md`.
-- **Model:** `runs.sub_type` (jsonb / SQLite TEXT, v10) = blocks; block = reps × steps; step = km or sec + effort (fast / steady / easy / rest) + optional target pace. `{ blocks: [] }` = "None". Label and match key (structure without pace) are computed in `src/subtypes/subtypes.ts`, never stored.
-- **Effective = saved ?? detected.** Detection from Watch steps: warm-up / cool-down never count (slow steps at the ends dropped, and a first/last work step > 15 s/km slower than the main set; a single main step = tempo → its own distance or time, not the run total), reps matched with tolerance (km ±10 % or time ±3 s, median per position), time vs distance = whichever is round and steady (a Watch goal ends on its number; tie → distance), all-steady runs skipped. No steps → the type's most-used sub-type if it has several steps, else race distance (±3 %), else a 5-minute time goal (`45′`), else the distance to the nearest 0.5 km. Detected values are shown, never written. Confirm (New run card step 2) or Save (sheet `app/run/[id]/sub-type.tsx`) writes. `useEffectiveSubTypes()` computes all runs once per store change.
-- **From the plan (RA-40):** `detect()` uses `fromGoals()` first: exact planned goals and planned reps (a run stopped early keeps them), returns null (→ guess) when the first iteration is incomplete or the plan has more than 50 iterations. Guessing only without a plan. Run Detail Target pace uses the effective sub-type (saved ?? detected).
+- **Model:** `runs.sub_type` (jsonb / SQLite TEXT, v10) = blocks; block = reps × steps; step = km or sec + effort (fast / steady / easy / rest). `{ blocks: [] }` = "None". Label and match key are computed in `src/subtypes/subtypes.ts`, never stored.
+- **No pace, one entry per workout (Bar, 2026-12-18):** a sub-type is only reps, distance / time, recovery and effort, so the same workout at another pace is the same sub-type; names never show a pace. `key()` = the steps in running order (`flat()`), so 8 × 400 m typed one by one, as 7 + 1 or as 4 + 4 is one sub-type; rests at the two ends don't count, and one effort all through = plain Work. Another recovery = another sub-type. `short()` folds the name ("8 × 400 m / 1:30 min"); whole-session repeats, and equal blocks back to back (4 × 400 + 4 × 400 → 8 × 400); a block in between, rest or work, keeps them apart, and any other mix keeps its blocks and `inUse()` lists the shortest one. Display only, saved rows are not rewritten. **Blocks at different paces stay apart (Bar, 2026-12-18):** the same step at two paces (4 × 400 m at 5:00 + 4 × 400 m at 4:40; `paceSec` per step, typed in the Builder or from the Watch plan) is two blocks, and `key()` (filters, Recent) tells it from 8 × 400 m; the figures themselves don't count (`paceMarks()`). `workoutKey()` ignores pace: the run screen's Compare list shows the same sub-type first, then the same workout at other paces, then the rest of the type. Picking a Recent entry (`reuse()`) opens its blocks with empty paces; equal blocks without a pace count as one and the Builder says so (`hasTwins()`).
+- **Effective = saved ?? detected.** Detection from Watch steps: warm-up / cool-down never count (slow steps at the ends dropped, and a first/last work step > 15 s/km slower than the main set; a single main step = tempo → its own distance or time, not the run total), reps matched with tolerance (km ±10 % or time ±3 s, median per position), time vs distance = whichever is round and steady (a Watch goal ends on its number; tie → distance), all-steady runs skipped. No steps → the type's most-used sub-type if it has several steps, else race distance (±3 %), else a 5-minute time goal (`45 min`), else the distance to the nearest 0.5 km. Detected values are shown, never written. Confirm (New run card step 2) or Save (sheet `app/run/[id]/sub-type.tsx`) writes. `useEffectiveSubTypes()` computes all runs once per store change.
+- **From the plan (RA-40):** `detect()` uses `fromGoals()` first: exact planned goals and planned reps (a run stopped early keeps them), returns null (→ guess) when the first iteration is incomplete or the plan has more than 50 iterations. Guessing only without a plan. Run Detail Target pace reads only the Watch plan's own targets (`segments[].goal.paceSec`).
 - **Plain Work effort (Bar, 2026-12-09):** effort also has `work` = a work step with no intensity (the default). `detect(run, typeDefault, fartlek)` keeps the guessed Fast / Steady / Easy only on runs whose type is named "Fartlek" (`isFartlek`, `fartlekIds`; by name, like RA-15), else returns `plain()` (F/S/E → work, Rest kept), so Confirm saves Work / Rest. The internal guess (`compress`, `plan.ts` `goal.effort`) still uses F/S. Reps / Single forms build `work`; a sub-type with efforts opens in Builder (`tabFor`) so a re-save keeps them. Old guessed efforts were cleaned once by `supabase/migrations/2026-12-09-plain-work-effort.sql` (not an app backfill: meta flags are wiped on logout). Spec `docs/superpowers/specs/2026-12-09-plain-work-effort-design.md`.
 - **Walk before the session (Bar, 2026-12-08):** `fromGoals()` drops rest steps before the first work / easy step in one-off blocks (a walk between the warm-up and the first rep); a rest inside repeats and an easy-pace start stay. Only a walk → null (guess).
 - **Step figures as Fitness shows them (Bar, 2026-12-08):** a Watch step that reached its planned goal shows the goal — 200 m (pace = real time ÷ 200 m) or 2:30 — not HealthKit's stored 209 m / 2:29 (distance chunks run past the step end). `shownStep()` / `shownPace()` in `src/utils/step.ts` (self-check `node src/utils/step.check.ts`, tolerances shared with `plan.ts`: ±10 % or ±25 m, ±5 s); used by the Structure table, the segments screen, the pace chart and Target pace. Display only: stored segments, splits, totals and average pace unchanged.
-- **Target pace rows are named (Bar, 2026-12-08):** `targetVsActual()` returns `name` = the step's planned amount ("800 m", "4′"); Run Detail shows "1 · 800 m" in the Rep column.
+- **Target pace rows are named (Bar, 2026-12-08):** `targetVsActual()` returns `name` = the step's planned amount ("800 meters", "4 minutes"); Run Detail shows "1 · 800 m" in the Rep column.
 - **Writes:** `useRunStore.setSubType(id, sub)` (refuses invalid via `subProblem`). `setType` clears a saved sub-type when the type changes. HealthKit inserts never contain `sub_type`.
+- **Presets per run type (Bar, 2026-12-18):** `PRESETS` has four groups (Intervals, Fartlek, Race, Hills); the editor opens on `presetGroup(typeName)`: the type's own group by its name, none selected for Long / Tempo / Easy / Recovery, Intervals for a type the user named. A switch above the chips shows the other groups; it never changes the run's type. A renamed type counts as the user's own.
 - **Used by:** Run Detail chip + Target pace table (target vs Watch reps), All runs Sub-type filter + row label, Compare (same sub-type first). km only until RA-6.
 
 ### Auto run type (RA-15)
@@ -281,7 +318,7 @@ Spec: `docs/superpowers/specs/2026-11-28-run-sub-type-design.md`. Plan: `docs/su
 
 All runs search, on the phone only (runs are already in memory; works offline, nothing stored). Spec `docs/superpowers/specs/2026-11-29-search-design.md`.
 - `src/search/search.ts` (pure): `candidates(term)` reads a term as every metric it could mean (km, min, pace, time, bpm, spm, m climb, kcal, °, month, year, day + month, text); `suggest()` keeps readings with ≥ 1 run, in a fixed most-commonly-searched order (km first, ° last), not by count; `matches()` uses near-value tolerances (km / time ±5%, pace ±10 s/km, HR / cadence ±5, climb ±20%, kcal ±10%, temp ±2°); text = name, notes, type, sub-type. `splitDraft()` decides when a typed space turns a term into a pill (a number waits while the next word could be a unit or month).
-- `app/(tabs)/runs.tsx`: pills + the term being typed (its first chip) filter runs before the sub-type filter and `buildSections`, so sort, month headers and bulk Select all follow. `RunCard` `extra` shows a matched metric the row doesn't show.
+- `app/(tabs)/runs/index.tsx` (native search bar, set / cleared through its ref): pills + the term being typed (its first chip) filter runs before the sub-type filter and `buildSections`, so sort, month headers and bulk Select all follow. `RunCard` `extra` shows a matched metric the row doesn't show.
 - Units are km / °C until RA-6.
 
 ### Filters (RA-17)
@@ -319,7 +356,7 @@ Spec: `docs/superpowers/specs/2026-11-23-shoes-design.md`. Plan: `docs/superpowe
 
 ### Insights (RA-29)
 
-The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, running form, sleep, body, activity). Spec: `docs/superpowers/specs/2026-11-23-health-data-design.md`.
+The Health tab shows 25 Apple Health metrics in 6 groups (heart, fitness, running form, sleep, body, activity). Spec: `docs/superpowers/specs/2026-11-23-health-data-design.md`.
 - **Read live, nothing stored.** `src/healthkit/insights.ts` reads HealthKit; `useInsightsStore` caches the last 91 days in memory (re-read on focus/foreground at most every 10 min, pull-to-refresh forces it). The detail screen reads its own period (Month / 3 months / Year / All) directly.
 - **Only the layout is stored:** `profiles.insights_layout` (`{hidden, order}`), changed on the Edit screen through `writeChange` + `syncNow`.
 - A metric with no data is hidden on the tab (and marked "No data in Health" in Edit). Denied permission looks the same as no data, so the tab shows "Allow Apple Health access…".
@@ -327,7 +364,7 @@ The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runn
 
 ## Smart Insights (RA-45)
 
-- **Flow:** runs (SQLite) + Health (`useInsightsStore`, 91 days + 365 days of steps) → `src/facts/` → `src/insights/rules.ts` (13 rules → Findings, `null` = too little data) → `rank.ts` (2 linked cards, hero, groups, lime outlines) → `phrases.ts` (daily edition) → `useFeed()`. Computed in memory; nothing stored.
+- **Flow:** runs (SQLite) + Health (`useInsightsStore`, 91 days + 365 days of steps) → `src/facts/` → `src/insights/rules.ts` (13 rules → Findings, `null` = too little data) → `rank.ts` (2 linked cards, hero, groups, group leaders) → `phrases.ts` (daily edition) → `useFeed()`. Computed in memory; nothing stored.
 - **Quiet rules:** the streak card is hidden when the usual week (median of the last 8 full weeks) is 0 runs and there is no streak. The steps record needs a change of at least 10% and says "since you started tracking" unless a full year of steps exists.
 - **Wording (option A):** slot sentences + whole sentences from a fixed table, shuffled by hash(date + insight); openings unique per feed; guideline lines fixed (R2, H3). `BANNED` whole words are rejected by the check.
 - **Later (B):** an LLM (paid cloud or free on-device, e.g. llama.cpp) may replace `word()` only, fed the same Findings, guidelines in its prompt, output checked against `BANNED`, falling back to option A.
@@ -340,7 +377,7 @@ The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runn
 - **Facts** (score ≥ 1 = notable): pacing split (2nd vs 1st half by distance, |Δ| ÷ 10 s/km), HR drift (last vs first third of `hrCurve` after a 10 % warm-up, only at a pace within 5 %, % ÷ 5), longest / quickest (±15 % distance) / warmest–coldest "since…" vs earlier runs (record = 2, else days ÷ 90 capped at 2, under 30 days = nothing; a tie is no record), interval reps (fixed 1.5), fastest km (0.5, last resort).
 - **Interval run** = ≥ 3 work steps (`kindOf`, not "Open") and a recovery step; split and drift are skipped on it.
 - **Earlier runs** = started before this one (`startedAt ?? date`), so an old run shows what was true then. The other run's type is named when it differs ("(a Long run)").
-- **Ranking:** best score first, up to 3 with score ≥ 1; none notable → the single best, fastest km only as last resort. The first fact is the lime card, the rest plain rows.
+- **Ranking:** best score first, up to 3 with score ≥ 1; none notable → the single best, fastest km only as last resort. The first fact is a card, the rest plain rows.
 - **Wording:** only from the `PHRASES` table; variant = `hash(run.id + key)`, so a run always reads the same; every template is checked against `BANNED`.
 - **Taps:** split / fastest km → Splits, reps → Segments, drift → scrolls to the HR chart, "since…" facts → the other run.
 
@@ -410,11 +447,11 @@ Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers
 - **Memory only:** `useCoachStore` holds `home`, the loaded trainees and `seen`; emptied on logout, answers that were on their way are dropped (`epoch`). Trainees' runs never reach the run store or SQLite: `pullSince()` and the user's own totals, badges and targets would mix them in (same reason as Friends). `drop(id)` removes a trainee's runs from memory when they are removed.
 - **Read with the app's own code:** `trainee_data()` sends runs in the synced-row shape, so `fromServer()` (`src/coach/coach.ts`) reads them with `rowToRun()`. A trainee's sub-types (`eff`) are worked out once there, not per screen.
 - **`RunSource`** (`src/run/RunSource.tsx`): the run screen, Splits / Zones / Segments and `RunCard` call `useRunSource()`: own stores by default (no change in behaviour), a trainee's runs read-only inside `<RunSourceProvider>`. `readOnly` hides Edit, the type / sub-type / shoe pills as buttons, Compare, kudos and badges. `useSourceStarts()` is separate because working out the zone starts scans every run. `base` is the route (`/run` or `/trainee/<id>/run`). The routes under `app/trainee/[tid]/run` wrap the same screens in `TraineeRuns`.
-- **Trainees side of the Runs tab** (`TraineesList`): search (name or `@username`), sorted by the latest run, built for ~100 trainees. "Last run today / yesterday" uses `lastDay` (the run's own date), so a run just after midnight isn't "yesterday"; `lastAt` (UTC) is for sorting and dots.
+- **Trainees side of the People tab** (`TraineesList`): search (name or `@username`), sorted by the latest run, built for ~100 trainees. "Last run today / yesterday" uses `lastDay` (the run's own date), so a run just after midnight isn't "yesterday"; `lastAt` (UTC) is for sorting and dots.
 - **Swipe to remove** (`src/components/SwipeToRemove.tsx`, shared with My shoes): trainee rows, Your coach and Your friends rows. `ask(close)` shows the confirmation; `close()` slides the row back on Cancel or a failed save.
 - **Lime dots:** per trainee the phone keeps one value, `seen` = the newest run start shown on their page, in `sync_state` (`getMeta` / `setMeta`; wiped when another user signs in; dates only). A run is new when it started after `seen`. Opening the page counts as seeing. A phone that never opened a page shows the dot on the row but none on the runs.
 - **Trainee page:** simple cards from `summary()` (30 days, week, 8 weeks; the 8-week bars are Views like the Dashboard's week bars, not `Chart`), not the Dashboard cards, which read the user's own stores. Trainees' runs stay out of the Friends feed.
-- **Friends screen:** Coach button on a search result (also when that person already sent you a friend request), coach request card, Sent "Coach request", **Your coach** row with Remove. The Runs tab dot also lights for a waiting coach request.
+- **Friends screen:** Coach button on a search result (also when that person already sent you a friend request), coach request card, Sent "Coach request", **Your coach** row with Remove. The People tab badge also lights for a waiting coach request.
 - **No SQLite change.** Migration `supabase/migrations/2026-12-18-coach.sql`, index `runs (user_id, date)`.
 - **Before the public release (RA-33):** who may coach, blocking, limits on requests, coaching in the privacy policy.
 
@@ -439,7 +476,7 @@ Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers
 ## Phase 3 — Android + Map (future)
 
 - **Android**: swap `@kingstinct/react-native-healthkit` → Health Connect; Apple Maps → Google Maps (API key required)
-- **GPS route map**: `HKWorkoutRoute` from HealthKit → `react-native-maps` on Run Detail screen; iOS uses Apple Maps (free), Android uses Google Maps
+- **GPS route map**: built for iPhone (see Routes: still Apple Maps pictures); Android needs its own route source and Google Maps
 
 ---
 

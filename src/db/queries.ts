@@ -5,6 +5,8 @@ import { JSON_COLS, filterPulled, type RunRow } from './merge'
 import type { ProfileRow } from '../utils/profile'
 import type { ShoeRow } from '../shoes/shoes'
 import type { TargetRow } from '../targets/targets'
+import { clearPictures } from '../routes/picture'
+import type { Pt } from '../routes/route'
 
 export type Table = 'runs' | 'run_types' | 'profiles' | 'shoes' | 'targets'
 export interface RunTypeRow { id: string; name: string; hue: number; deleted: number; default_shoe_id: string | null }
@@ -54,10 +56,19 @@ export function loadProfile(): ProfileRow | null {
 }
 
 /** Every run the user wants to see. Runs before profiles.runs_from stay stored but are left out here, so no screen, stat or backfill sees them. */
-export const loadRuns = (): RunRow[] =>
-  db.getAllSync<Record<string, unknown>>(
-    "SELECT * FROM runs WHERE date >= COALESCE((SELECT runs_from FROM profiles LIMIT 1), '') ORDER BY date DESC, started_at DESC",
-  ).map(parseRun)
+export function loadRuns(): RunRow[] {
+  const shown = "FROM runs WHERE date >= COALESCE((SELECT runs_from FROM profiles LIMIT 1), '')"
+  const ids = db.getAllSync<{ id: string }>(`SELECT id ${shown} ORDER BY date DESC, started_at DESC`).map(r => r.id)
+  const missing = ids.filter(id => !parsed.has(id))
+  if (missing.length > 20) for (const r of db.getAllSync<Record<string, unknown>>(`SELECT * ${shown}`)) parsed.set(r.id as string, parseRun(r))
+  else for (const id of missing) parsed.set(id, getRunRow(id)!)
+  return ids.map(id => parsed.get(id)!)
+}
+
+// Reading and parsing every run takes long on a phone and used to happen twice per change: rows stay parsed until written to.
+// Every write to `runs` must call forget(). The rows are shared: never change one in place.
+const parsed = new Map<string, RunRow>()
+const forget = (tbl: Table, id: string) => { if (tbl === 'runs') parsed.delete(id) }
 
 export function getRunRow(id: string): RunRow | null {
   const r = db.getFirstSync<Record<string, unknown>>('SELECT * FROM runs WHERE id = ?', [id])
@@ -82,6 +93,7 @@ export const ensureProfileRow = (userId: string) =>
   db.runSync('INSERT OR IGNORE INTO profiles (id) VALUES (?)', [userId])
 
 function upsertLocal(tbl: Table, row: Record<string, unknown>) {
+  forget(tbl, row.id as string)
   const cols = COLS[tbl].filter(c => c in row)  // drops cloud-only columns such as user_id
   db.runSync(
     `INSERT INTO ${tbl} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})
@@ -96,6 +108,7 @@ function upsertLocal(tbl: Table, row: Record<string, unknown>) {
  * update = set only the given columns; delete = remove the row (RA-8 shoes only).
  */
 export function writeChange(tbl: Table, kind: OpKind, row: { id: string } & Record<string, unknown>) {
+  forget(tbl, row.id)
   db.withTransactionSync(() => {
     if (kind === 'delete') {
       db.runSync(`DELETE FROM ${tbl} WHERE id = ?`, [row.id])
@@ -135,6 +148,20 @@ export function applyPulled(tbl: Table, rows: Record<string, unknown>[]) {
   })
 }
 
+// ─── Routes (this phone only: never queued, never uploaded) ──────────────────
+
+export function readRoute(runId: string): Pt[] | null {
+  const p = db.getFirstSync<{ points: string }>('SELECT points FROM routes WHERE run_id = ?', [runId])?.points
+  return p ? JSON.parse(p) : null
+}
+export const writeRoute = (runId: string, pts: Pt[] | null) =>
+  db.runSync('INSERT OR REPLACE INTO routes (run_id, points) VALUES (?, ?)', [runId, pts ? JSON.stringify(pts) : ''])
+/** Runs already looked up, and whether any had a route. */
+export function routeState(): { done: Set<string>; any: boolean } {
+  const rows = db.getAllSync<{ run_id: string; has: number }>("SELECT run_id, points <> '' AS has FROM routes")
+  return { done: new Set(rows.map(r => r.run_id)), any: rows.some(r => r.has === 1) }
+}
+
 // ─── Outbox ──────────────────────────────────────────────────────────────────
 
 /** Ops still to send, oldest first. Failed ops (rejected by the server) are kept but skipped. */
@@ -159,5 +186,7 @@ export const getEpoch = () => epoch
 /** Log out: the next user of this phone must see nothing of this one. */
 export function clearAll() {
   epoch++
-  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM pending_ops; DELETE FROM sync_state;')
+  parsed.clear()
+  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM routes; DELETE FROM pending_ops; DELETE FROM sync_state;')
+  clearPictures()
 }

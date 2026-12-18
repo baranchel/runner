@@ -1,6 +1,6 @@
 // Run: node src/utils/step.check.ts
 import type { Segment } from '../types/index.ts'
-import { shownPace, shownStep, stepName } from './step.ts'
+import { shownPace, shownStep, stepLines, stepName } from './step.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
   const a = JSON.stringify(actual), e = JSON.stringify(expected)
@@ -26,5 +26,11 @@ const seg = { type: 'rep', label: 'Work · 800 m', distanceKm: 0.8, timeSec: 180
 eq(stepName(seg, 'mi'), 'Work · 0.5 mi', 'no plan unit -> mi')
 eq(stepName({ ...seg, goal: { ...seg.goal!, planned: { value: 800, unit: 'm' } } }, 'mi'), 'Work · 800 m', 'plan metres kept')
 eq(stepName({ ...seg, label: 'Warm-up' }, 'mi'), 'Warm-up', 'non-goal labels unchanged')
+eq(stepLines(seg, 'mi'), { name: 'Work', amount: '0.5 miles' }, 'two lines: name / amount')
+eq(stepLines({ ...seg, label: 'Warm-up' }), { name: 'Warm-up', amount: null }, 'no amount -> one line')
+const timed = (sec: number): Segment => ({ ...seg, label: 'Recovery · 3′30″', goal: { sec, effort: 'rest', kind: 'recovery', block: [0, 0, 6, 2] } })
+eq([210, 120, 90, 65, 45].map(s => stepLines(timed(s)).amount), ['3:30 minutes', '2 minutes', '1:30 minutes', '1:05 minutes', '45 seconds'], 'planned time in words, old labels too')
+eq([{ value: 800, unit: 'm' as const }, { value: 1, unit: 'km' as const }, { value: 1, unit: 'mi' as const }].map(planned =>
+  stepLines({ ...seg, goal: { ...seg.goal!, planned } }).amount), ['800 meters', '1 kilometer', '1 mile'], 'distance in words, one / many')
 
 console.log('step.check: all passed')

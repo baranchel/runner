@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { fmtTime, NO_FILTERS, parseTime, UNCLASSIFIED, type Range, type RunFilters } from '../runs/filters'
-import { key, label } from '../subtypes/subtypes'
+import { key, labelRows } from '../subtypes/subtypes'
 import type { RunType, SubType } from '../types'
-import { colors, fonts } from '../utils/tokens'
+import { font, palette, shape } from '../utils/tokens'
 import { distIn, parseDist, type DistUnit } from '../utils/units'
 import { useUnits } from '../store/useProfileStore'
+import { Check, Group, Row } from './ui'
 
 const kmText = (v: number | null, u: DistUnit) => (v == null ? '' : String(+distIn(v, u).toFixed(2)))
 const secText = (v: number | null) => (v == null ? '' : fmtTime(v))
@@ -39,55 +40,52 @@ export function FiltersSheet({ visible, filters, types, subs, onChange, onClose 
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={s.screen}>
+      <View style={shape.screen}>
         <View style={s.header}>
-          <TouchableOpacity onPress={reset} hitSlop={8}><Text style={s.link}>Reset</Text></TouchableOpacity>
-          <Text style={s.title}>Filters</Text>
-          <TouchableOpacity onPress={onClose} hitSlop={8}><Text style={[s.link, s.done]}>Done</Text></TouchableOpacity>
+          <TouchableOpacity onPress={reset} hitSlop={12}><Text style={font.link}>Reset</Text></TouchableOpacity>
+          <Text style={font.bodyStrong}>Filters</Text>
+          <TouchableOpacity onPress={onClose} hitSlop={12}><Text style={font.link}>Done</Text></TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-          <Text style={s.section}>RUN TYPE</Text>
-          {typeRows.map(t => (
-            <Check key={t.id} label={t.name} on={filters.types.includes(t.id)} onPress={() => setTypes(toggle(filters.types, t.id))} />
-          ))}
+          <Group title="Run type">
+            {typeRows.map(t => (
+              <Row key={t.id} label={t.name} selected={filters.types.includes(t.id)} left={<Check on={filters.types.includes(t.id)} />} onPress={() => setTypes(toggle(filters.types, t.id))} />
+            ))}
+          </Group>
 
           {subs.length > 0 && (
-            <>
-              <Text style={s.section}>SUB-TYPE</Text>
+            <Group title="Sub-type">
               {subs.map(sub => {
                 const k = key(sub)!
-                return <Check key={k} label={label(sub, units.dist) ?? ''} on={filters.subKeys.includes(k)} onPress={() => onChange({ ...filters, subKeys: toggle(filters.subKeys, k) })} />
+                return <Row key={k} label={labelRows(sub, units.dist) ?? ''} selected={filters.subKeys.includes(k)} left={<Check on={filters.subKeys.includes(k)} />} onPress={() => onChange({ ...filters, subKeys: toggle(filters.subKeys, k) })} />
               })}
-            </>
+            </Group>
           )}
 
-          <Text style={s.section}>DISTANCE ({units.dist.toUpperCase()})</Text>
-          <View style={s.rangeRow}>
-            <Box value={text.km0} onChange={v => editRange('km0', v)} placeholder="min" bad={bad(text.km0, parseKm)} keyboard="decimal-pad" />
-            <Text style={s.to}>to</Text>
-            <Box value={text.km1} onChange={v => editRange('km1', v)} placeholder="max" bad={bad(text.km1, parseKm)} keyboard="decimal-pad" />
+          <View>
+            <Group title={`Distance (${units.dist})`}>
+              <View style={s.rangeRow}>
+                <Box value={text.km0} onChange={v => editRange('km0', v)} placeholder="min" bad={bad(text.km0, parseKm)} keyboard="decimal-pad" />
+                <Text style={font.support}>to</Text>
+                <Box value={text.km1} onChange={v => editRange('km1', v)} placeholder="max" bad={bad(text.km1, parseKm)} keyboard="decimal-pad" />
+              </View>
+            </Group>
+            {(bad(text.km0, parseKm) || bad(text.km1, parseKm)) && <Text style={s.hint}>Distance as a number, e.g. 8 or 8.5</Text>}
           </View>
 
-          <Text style={s.section}>TIME</Text>
-          <View style={s.rangeRow}>
-            <Box value={text.sec0} onChange={v => editRange('sec0', v)} placeholder="45:00" bad={bad(text.sec0, parseTime)} keyboard="numbers-and-punctuation" />
-            <Text style={s.to}>to</Text>
-            <Box value={text.sec1} onChange={v => editRange('sec1', v)} placeholder="1:05:00" bad={bad(text.sec1, parseTime)} keyboard="numbers-and-punctuation" />
+          <View>
+            <Group title="Time">
+              <View style={s.rangeRow}>
+                <Box value={text.sec0} onChange={v => editRange('sec0', v)} placeholder="45:00" bad={bad(text.sec0, parseTime)} keyboard="numbers-and-punctuation" />
+                <Text style={font.support}>to</Text>
+                <Box value={text.sec1} onChange={v => editRange('sec1', v)} placeholder="1:05:00" bad={bad(text.sec1, parseTime)} keyboard="numbers-and-punctuation" />
+              </View>
+            </Group>
+            {(bad(text.sec0, parseTime) || bad(text.sec1, parseTime)) && <Text style={s.hint}>Time as 45, 45:00 or 1:05:00</Text>}
           </View>
-          {(bad(text.sec0, parseTime) || bad(text.sec1, parseTime)) && <Text style={s.hint}>Time as 45, 45:00 or 1:05:00</Text>}
-          {(bad(text.km0, parseKm) || bad(text.km1, parseKm)) && <Text style={s.hint}>Distance as a number, e.g. 8 or 8.5</Text>}
         </ScrollView>
       </View>
     </Modal>
-  )
-}
-
-function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return (
-    <TouchableOpacity style={s.check} onPress={onPress} activeOpacity={0.7}>
-      <View style={[s.box, on && s.boxOn]}>{on && <Text style={s.tick}>✓</Text>}</View>
-      <Text style={s.checkText} numberOfLines={1}>{label}</Text>
-    </TouchableOpacity>
   )
 }
 
@@ -96,27 +94,15 @@ function Box({ value, onChange, placeholder, bad, keyboard }: {
 }) {
   return (
     <TextInput style={[s.input, bad && s.inputBad]} value={value} onChangeText={onChange} placeholder={placeholder}
-      placeholderTextColor={colors.textGhost} keyboardType={keyboard} autoCorrect={false} />
+      placeholderTextColor={palette.inkTertiary} keyboardType={keyboard} autoCorrect={false} />
   )
 }
 
 const s = StyleSheet.create({
-  screen:   { flex: 1, backgroundColor: colors.bgApp },
-  header:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16 },
-  title:    { fontFamily: fonts.body, fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-  link:     { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
-  done:     { color: colors.lime, fontWeight: '600' },
-  body:     { paddingHorizontal: 20, paddingBottom: 40 },
-  section:  { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.6, color: colors.textDim, marginTop: 22, marginBottom: 8 },
-  check:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  box:      { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  boxOn:    { backgroundColor: colors.accent, borderColor: colors.accent },
-  tick:     { fontSize: 13, fontWeight: '700', color: colors.ink },
-  checkText:{ flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
-  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  to:       { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  input:    { flex: 1, height: 44, borderRadius: 12, backgroundColor: colors.bgSurface, paddingHorizontal: 14,
-              fontFamily: fonts.mono, fontSize: 15, color: colors.textPrimary, borderWidth: 1, borderColor: 'transparent' },
-  inputBad: { borderColor: colors.danger },
-  hint:     { fontFamily: fonts.body, fontSize: 12, color: colors.danger, marginTop: 8 },
+  header:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 16 },
+  body:     { paddingHorizontal: 16, paddingBottom: 40, gap: 20 },
+  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  input:    { ...shape.fieldInCard, flex: 1, minHeight: 44, borderWidth: 1, borderColor: 'transparent' },
+  inputBad: { borderColor: palette.danger },
+  hint:     { ...font.caption, color: palette.danger, marginHorizontal: 16, marginTop: 6 },
 })

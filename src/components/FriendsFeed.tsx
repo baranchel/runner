@@ -1,22 +1,27 @@
-// RA-48: the Friends side of the Runs tab. Data from useFriendsStore (memory only).
-import { useEffect, useState } from 'react'
+// RA-48: the Friends side of the People tab. Data from useFriendsStore (memory only).
+import { useCallback, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { FEED_PAGE } from '../api/friends'
 import { feedKey, names, type FeedItem } from '../friends/friends'
+import { useCoachStore } from '../store/useCoachStore'
 import { useFriendsStore } from '../store/useFriendsStore'
 import { useUnits } from '../store/useProfileStore'
 import { fmtDate, fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
-import { buttons, colors, fonts } from '../utils/tokens'
+import { buttons, font, palette, shape } from '../utils/tokens'
+import { Icon } from './Icon'
 import { PersonRow } from './Person'
+import { Chevron } from './ui'
 
 /** "Give kudos" / "Kudos given", shared by the feed card and the friend's run. */
 export function KudosButton({ item, onPress }: { item: FeedItem; onPress: () => void }) {
   return (
     <View style={s.kudosRow}>
-      <Text style={s.kudosCount}>{item.kudos === 0 ? 'No kudos yet' : `${item.kudos} kudos`}</Text>
-      <TouchableOpacity style={item.mine ? buttons.primary : buttons.outline} activeOpacity={0.7} hitSlop={6} onPress={onPress}
+      <Text style={font.caption}>{item.kudos === 0 ? 'No kudos yet' : `${item.kudos} kudos`}</Text>
+      <TouchableOpacity style={[item.mine ? buttons.primary : buttons.link, s.kudosBtn]} activeOpacity={0.7} hitSlop={8} onPress={onPress}
         accessibilityRole="button" accessibilityState={{ selected: item.mine }}>
-        <Text style={item.mine ? buttons.primaryText : buttons.outlineText}>{item.mine ? 'Kudos given' : 'Give kudos'}</Text>
+        <Icon name={item.mine ? 'hand.thumbsup.fill' : 'hand.thumbsup'} size={15} color={item.mine ? palette.onRunning : palette.runningStrong} />
+        <Text style={item.mine ? buttons.primaryText : buttons.linkText}>{item.mine ? 'Kudos given' : 'Give kudos'}</Text>
       </TouchableOpacity>
     </View>
   )
@@ -28,7 +33,14 @@ export function FriendsFeed() {
   const { home, feed, failed, refresh, loadMore, giveKudos, openedKudos } = useFriendsStore()
   const [refreshing, setRefreshing] = useState(false)
 
-  useEffect(() => { refresh() }, [])
+  const coachRequests = useCoachStore(s => s.home?.received.length ?? 0)
+  const requests = (home?.received.length ?? 0) + coachRequests  // friend + coach requests
+  // the tab stays mounted, so reload when it comes back; past the first page only the header, or the list would jump back to 30 runs
+  useFocusEffect(useCallback(() => {
+    const st = useFriendsStore.getState()
+    if ((st.feed?.length ?? 0) > FEED_PAGE) st.loadHome()
+    else st.refresh()
+  }, []))
 
   const pull = async () => { setRefreshing(true); await refresh(); setRefreshing(false) }
   const kudos = async (x: FeedItem) => {
@@ -41,19 +53,32 @@ export function FriendsFeed() {
     <FlatList
       data={feed ?? []}
       keyExtractor={feedKey}
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={s.list}
-      ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSecondary} />}
+      ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}
       onEndReached={loadMore}
       onEndReachedThreshold={0.5}
       ListHeaderComponent={
         <View style={s.head}>
-          {failed && <Text style={s.note}>Couldn't load new runs. Check your connection and pull down to try again.</Text>}
+          {home != null && (
+            <TouchableOpacity style={s.link} activeOpacity={0.7} onPress={() => router.push('/friends')} accessibilityRole="button">
+              <Text style={font.bodyStrong}>Your friends ({home.friends.length})</Text>
+              <Chevron />
+            </TouchableOpacity>
+          )}
+          {requests > 0 && (
+            <TouchableOpacity style={s.news} activeOpacity={0.7} onPress={() => router.push('/friends')}>
+              <Text style={s.newsText}>{requests === 1 ? '1 request is waiting for you' : `${requests} requests are waiting for you`}</Text>
+              <Chevron />
+            </TouchableOpacity>
+          )}
+          {failed && <Text style={font.caption}>Couldn't load new runs. Check your connection and pull down to try again.</Text>}
           {news.length > 0 && (
             <TouchableOpacity style={s.news} activeOpacity={0.7}
               onPress={() => { openedKudos(); router.push(`/run/${news[0].runId}`) }}>
               <Text style={s.newsText}>{names(news.map(k => k.person))} gave you kudos</Text>
-              <Text style={s.newsText}>›</Text>
+              <Chevron />
             </TouchableOpacity>
           )}
         </View>
@@ -61,8 +86,9 @@ export function FriendsFeed() {
       renderItem={({ item }) => (
         <TouchableOpacity style={s.card} activeOpacity={0.7} onPress={() => router.push(`/friend-run/${item.owner}/${item.id}`)}>
           <PersonRow name={item.person.name} sub={fmtDate(item.date)} />
-          <Text style={s.meta}>
-            {fmtDistance(item.distanceKm, dist)}  ·  {fmtMMSS(item.timeSec)}  ·  {fmtPace(item.timeSec / item.distanceKm, dist)}
+          <Text style={font.stat}>
+            {fmtDistance(item.distanceKm, dist)}
+            <Text style={font.support}>  ·  {fmtMMSS(item.timeSec)}  ·  {fmtPace(item.timeSec / item.distanceKm, dist)}</Text>
           </Text>
           <KudosButton item={item} onPress={() => kudos(item)} />
         </TouchableOpacity>
@@ -70,15 +96,15 @@ export function FriendsFeed() {
       ListEmptyComponent={
         noFriends ? (
           <View style={s.empty}>
-            <Text style={s.emptyText}>Add a friend to see their runs here.</Text>
+            <Text style={font.support}>Add a friend to see their runs here.</Text>
             <TouchableOpacity style={buttons.primary} activeOpacity={0.82} onPress={() => router.push('/friends')}>
               <Text style={buttons.primaryText}>Add a friend</Text>
             </TouchableOpacity>
           </View>
         ) : feed != null ? (
-          <View style={s.empty}><Text style={s.emptyText}>No runs from your friends yet.</Text></View>
+          <View style={s.empty}><Text style={font.support}>No runs from your friends yet.</Text></View>
         ) : failed ? undefined : (
-          <ActivityIndicator style={{ marginTop: 40 }} color={colors.textSecondary} />
+          <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />
         )
       }
     />
@@ -86,15 +112,13 @@ export function FriendsFeed() {
 }
 
 const s = StyleSheet.create({
-  list:  { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
-  head:  { gap: 10, marginBottom: 10 },
-  note:  { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted },
-  news:  { flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderColor: colors.lime, borderRadius: 16, padding: 14 },
-  newsText:   { flexShrink: 1, fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.lime },
-  card:       { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 14, gap: 12 },
-  meta:       { fontFamily: fonts.mono, fontSize: 13, fontWeight: '500', color: colors.textPrimary },
+  list:  { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
+  head:  { gap: 12, marginBottom: 12 },
+  link:  { ...shape.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
+  news:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: palette.runningTint, borderRadius: 14, padding: 14 },
+  newsText:   { ...font.support, flexShrink: 1, fontWeight: '600', color: palette.ink },
+  card:       { ...shape.card, gap: 12 },
   kudosRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 34 },
-  kudosCount: { fontFamily: fonts.body, fontSize: 12, color: colors.textDim },
+  kudosBtn:   { flexDirection: 'row', gap: 6 },
   empty:      { alignItems: 'center', gap: 14, marginTop: 40 },
-  emptyText:  { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, textAlign: 'center' },
 })

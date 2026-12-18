@@ -84,10 +84,15 @@ eq(src('./queries.ts').includes("'badges_seen'"), true, 'badges_seen is a synced
 eq(src('./queries.ts').includes('JSON.parse(r.badges_seen'), true, 'badges_seen is parsed on load')
 eq(src('../healthkit/importRuns.ts').includes('badges_seen'), false, 'the import never writes badges_seen itself')
 eq(src('./queries.ts').includes("'runs_from'"), true, 'runs_from is a synced profile column')
+eq(src('./queries.ts').match(/forget\(tbl, /g)?.length, 2, 'both ways to write a run drop its parsed copy')
+eq(src('./queries.ts').includes('parsed.clear()'), true, 'logout drops the parsed runs')
 eq(src('./queries.ts').match(/FROM runs (?!WHERE)/g), null, 'every read of runs is filtered (runs_from, or one id)')
 // RA-23: targets sync, and a logout leaves none behind
 eq(src('./sync.ts').includes("'targets'"), true, 'targets are pulled')
 eq(src('./queries.ts').includes('DELETE FROM targets;'), true, 'logout clears the targets')
+// Routes show where someone lives: only on this phone, gone after a logout
+eq(src('./queries.ts').includes('DELETE FROM routes;') && src('./queries.ts').includes('clearPictures()'), true, 'logout clears routes and map pictures')
+eq([src('./sync.ts'), src('../api/sync.ts')].some(x => /route/i.test(x)), false, 'routes are never synced')
 eq(src('./queries.ts').includes("'celebrated_on'"), true, 'celebrated_on is a synced column')
 eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert ignores existing rows')
 

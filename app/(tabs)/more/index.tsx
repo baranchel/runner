@@ -1,0 +1,151 @@
+// More tab (replaces "You"): profile card + grouped settings rows.
+import { useCallback, useState } from 'react'
+import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { expo } from '../../../app.json'
+import { signOut, deleteAccount } from '../../../src/api/auth'
+import { clearAll, pendingCount } from '../../../src/db/queries'
+import { syncNow } from '../../../src/db/sync'
+import { needsHealthPrompt } from '../../../src/healthkit/permissions'
+import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
+import { Chevron, Group, Row } from '../../../src/components/ui'
+import { buttons, font, groupColors, palette, shape } from '../../../src/utils/tokens'
+
+const { version } = expo
+
+export default function More() {
+  const router = useRouter()
+  const profile = useProfileStore(s => s.profile)
+  const units = useUnits()
+  const name = [profile?.first_name, profile?.last_name].map(n => n?.trim()).filter(Boolean).join(' ')
+  const initials = [profile?.first_name, profile?.last_name].map(n => n?.trim()[0] ?? '').join('').toUpperCase()
+
+  const [error,      setError]      = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [typed,      setTyped]      = useState('')
+  const [busy,       setBusy]       = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  const [canConnect, setCanConnect] = useState(false)
+  // Tab stays mounted, so re-check on every focus (the user may have just connected).
+  useFocusEffect(useCallback(() => { needsHealthPrompt().then(setCanConnect) }, []))
+
+  // gate redirects to login on success; an explicit logout wipes the phone's copy
+  const doLogOut = async () => {
+    const err = await signOut()
+    if (!err) clearAll()
+    setError(err)
+  }
+
+  // Try to upload first; warn if changes would be lost.
+  const logOut = async () => {
+    if (loggingOut) return
+    setError(null); setLoggingOut(true)
+    await syncNow()
+    setLoggingOut(false)
+    if (pendingCount() === 0) return doLogOut()
+    Alert.alert(
+      'Unsynced changes',
+      "Some changes haven't reached the cloud yet. Logging out now will lose them.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Log out anyway', style: 'destructive', onPress: doLogOut },
+      ],
+    )
+  }
+
+  const remove = async () => {
+    if (typed !== 'DELETE' || busy) return
+    setBusy(true); setError(null)
+    const err = await deleteAccount()
+    setBusy(false)
+    if (err) setError(err)  // on success the gate redirects to login
+    else clearAll()
+  }
+
+  const healthHelp = () => Alert.alert('Apple Health',
+    'Runs missing? Open the iPhone Settings app → Health → Data Access & Devices → Soleprint, and turn on all categories. ' +
+    'New runs are imported when you open the app or pull down on Runs.')
+
+  return (
+    // the large title "More" comes from the tab's stack (_layout.tsx)
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
+      <TouchableOpacity style={s.profile} activeOpacity={0.85}
+        onPress={() => router.push({ pathname: '/personal-info', params: { mode: 'edit' } })}>
+        <View style={s.avatar}><Text style={s.avatarText}>{initials || '?'}</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={font.section} numberOfLines={1}>{name || 'Your profile'}</Text>
+          <Text style={font.support} numberOfLines={1}>{profile?.username ? `@${profile.username} · ` : ''}Personal info</Text>
+        </View>
+        <Chevron />
+      </TouchableOpacity>
+
+      <Group title="Training">
+        <Row label="Heart-rate zones" tile={{ name: 'heart.text.square.fill', color: groupColors.heart }} chevron
+          onPress={() => router.push({ pathname: '/hr-zones', params: { mode: 'edit' } })} />
+      </Group>
+
+      <Group title="Gear">
+        <Row label="My shoes" tile={{ name: 'shoeprints.fill', color: palette.running }} chevron onPress={() => router.push('/shoes')} />
+      </Group>
+
+      <Group title="Connections">
+        <Row label="Apple Health" left={<Image source={require('../../../assets/apple-health.png')} style={s.logo} />}
+          value={canConnect ? 'Connect' : 'Connected'} chevron
+          onPress={canConnect ? () => router.push({ pathname: '/health-access', params: { mode: 'edit' } }) : healthHelp} />
+      </Group>
+
+      <Group title="App">
+        <Row label="Preferences" tile={{ name: 'slider.horizontal.3', color: palette.inkSecondary }}
+          value={`${units.dist} · ${units.temp === 'f' ? '°F' : '°C'}`} chevron onPress={() => router.push('/preferences')} />
+      </Group>
+
+      <Group title="Account">
+        <Row label={loggingOut ? 'Syncing…' : 'Log out'} onPress={logOut} />
+        <Row label="Delete account" danger onPress={() => setConfirming(true)} />
+      </Group>
+
+      {confirming && (
+        <View style={s.dangerBox}>
+          <Text style={font.support}>This permanently deletes your account and all your data. This can't be undone.</Text>
+          <Text style={font.support}>Type DELETE to confirm.</Text>
+          <TextInput style={s.input} value={typed} onChangeText={setTyped}
+            autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={palette.inkTertiary} />
+          <TouchableOpacity style={[s.dangerBtn, typed !== 'DELETE' && { opacity: 0.5 }]}
+            onPress={remove} disabled={typed !== 'DELETE' || busy} activeOpacity={0.82}>
+            <Text style={buttons.primaryText}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={buttons.link} onPress={() => { setConfirming(false); setTyped('') }} activeOpacity={0.7} hitSlop={8}>
+            <Text style={[buttons.linkText, { textAlign: 'center' }]}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {error && <Text style={s.error}>{error}</Text>}
+
+      <View style={s.about} accessible accessibilityLabel={`Soleprint, version ${version}`}>
+        <Image source={require('../../../assets/icon.png')} style={s.aboutIcon} />
+        <Text style={[font.support, { fontWeight: '600', color: palette.ink }]}>Soleprint</Text>
+        <Text style={font.caption}>Version {version}</Text>
+      </View>
+    </ScrollView>
+  )
+}
+
+const s = StyleSheet.create({
+  safe:     shape.screen,
+  content:  { ...shape.content, paddingTop: 12, gap: 20 },
+
+  profile:        { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar:         { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center' },
+  avatarText:     { ...font.bodyStrong, fontSize: 20 },
+  logo:           { width: 29, height: 29, borderRadius: 7 },
+
+  about:         { alignItems: 'center', gap: 4, marginTop: 12 },
+  aboutIcon:     { width: 56, height: 56, borderRadius: 13, marginBottom: 4 },
+
+  dangerBox:     { ...shape.card, gap: 10 },
+  input:         shape.fieldInCard,
+  dangerBtn:     { ...buttons.primary, backgroundColor: palette.danger, paddingVertical: 14 },
+  error:         { ...font.caption, color: palette.danger },
+})

@@ -14,14 +14,13 @@ const INITIAL: Record<Effort, string> = { work: '', fast: 'F', steady: 'S', easy
 
 // ─── Builders ────────────────────────────────────────────────────────────────
 
-export const singleSub = (amt: Amount, paceSec?: number): SubType =>
-  ({ blocks: [{ reps: 1, steps: [{ ...amt, effort: 'work', ...(paceSec ? { paceSec } : {}) }] }] })
+export const singleSub = (amt: Amount): SubType => ({ blocks: [{ reps: 1, steps: [{ ...amt, effort: 'work' }] }] })
 
-export const repsSub = (reps: number, amt: Amount, paceSec?: number, recoverySec?: number): SubType => ({
+export const repsSub = (reps: number, amt: Amount, recoverySec?: number): SubType => ({
   blocks: [{
     reps,
     steps: [
-      { ...amt, effort: 'work', ...(paceSec ? { paceSec } : {}) },
+      { ...amt, effort: 'work' },
       ...(recoverySec ? [{ sec: recoverySec, effort: 'rest' as const }] : []),
     ],
   }],
@@ -30,16 +29,36 @@ export const repsSub = (reps: number, amt: Amount, paceSec?: number, recoverySec
 const fartlek = (reps: number, ...steps: [number, Effort][]): SubType =>
   ({ blocks: [{ reps, steps: steps.map(([sec, effort]) => ({ sec, effort })) }] })
 
-/** Built-in presets (code, not data). */
-export const PRESETS: SubType[] = [
-  repsSub(8, { km: 0.4 }, undefined, 90),
-  repsSub(6, { km: 0.8 }, undefined, 90),
-  repsSub(5, { km: 1 }, undefined, 120),
-  fartlek(6, [60, 'fast'], [60, 'easy']),
-  fartlek(4, [180, 'fast'], [120, 'steady'], [60, 'easy']),
-  fartlek(10, [30, 'fast'], [90, 'easy']),
-  singleSub({ km: 5 }), singleSub({ km: 10 }), singleSub({ km: 21.1 }), singleSub({ sec: 3600 }),
-]
+/** Built-in presets (code, not data), per run type (Bar, 2026-12-18). */
+export const PRESETS = {
+  Intervals: [
+    repsSub(10, { km: 0.2 }, 60),
+    repsSub(8, { km: 0.4 }, 90),
+    repsSub(6, { km: 0.8 }, 90),
+    repsSub(5, { km: 1 }, 120),
+    { blocks: [{ reps: 1, steps: [0.4, 0.8, 1.2, 0.8, 0.4].flatMap((km, i): SubStep[] =>
+      [...(i ? [{ sec: 90, effort: 'rest' as const }] : []), { km, effort: 'work' }]) }] },  // pyramid
+  ],
+  Fartlek: [
+    fartlek(6, [60, 'fast'], [60, 'easy']),
+    fartlek(4, [180, 'fast'], [120, 'steady'], [60, 'easy']),
+    fartlek(10, [30, 'fast'], [90, 'easy']),
+  ],
+  Race: [singleSub({ km: 5 }), singleSub({ km: 10 }), singleSub({ km: 21.1 }), singleSub({ km: 42.2 })],
+  Hills: [repsSub(8, { sec: 30 }, 90), repsSub(6, { sec: 60 }, 120), repsSub(5, { sec: 120 }, 180)],
+} satisfies Record<string, SubType[]>
+export type PresetGroup = keyof typeof PRESETS
+
+const PRESET_GROUP: Record<string, PresetGroup | null> = {
+  interval: 'Intervals', intervals: 'Intervals', fartlek: 'Fartlek', race: 'Race', hill: 'Hills', hills: 'Hills',
+  long: null, 'long run': null, tempo: null, easy: null, recovery: null,  // one distance or time: nothing to pick
+}
+/** The preset group the sheet opens on, by the run type's name: its own, null for Long / Tempo / Easy, Intervals for a
+ *  type the user named. The sheet can switch to any other group. */
+export function presetGroup(typeName: string | undefined): PresetGroup | null {
+  const name = typeName?.trim().toLowerCase() ?? ''
+  return Object.hasOwn(PRESET_GROUP, name) ? PRESET_GROUP[name] : 'Intervals'
+}
 
 // ─── Label + key ─────────────────────────────────────────────────────────────
 
@@ -47,15 +66,22 @@ const fmtPlanned = (p: PlannedDist) => `${+p.value.toFixed(2)} ${p.unit}`
 /** No planned unit: km mode as before ("800 m" under 1 km), mi mode always miles. */
 const fmtKm = (km: number, u: DistUnit) =>
   u === 'mi' ? `${+distIn(km, 'mi').toFixed(2)} mi` : km < 1 ? `${Math.round(km * 1000)} m` : `${+km.toFixed(2)} km`
-// 60 → 1′, 90 → 90 s, 150 → 2′30″
-export const fmtSec = (sec: number) =>
-  sec >= 60 && sec % 60 === 0 ? `${sec / 60}′` : sec < 120 ? `${sec} s` : `${Math.floor(sec / 60)}′${String(sec % 60).padStart(2, '0')}″`
-const fmtPaceS = (p: number) => `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`
+// Unit rule (Bar, 2026-12-18): sub-types and buttons write m, km, min, sec; tables write the whole word (amountWords).
+// One unit per time: under a minute seconds, else minutes. 45 → 45 sec, 60 → 1 min, 150 → 2:30 min
+const clock = (sec: number) => (sec < 60 ? String(sec) : sec % 60 === 0 ? String(sec / 60) : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`)
+export const fmtSec = (sec: number) => `${clock(sec)} ${sec < 60 ? 'sec' : 'min'}`
 /** A step's name: its planned unit if the Watch plan / user set one, else the user's distance unit. */
 export const amount = (s: SubStep, u: DistUnit = 'km') =>
   s.planned ? fmtPlanned(s.planned) : s.km != null ? fmtKm(s.km, u) : fmtSec(s.sec ?? 0)
-// target pace is stored per km; mi mode shows it per mile
-const pace = (s: SubStep, u: DistUnit) => (s.paceSec ? ` @ ${fmtPaceS(Math.round(u === 'mi' ? s.paceSec * 1.609344 : s.paceSec))}` : '')
+const WORDS: Record<string, [one: string, many: string]> = {
+  m: ['meter', 'meters'], km: ['kilometer', 'kilometers'], mi: ['mile', 'miles'], yd: ['yard', 'yards'], ft: ['foot', 'feet'],
+  min: ['minute', 'minutes'], sec: ['second', 'seconds'],
+}
+/** amount() for a table, with the unit as a word: "800 meters", "3:30 minutes". */
+export const amountWords = (s: SubStep, u: DistUnit = 'km') => {
+  const [n, unit] = amount(s, u).split(' ')
+  return `${n} ${WORDS[unit][n === '1' ? 0 : 1]}`
+}
 // any step under 1 km → all in metres ("400–800–1200 m"), else km ("1–2–3 km")
 function joinKm(steps: SubStep[], u: DistUnit): string {
   const unit = steps[0].planned?.unit
@@ -63,6 +89,78 @@ function joinKm(steps: SubStep[], u: DistUnit): string {
   if (u === 'mi') return `${steps.map(s => +distIn(s.km!, 'mi').toFixed(2)).join('–')} mi`
   return steps.some(s => s.km! < 1) ? `${steps.map(s => Math.round(s.km! * 1000)).join('–')} m` : `${steps.map(s => +s.km!.toFixed(2)).join('–')} km`
 }
+
+/** Every step in running order. Rests at the two ends don't count, and one effort all through = plain Work
+ *  (Fast / Steady / Easy only say something next to each other). */
+function flat(sub: SubType): SubStep[] {
+  const one = new Set(sub.blocks.flatMap(b => b.steps).filter(s => s.effort !== 'rest').map(s => s.effort)).size === 1
+  return stripSlow((one ? plain(sub) : sub).blocks.flatMap(b => Array.from({ length: b.reps }, () => b.steps).flat()))
+}
+const stepKey = (s: SubStep) => JSON.stringify([s.km ?? null, s.sec ?? null, s.effort])
+
+/** Pace splits a session only where the same step was entered at different paces: 4 × 400 m at 5:00 + 4 × 400 m at 4:40
+ *  (Bar, 2026-12-18). One mark per step: '' = its pace says nothing, else '@0', '@1'… in the order the paces appear.
+ *  The figure itself never counts, so the same session a bit quicker stays the same sub-type. */
+function paceMarks(steps: SubStep[]): string[] {
+  const seen = new Map<string, (number | undefined)[]>()
+  for (const s of steps) {
+    const ps = seen.get(stepKey(s)) ?? []
+    if (!ps.includes(s.paceSec)) seen.set(stepKey(s), [...ps, s.paceSec])
+  }
+  return steps.map(s => { const ps = seen.get(stepKey(s))!; return ps.length > 1 ? `@${ps.indexOf(s.paceSec)}` : '' })
+}
+
+/** The shortest way to write it: 8 steps typed one by one, or 7 × 400 m + 400 m → 8 × 400 m.
+ *  ponytail: only when the whole session is one repeat; a mix (4 × 400 + 4 × 200) keeps the blocks it was entered with,
+ *  except that equal blocks right after each other are joined. A block in between (rest or work) keeps them apart,
+ *  and so does another pace. */
+export function short(sub: SubType): SubType {
+  const steps = flat(sub)
+  if (steps.length === 0) return sub
+  if (steps.length === 1) return { blocks: [{ reps: 1, steps }] }
+  const marks = paceMarks(steps)
+  const split = marks.some(m => m !== '')
+  if (split && sub.blocks.length === 1 && sub.blocks[0].reps > 1) return sub  // 3 × (400 quick / 400 slow): one set, as entered
+  const keys = steps.map(stepKey)
+  for (let len = 1; len <= Math.ceil(steps.length / 2); len++) {
+    // the last rest is trimmed, so a repeat that ends in a rest is one step short
+    const reps = (steps.length + (steps[len - 1].effort === 'rest' ? 1 : 0)) / len
+    if (!Number.isInteger(reps) || !keys.every((k, i) => k === keys[i % len])) continue
+    if (reps > 50) break  // subProblem's limit
+    if (!split) return { blocks: [{ reps, steps: steps.slice(0, len) }] }
+    // one repeat at several paces: a new block wherever the pace changes
+    const blocks: SubBlock[] = []
+    let before = ''
+    for (let r = 0; r < reps; r++) {
+      const rep = steps.slice(0, len).map((u, i) => steps[r * len + i] ?? u)  // the last rep gets its trimmed rest back
+      const mark = rep.map((_, i) => marks[r * len + i] ?? '').join()
+      if (r > 0 && mark === before) blocks[blocks.length - 1].reps++
+      else blocks.push({ reps: 1, steps: rep })
+      before = mark
+    }
+    return { blocks }
+  }
+  const one = new Set(steps.filter(s => s.effort !== 'rest').map(s => s.effort)).size === 1
+  const blocks: SubBlock[] = []
+  for (const b of (one ? plain(sub) : sub).blocks) {
+    const last = blocks[blocks.length - 1]
+    if (last && last.reps + b.reps <= 50 && sameBlock(last, b)) blocks[blocks.length - 1] = { ...last, reps: last.reps + b.reps }
+    else blocks.push(b)
+  }
+  return { blocks }
+}
+const sameBlock = (a: SubBlock, b: SubBlock) => {
+  const k = (x: SubBlock) => x.steps.map(s => `${stepKey(s)}${s.paceSec ?? ''}`).join()
+  return k(a) === k(b)
+}
+/** Two equal blocks in a row, same pace or none: they count as one (the Builder says so). */
+export const hasTwins = (sub: SubType): boolean => sub.blocks.some((b, i) => i > 0 && sameBlock(sub.blocks[i - 1], b))
+
+/** A sub-type picked for another run: its blocks, without the paces (they belong to the run they were entered for). */
+export const reuse = (sub: SubType): SubType => ({
+  blocks: (paceMarks(flat(sub)).some(m => m !== '') ? short(sub) : sub).blocks
+    .map(b => ({ ...b, steps: b.steps.map(({ paceSec: _, ...s }) => s) })),
+})
 
 function blockLabel(b: SubBlock, u: DistUnit): string {
   const works = b.steps.filter(s => s.effort !== 'rest')
@@ -76,7 +174,7 @@ function blockLabel(b: SubBlock, u: DistUnit): string {
     && (rests.length === 0 || alternating)
   const n = b.reps > 1 ? `${b.reps} × ` : ''
   if (simple) {
-    const w = works.length === 1 ? amount(works[0], u) + pace(works[0], u) : joinKm(works, u)
+    const w = works.length === 1 ? amount(works[0], u) : joinKm(works, u)
     const body = rests.length ? `${w} / ${amount(rests[0], u)}` : w
     return works.length > 1 && b.reps > 1 ? `${n}(${body})` : n + body
   }
@@ -86,15 +184,23 @@ function blockLabel(b: SubBlock, u: DistUnit): string {
 
 /** Short label; null for no sub-type or "None". */
 export const label = (sub: SubType | null, u: DistUnit = 'km'): string | null =>
-  !sub || sub.blocks.length === 0 ? null : sub.blocks.map(b => blockLabel(b, u)).join(' + ')
+  blockLabels(sub, u).join(' + ') || null
 
 /** One label per block (the New run card lists them line by line); [] for no sub-type or "None". */
-export const blockLabels = (sub: SubType | null, u: DistUnit = 'km'): string[] => (sub ? sub.blocks.map(b => blockLabel(b, u)) : [])
+export const blockLabels = (sub: SubType | null, u: DistUnit = 'km'): string[] => (sub ? short(sub).blocks.map(b => blockLabel(b, u)) : [])
 
-/** "Same sub-type" key: the structure without target paces. */
-export const key = (sub: SubType | null): string | null =>
-  !sub || sub.blocks.length === 0 ? null
-    : JSON.stringify(sub.blocks.map(b => [b.reps, b.steps.map(s => [s.km ?? null, s.sec ?? null, s.effort])]))
+/** The label with every block on its own row, for screens that have room (Bar, 2026-12-18); null like label(). */
+export const labelRows = (sub: SubType | null, u: DistUnit = 'km'): string | null => blockLabels(sub, u).join('\n') || null
+
+/** "Same sub-type" key (filters, Recent): the steps in running order, however they were entered (blocks, reps, one by one).
+ *  Blocks at different paces are another sub-type than one block; the pace figures themselves don't count. */
+export const key = (sub: SubType | null): string | null => {
+  if (!sub || sub.blocks.length === 0) return null
+  const steps = flat(sub), marks = paceMarks(steps)
+  return steps.map((s, i) => stepKey(s) + marks[i]).join() || null
+}
+/** "Same workout" key (Compare): key() without any pace, so 4 + 4 at two paces = 8 × 400 m. */
+export const workoutKey = (sub: SubType | null): string | null => (!sub ? null : flat(sub).map(stepKey).join() || null)
 
 /** F / S / E → plain Work (Rest stays): what a non-Fartlek run shows and saves unless the user sets efforts. */
 export const plain = (sub: SubType): SubType => ({
@@ -196,7 +302,7 @@ export function compress(steps: Raw[]): SubBlock {
 const stepCount = (sub: SubType) => sub.blocks.reduce((n, b) => n + b.reps * b.steps.length, 0)
 
 /** One distance or time: race distance (±3 %), else a time goal (≥ 20 min, within 10 s of a 5-minute mark,
- *  distance not round) → "45′", else the nearest 0.5 km. */
+ *  distance not round) → "45 min", else the nearest 0.5 km. */
 function singleOf(km: number, t: number): SubType {
   const race = RACES.some(r => Math.abs(km - r) / r <= 0.03)
   if (!race && t >= 1200 && Math.abs(t - Math.round(t / 300) * 300) <= 10 && Math.abs(km - Math.round(km * 2) / 2) > 0.05)
@@ -305,16 +411,18 @@ export function effectiveAll(runs: Run[], fartlek: ReadonlySet<string> = new Set
   return out
 }
 
-/** Distinct effective sub-types (by key) of a type's runs, newest first; "None" skipped. */
+/** Distinct effective sub-types (by key) of a type's runs, newest first; "None" skipped. Same steps entered in
+ *  several ways → one entry, written the shortest way. */
 export function inUse(runs: Run[], eff: Record<string, SubType | null>, typeId: string): SubType[] {
-  const seen = new Set<string>()
-  const out: SubType[] = []
+  const out = new Map<string, SubType>()
+  const size = (s: SubType) => short(s).blocks.reduce((n, b) => n + b.steps.length, 0)
   for (const r of runs) {
     const sub = r.typeId === typeId ? eff[r.id] ?? null : null
     const k = key(sub)
-    if (k && !seen.has(k)) { seen.add(k); out.push(sub!) }
+    const had = k && out.get(k)
+    if (k && (!had || size(sub!) < size(had))) out.set(k, sub!)  // a Map keeps the first position
   }
-  return out
+  return [...out.values()]
 }
 
 // ─── Sheet helpers ───────────────────────────────────────────────────────────
@@ -338,31 +446,20 @@ export function subProblem(sub: SubType): string | null {
     for (const s of b.steps) {
       if ((s.km != null) === (s.sec != null)) return 'Each step needs a distance or a time'
       if (!((s.km ?? s.sec)! > 0)) return 'Distance and time must be above 0'
-      if ((s.sec != null && !Number.isInteger(s.sec)) || (s.paceSec != null && !Number.isInteger(s.paceSec))) return 'Time must be whole seconds'
+      if (s.sec != null && !Number.isInteger(s.sec)) return 'Time must be whole seconds'
+      if (s.paceSec != null && !(Number.isInteger(s.paceSec) && s.paceSec > 0)) return 'Pace must be min:sec'
       if (s.km != null && Math.abs(s.km * 100 - Math.round(s.km * 100)) > 1e-9) return 'Distance: up to 2 decimals'
-      if (s.paceSec != null && !(s.paceSec > 0)) return 'Pace must be m:ss'
     }
   }
   return null
 }
 
-/** Target pace vs what was run, per work step that has a target. Work steps matched to Watch steps in order.
- *  name = the step's planned amount ("800 m", "4′"), so a mixed session shows which rep is which; '' if unknown. */
-export function targetVsActual(sub: SubType | null, segs: Segment[] | null, u: DistUnit = 'km'): { n: number; name: string; target: number; actual: number }[] {
-  // RA-40: the Watch plan's own target paces win (also when a sub-type saved before RA-40, or no type, has none)
+/** The Watch plan's target pace vs what was run, per work step that has a target. Paces typed in the Builder only split blocks, they are no target (Bar, 2026-12-18).
+ *  name = the step's planned amount ("800 meters", "4 minutes"), so a mixed session shows which rep is which; '' if unknown. */
+export function targetVsActual(segs: Segment[] | null, u: DistUnit = 'km'): { n: number; name: string; target: number; actual: number }[] {
   const plan = (segs ?? []).filter(g => g.goal?.paceSec && g.type !== 'rest' && g.distanceKm > 0)
-  if (plan.length > 0) return plan.map((g, i) => ({
-    n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amount(g.goal!, u) : '',
+  return plan.map((g, i) => ({
+    n: i + 1, name: g.goal!.km != null || g.goal!.sec != null ? amountWords(g.goal!, u) : '',
     target: g.goal!.paceSec!, actual: Math.round(shownPace(g)),  // on the planned distance, like Fitness
   }))
-  if (!sub || !segs) return []
-  const planned = sub.blocks.flatMap(b => Array.from({ length: b.reps }, () => b.steps).flat()).filter(s => s.effort !== 'rest')
-  let done = segs.filter(g => (g.type === 'rep' || g.type === 'main') && g.distanceKm > 0)
-  if (done.length > planned.length) {  // a slow warm-up / cool-down typed as a rep: trim like detect() does
-    const [first, last] = slowEdges(done.map(g => ({ km: g.distanceKm, t: g.timeSec })))
-    done = done.slice(first ? 1 : 0, done.length - (last ? 1 : 0))
-  }
-  return planned.flatMap((p, i) => (p.paceSec && done[i]
-    ? [{ n: i + 1, name: amount(p, u), target: p.paceSec, actual: Math.round(done[i].timeSec / done[i].distanceKm) }]
-    : []))
 }

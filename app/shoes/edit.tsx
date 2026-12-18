@@ -1,12 +1,13 @@
 // RA-8 Add / Edit shoe. Brand → model from the catalogue (each list ends with "Other…" → typed),
 // colour, name, in use from, limit (prefilled, editable), default-for run types (existing shoe). A new shoe goes on to "default for which
 // runs?", then (past "in use from" with runs to offer) the past-runs step. Edit can retire or delete.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { fetchCatalogue, type CatalogueBrand } from '../../src/api/shoes'
 import { ListPicker } from '../../src/components/ListPicker'
+import { Group, Row } from '../../src/components/ui'
 import { ColorDot, ShoeLogo } from '../../src/components/ShoeLogo'
 import { confirmDeleteShoe, editShoe } from '../../src/shoes/alerts'
 import { COLOR_KEYS, GENERIC_KM, pastRunCandidates, type ColorKey } from '../../src/shoes/shoes'
@@ -16,7 +17,7 @@ import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { buttons, font, palette, runText, shape } from '../../src/utils/tokens'
 import { distIn, miToKm } from '../../src/utils/units'
 
 const today = () => isoDate(new Date())
@@ -99,85 +100,74 @@ export default function EditShoe() {
   const modelField = typedModel || brandField || (brandEntry && brandEntry.models.length === 0)
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 28 }]} keyboardShouldPersistTaps="handled"
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
-      <View style={s.head}>
-        <Text style={s.title}>{existing ? 'Edit shoe' : 'Add shoe'}</Text>
-        <TouchableOpacity style={buttons.outline} onPress={() => router.back()}><Text style={buttons.outlineText}>Cancel</Text></TouchableOpacity>
-        <TouchableOpacity style={buttons.primary} onPress={save}><Text style={buttons.primaryText}>Save</Text></TouchableOpacity>
-      </View>
+      <Stack.Screen options={{ title: existing ? 'Edit shoe' : 'Add shoe' }} />
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button>
+      </Stack.Toolbar>
       {offline && <Text style={s.note}>Catalogue unavailable — type brand and model.</Text>}
 
-      <Text style={s.label}>Brand</Text>
-      {brandField ? (
-        <TextInput style={s.input} value={brand} onChangeText={setBrand} placeholder="Brand" placeholderTextColor={colors.textGhost} />
-      ) : (
-        <TouchableOpacity style={s.input} onPress={() => setPicker('brand')} disabled={catalogue === 'loading'}>
-          {brand ? <ShoeLogo brand={brand} size={24} /> : null}
-          <Text style={brand ? s.value : s.placeholder}>{brand || (catalogue === 'loading' ? 'Loading…' : 'Choose brand')}</Text>
-          <Text style={s.chev}>›</Text>
-        </TouchableOpacity>
-      )}
+      <Group>
+        {brandField ? (
+          <Field label="Brand"><TextInput style={s.input} value={brand} onChangeText={setBrand} placeholder="Brand" placeholderTextColor={palette.inkTertiary} /></Field>
+        ) : (
+          <Row label="Brand" chevron onPress={catalogue === 'loading' ? undefined : () => setPicker('brand')}
+            left={brand ? <ShoeLogo brand={brand} size={24} /> : undefined}
+            value={brand || (catalogue === 'loading' ? 'Loading…' : 'Choose brand')} />
+        )}
+        {modelField ? (
+          <Field label="Model"><TextInput style={s.input} value={model} onChangeText={setModel} placeholder="Model"
+            placeholderTextColor={palette.inkTertiary}
+            onFocus={() => { if (!hint) prefill(GENERIC_KM, `Typical for running shoes: ${Math.round(distIn(GENERIC_KM, u))} ${u}`) }} /></Field>
+        ) : (
+          <Row label="Model" chevron onPress={brand ? () => setPicker('model') : undefined} value={model || 'Choose model'} />
+        )}
+      </Group>
 
-      <Text style={s.label}>Model</Text>
-      {modelField ? (
-        <TextInput style={s.input} value={model} onChangeText={setModel} placeholder="Model"
-          placeholderTextColor={colors.textGhost}
-          onFocus={() => { if (!hint) prefill(GENERIC_KM, `Typical for running shoes: ${Math.round(distIn(GENERIC_KM, u))} ${u}`) }} />
-      ) : (
-        <TouchableOpacity style={s.input} onPress={() => setPicker('model')} disabled={!brand}>
-          <Text style={model ? s.value : s.placeholder}>{model || 'Choose model'}</Text>
-          <Text style={s.chev}>›</Text>
-        </TouchableOpacity>
-      )}
-
-      <Text style={s.label}>Colour (optional)</Text>
-      <View style={s.swatches}>
-        {COLOR_KEYS.map(c => (
-          <TouchableOpacity key={c} onPress={() => setColor(color === c ? null : c)} style={[s.swatch, color === c && s.swatchOn]}>
-            <ColorDot color={c} size={24} />
-          </TouchableOpacity>
-        ))}
+      <View style={shape.card}>
+        <Text style={font.support}>Colour (optional)</Text>
+        <View style={s.swatches}>
+          {COLOR_KEYS.map(c => (
+            <TouchableOpacity key={c} hitSlop={4} accessibilityLabel={c} accessibilityState={{ selected: color === c }} onPress={() => setColor(color === c ? null : c)} style={[s.swatch, color === c && s.swatchOn]}>
+              <ColorDot color={c} size={24} />
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
-      <Text style={s.label}>Name (optional)</Text>
-      <TextInput style={s.input} value={name} onChangeText={setName} placeholder="e.g. Pegasus 42 race pair" placeholderTextColor={colors.textGhost} />
-
-      <Text style={s.label}>In use from</Text>
-      <TouchableOpacity style={s.input} onPress={() => setShowDate(v => !v)}>
-        <Text style={s.value}>{from === today() ? 'Today' : fmtDate(from)}</Text><Text style={s.chev}>›</Text>
-      </TouchableOpacity>
-      {showDate && (
-        <DateTimePicker mode="date" display="spinner" themeVariant="dark" maximumDate={new Date()}
-          value={new Date(from + 'T12:00:00')}
-          onChange={(_, d) => { if (d) setFrom(isoDate(d)) }} />
-      )}
-
-      <Text style={s.label}>Limit</Text>
-      <View style={s.input}>
-        <TextInput style={[s.value, s.mono, { flex: 1 }]} value={limit} keyboardType="number-pad"
-          onChangeText={t => { setLimit(t); setLimitTouched(t !== '') }} placeholder="700" placeholderTextColor={colors.textGhost} />
-        <Text style={s.value}>{u}</Text>
-      </View>
-      {!!hint && <Text style={s.hint}>{hint}</Text>}
+      <Group note={hint}>
+        <Field label="Name (optional)"><TextInput style={s.input} value={name} onChangeText={setName} placeholder="e.g. Race pair" placeholderTextColor={palette.inkTertiary} /></Field>
+        <Row label="In use from" chevron onPress={() => setShowDate(v => !v)} value={from === today() ? 'Today' : fmtDate(from)} />
+        {showDate && (
+          <DateTimePicker mode="date" display="inline" themeVariant="light" accentColor={palette.running} maximumDate={new Date()}
+            value={new Date(from + 'T12:00:00')}
+            onChange={(_, d) => { if (d) setFrom(isoDate(d)) }} />
+        )}
+        <Field label="Limit">
+          <TextInput style={s.input} value={limit} keyboardType="number-pad"
+            onChangeText={t => { setLimit(t); setLimitTouched(t !== '') }} placeholder="700" placeholderTextColor={palette.inkTertiary} />
+          <Text style={font.body}>{u}</Text>
+        </Field>
+      </Group>
 
       {existing && (
-        <>
-          <Text style={s.label}>Default for</Text>
-          <TouchableOpacity style={s.input} onPress={() => router.push({ pathname: '/shoes/defaults', params: { id: existing.id } })}>
-            <Text style={defaultFor.length ? s.value : s.placeholder} numberOfLines={1}>{defaultFor.join(', ') || 'No run types'}</Text>
-            <Text style={s.chev}>›</Text>
-          </TouchableOpacity>
-        </>
+        <Group>
+          <Row label="Default for" chevron onPress={() => router.push({ pathname: '/shoes/defaults', params: { id: existing.id } })}
+            value={defaultFor.join(', ') || 'No run types'} />
+        </Group>
       )}
 
       {existing && (
-        <TouchableOpacity style={[buttons.outline, s.retire]} onPress={toggleRetire}>
-          <Text style={buttons.outlineText}>{existing.retired ? 'Un-retire' : 'Retire shoe'}</Text>
+        <TouchableOpacity style={[buttons.link, s.action]} onPress={toggleRetire}>
+          <Text style={buttons.linkText}>{existing.retired ? 'Un-retire' : 'Retire shoe'}</Text>
         </TouchableOpacity>
       )}
       {existing && (
-        <TouchableOpacity style={s.delete} onPress={confirmDelete} hitSlop={8}>
+        <TouchableOpacity style={s.action} onPress={confirmDelete}>
           <Text style={s.deleteText}>Delete shoe</Text>
         </TouchableOpacity>
       )}
@@ -199,25 +189,20 @@ export default function EditShoe() {
   )
 }
 
+// A typed row: label left, input right-aligned (a unit may follow).
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <View style={s.field}><Text style={font.body}>{label}</Text>{children}</View>
+}
+
 const s = StyleSheet.create({
-  screen:      { flex: 1, backgroundColor: colors.bgApp },
-  content:     { paddingHorizontal: 18, paddingBottom: 60 },
-  head:        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  title:       { flex: 1, fontFamily: fonts.body, fontSize: 22, fontWeight: '700', color: colors.textPrimary },
-  note:        { fontFamily: fonts.body, fontSize: 12, color: colors.iconOrange, marginBottom: 6 },
-  label:       { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted, marginTop: 14, marginBottom: 6, marginLeft: 4 },
-  input:       { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bgElevated, borderWidth: 1,
-                 borderColor: colors.borderStrong, borderRadius: 12, paddingHorizontal: 12, minHeight: 44,
-                 fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
-  value:       { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
-  placeholder: { fontFamily: fonts.body, fontSize: 15, color: colors.textGhost },
-  mono:        { fontFamily: fonts.mono },
-  chev:        { marginLeft: 'auto', color: colors.textGhost, fontSize: 18 },
-  hint:        { fontFamily: fonts.body, fontSize: 11, color: colors.textGhost, marginTop: 4, marginLeft: 4 },
-  swatches:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  swatch:      { padding: 3, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
-  swatchOn:    { borderColor: colors.lime },
-  retire:      { marginTop: 30, alignSelf: 'center' },
-  delete:      { marginTop: 18, alignSelf: 'center' },
-  deleteText:  { fontFamily: fonts.body, fontSize: 13, color: colors.danger },
+  screen:     shape.screen,
+  content:    { ...shape.content, paddingTop: 12, paddingBottom: 60 },
+  note:       { ...font.caption, color: runText.warn },
+  field:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16 },
+  input:      { ...font.body, flex: 1, minHeight: 44, textAlign: 'right' },
+  swatches:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  swatch:     { padding: 3, borderRadius: 18, borderWidth: 2, borderColor: 'transparent' },
+  swatchOn:   { borderColor: palette.runningStrong },
+  action:     { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
+  deleteText: { ...font.link, color: palette.danger },
 })

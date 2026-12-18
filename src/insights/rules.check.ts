@@ -33,7 +33,7 @@ const effRuns = [
   f(d(4), { pace: 300, km: 1.5 }),                          // under 2 km → ignored
 ]
 const eff = keep(RULES.efficiency(inp({ runs: effRuns })), 'efficiency')
-eq([eff.direction, eff.score.toFixed(2), eff.values.delta, eff.values.then], ['down', '2.40', '12 s/km', 'September'], 'efficiency: 12 s/km quicker')
+eq([eff.direction, eff.score.toFixed(2), eff.values.delta, eff.values.then], ['down', '2.40', '12 sec/km', 'September'], 'efficiency: 12 s/km quicker')
 eq(eff.runIds!.length, 3, 'efficiency: based on the 3 recent Z2 runs')
 eq(RULES.efficiency(inp({ runs: effRuns.slice(1) })), null, 'efficiency: 2 old runs → hidden')
 

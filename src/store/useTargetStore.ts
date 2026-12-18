@@ -2,6 +2,7 @@
 import * as Crypto from 'expo-crypto'
 import { useMemo } from 'react'
 import { create } from 'zustand'
+import { keepList } from '../utils/keep'
 import { loadTargets, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { problem, standing, standings, startAfterEdit, type Goal, type Standing, type TargetRow } from '../targets/targets'
@@ -40,7 +41,7 @@ export const useTargetStore = create<State>((set, get) => {
 
   return {
     targets: [],
-    load: () => set({ targets: loadTargets() }),
+    load: () => set(s => ({ targets: keepList(s.targets, loadTargets()) })),
     reset: () => set({ targets: [] }),
     add: g => { guard(g); insert(g, Math.max(0, ...get().targets.map(t => t.position)) + 1); done() },
     change: (id, g) => {

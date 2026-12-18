@@ -94,4 +94,6 @@ db.execSync(`CREATE TABLE IF NOT EXISTS targets (
   starts_on TEXT NOT NULL, due_on TEXT, ended_on TEXT, position REAL NOT NULL DEFAULT 0,
   celebrated_on TEXT, deleted INTEGER NOT NULL DEFAULT 0, updated_at TEXT
 );`)
+// GPS routes of the user's own runs. Only on this phone: not in the outbox, not in the cloud. points '' = the run has none.
+db.execSync('CREATE TABLE IF NOT EXISTS routes (run_id TEXT PRIMARY KEY, points TEXT NOT NULL);')
 if (v < 16) db.execSync(`PRAGMA user_version = ${VERSION};`)

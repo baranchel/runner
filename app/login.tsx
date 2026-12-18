@@ -4,7 +4,8 @@ import {
   ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Image,
 } from 'react-native'
 import { router } from 'expo-router'
-import { colors } from '../src/utils/tokens'
+import { buttons, font, palette, shape } from '../src/utils/tokens'
+import { Icon } from '../src/components/Icon'
 import * as AppleAuthentication from 'expo-apple-authentication'
 import { signIn, resendConfirmation, signInWithGoogle, signInWithApple } from '../src/api/auth'
 import { EMAIL_NOT_CONFIRMED } from '../src/api/authErrors'
@@ -52,8 +53,8 @@ export default function LoginScreen() {
 
         {/* Logo */}
         <View style={s.logoBlock}>
-          <Image source={require('../assets/icon.png')} style={s.iconImg} tintColor={colors.accent} resizeMode="contain" />
-          <Text style={s.wordmark}>Chronodrom</Text>
+          <Image source={require('../assets/icon.png')} style={s.iconImg} />
+          <Text style={s.wordmark}>Soleprint</Text>
           <Text style={s.tagline}>Every run matters.</Text>
         </View>
 
@@ -66,7 +67,7 @@ export default function LoginScreen() {
               ref={emailRef}
               style={s.input}
               placeholder="your@email.com"
-              placeholderTextColor={colors.textGhost}
+              placeholderTextColor={palette.inkTertiary}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -85,7 +86,7 @@ export default function LoginScreen() {
                 ref={passwordRef}
                 style={s.inputFlex}
                 placeholder="••••••••"
-                placeholderTextColor={colors.textGhost}
+                placeholderTextColor={palette.inkTertiary}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPwd}
@@ -93,29 +94,26 @@ export default function LoginScreen() {
                 returnKeyType="done"
                 onSubmitEditing={submit}
               />
-              <TouchableOpacity onPress={() => setShowPwd(v => !v)} style={s.eyeBtn} activeOpacity={0.7}>
-                <Image
-                  source={showPwd ? require('../assets/hide-password.png') : require('../assets/show-password.png')}
-                  style={s.eyeIcon}
-                  resizeMode="contain"
-                />
+              <TouchableOpacity onPress={() => setShowPwd(v => !v)} style={s.eyeBtn} activeOpacity={0.7}
+                accessibilityLabel={showPwd ? 'Hide password' : 'Show password'}>
+                <Icon name={showPwd ? 'eye.slash' : 'eye'} size={20} color={palette.inkSecondary} />
               </TouchableOpacity>
             </View>
           </View>
 
-          <TouchableOpacity onPress={() => router.push('/forgot-password')} activeOpacity={0.7}>
+          <TouchableOpacity style={s.forgotBtn} onPress={() => router.push('/forgot-password')} activeOpacity={0.7}>
             <Text style={s.forgotLink}>Forgot password?</Text>
           </TouchableOpacity>
 
           {error && <Text style={s.errorText}>{error}</Text>}
           {unconfirmed && (
-            <TouchableOpacity onPress={resend} disabled={resent} activeOpacity={0.7}>
+            <TouchableOpacity style={s.forgotBtn} onPress={resend} disabled={resent} activeOpacity={0.7}>
               <Text style={s.forgotLink}>{resent ? 'Confirmation email sent' : 'Resend confirmation email'}</Text>
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity style={s.primaryBtn} onPress={submit} activeOpacity={0.82}>
-            <Text style={s.primaryBtnText}>{busy ? 'Logging in…' : 'Log in'}</Text>
+          <TouchableOpacity style={[buttons.primary, s.cta]} onPress={submit} activeOpacity={0.82}>
+            <Text style={buttons.primaryText}>{busy ? 'Logging in…' : 'Log in'}</Text>
           </TouchableOpacity>
 
           <View style={s.dividerRow}>
@@ -137,8 +135,8 @@ export default function LoginScreen() {
             <Text style={s.googleBtnText}>Continue with Google</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.push('/signup')} activeOpacity={0.7}>
-            <Text style={s.switchLink}>No account? Sign up</Text>
+          <TouchableOpacity style={buttons.link} onPress={() => router.push('/signup')} activeOpacity={0.7}>
+            <Text style={buttons.linkText}>No account? Sign up</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -147,61 +145,36 @@ export default function LoginScreen() {
 }
 
 const s = StyleSheet.create({
-  screen:    { flex: 1, backgroundColor: colors.bgApp },
+  screen:    shape.screen,
   container: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 60 },
 
   logoBlock: { alignItems: 'center', marginBottom: 48, gap: 8 },
-  iconImg:   { width: 90, height: 90, marginBottom: 4 },
-  wordmark:  { fontSize: 28, fontWeight: '800', color: colors.textPrimary, letterSpacing: 4 },
-  tagline:   { fontSize: 13, color: colors.textGhost, letterSpacing: 0.3 },
+  iconImg:   { width: 96, height: 96, borderRadius: 22, marginBottom: 4 },
+  wordmark:  { ...font.number, fontWeight: '800', letterSpacing: 4 },
+  tagline:   font.caption,
 
   form:      { gap: 14 },
-  formTitle: { fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
+  formTitle: { ...font.section, marginBottom: 2 },
   fieldGroup:{ gap: 5 },
-  fieldLabel:{ fontSize: 12, fontWeight: '500', color: colors.textSecondary },
+  fieldLabel:font.caption,
 
-  input: {
-    backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.borderFocus,
-    borderRadius: 10,
-    paddingVertical: 15,
-    paddingHorizontal: 16,
-    color: colors.textPrimary,
-    fontSize: 15,
-  },
-  inputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.borderFocus,
-    borderRadius: 10,
-  },
-  inputFlex: {
-    flex: 1,
-    paddingVertical: 15,
-    paddingHorizontal: 16,
-    color: colors.textPrimary,
-    fontSize: 15,
-  },
-  eyeBtn:  { paddingHorizontal: 12 },
-  eyeIcon: { width: 20, height: 20, tintColor: colors.textMuted },
+  input:     shape.field,
+  inputWrap: { ...shape.field, flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingHorizontal: 0 },
+  inputFlex: { ...font.body, flex: 1, paddingVertical: 12, paddingHorizontal: 14 },
+  eyeBtn:    { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
-  forgotLink: { fontSize: 13, color: colors.accent, textAlign: 'right' },
-  errorText:  { fontSize: 13, color: colors.danger },
+  forgotBtn:  { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
+  forgotLink: font.link,
+  errorText:  { ...font.caption, color: palette.danger },
 
-  primaryBtn:     { backgroundColor: colors.accentBg, borderRadius: 10, paddingVertical: 16, alignItems: 'center', marginTop: 2 },
-  primaryBtnText: { color: '#f5eeff', fontSize: 15, fontWeight: '700' },
+  cta:        { height: 50, marginTop: 2 },
 
   dividerRow:  { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.borderSubtle },
-  dividerText: { fontSize: 12, color: colors.textGhost },
+  dividerLine: { flex: 1, height: 0.5, backgroundColor: palette.separatorStrong },
+  dividerText: font.caption,
 
-  googleBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 10, paddingVertical: 15 },
+  googleBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: palette.card, borderRadius: 10, height: 50 },
   googleIcon:    { width: 22, height: 22 },
   appleBtn:      { height: 50 },
-  googleBtnText: { color: colors.textPrimary, fontSize: 15, fontWeight: '600' },
-
-  switchLink: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginTop: 2 },
+  googleBtnText: font.bodyStrong,
 })

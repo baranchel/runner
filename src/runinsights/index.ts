@@ -17,6 +17,6 @@ export function pickShown(fs: RunFinding[]): RunFinding[] {
   return best ? [best] : []
 }
 
-/** The facts for one run: the first goes in the lime card. */
+/** The facts for one run: the first is the card. */
 export const runInsights = (run: Run, runs: Run[], types: TypeNames, u: DistUnit = 'km', t: TempUnit = 'c'): Shown[] =>
   pickShown(findings(run, runs, types, u, t)).map(f => ({ key: f.key, text: word(f, run.id), link: f.link }))

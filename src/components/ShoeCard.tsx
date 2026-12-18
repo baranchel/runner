@@ -2,7 +2,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { displayName, level, shoeKmText, type ShoeRow } from '../shoes/shoes'
 import { useUnits } from '../store/useProfileStore'
-import { colors, fonts } from '../utils/tokens'
+import { font, palette, runColors, runText, shape } from '../utils/tokens'
 import { ShoeLogo } from './ShoeLogo'
 
 export function ShoeCard({ shoe, dist, defaults, onPress }: { shoe: ShoeRow; dist: number; defaults: string[]; onPress?: () => void }) {
@@ -27,14 +27,14 @@ export function ShoeCard({ shoe, dist, defaults, onPress }: { shoe: ShoeRow; dis
 }
 
 const s = StyleSheet.create({
-  card:     { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 16, padding: 12 },
-  row:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name:     { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  sub:      { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted, marginTop: 2 },
-  tag:      { fontFamily: fonts.mono, fontSize: 11, color: colors.iconOrange, backgroundColor: colors.iconOrange + '26',
-              paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
-  bar:      { height: 6, borderRadius: 3, backgroundColor: colors.bgElevated, marginTop: 10, overflow: 'hidden' },
-  fill:     { height: '100%', backgroundColor: colors.accent },
-  fillWarn: { backgroundColor: colors.iconOrange },
-  km:       { fontFamily: fonts.mono, fontSize: 12, color: colors.textSecondary, marginTop: 6 },
+  card:     shape.card,
+  row:      { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  name:     font.bodyStrong,
+  sub:      { ...font.caption, marginTop: 2 },
+  tag:      { ...font.caption, fontWeight: '600', color: runText.warn, backgroundColor: runColors.warn + '26',
+              paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  bar:      { height: 6, borderRadius: 3, backgroundColor: palette.fillSoft, marginTop: 12, overflow: 'hidden' },
+  fill:     { height: '100%', backgroundColor: palette.running },
+  fillWarn: { backgroundColor: runColors.warn },
+  km:       { ...font.support, marginTop: 6 },
 })

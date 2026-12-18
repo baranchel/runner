@@ -1,11 +1,12 @@
 import { Fragment, useState } from 'react'
 import { ActionSheetIOS, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { RunCard } from './RunCard'
+import { Icon } from './Icon'
+import { ROW_LIST, RunCard } from './RunCard'
 import { useRunStore } from '../store/useRunStore'
 import { useRunTypeStore, useTypeMap } from '../store/useRunTypeStore'
 import type { Run } from '../types'
 import { fmtDistance, fmtDuration } from '../utils/format'
-import { buttons, colors, fonts, runTypeColor, zoneColor } from '../utils/tokens'
+import { buttons, font, palette, runTypeColor, zoneColor } from '../utils/tokens'
 import { useUnits, useZoneStarts } from '../store/useProfileStore'
 import type { DistUnit } from '../utils/units'
 import { sumZoneTimes, topZones, type HrHist } from '../utils/zones'
@@ -89,7 +90,7 @@ function fmtStats(stats: SectionStats, u: DistUnit): string {
 export type Badge = { name: string; color: string }
 /** The compare picker's single type filter → its header badge (All runs uses "Filtered"). */
 export function typeBadge(typeId: string | null, typeMap: Record<string, { name: string; hue: number }>): Badge | null {
-  if (typeId === UNCLASSIFIED) return { name: 'Unclassified', color: colors.textGhost }
+  if (typeId === UNCLASSIFIED) return { name: 'Unclassified', color: palette.inkTertiary }
   const t = typeId ? typeMap[typeId] : null
   return t ? { name: t.name, color: runTypeColor(t.hue) } : null
 }
@@ -102,23 +103,23 @@ export function MonthHeader({ section, badge }: { section: RunSection; badge: Ba
   return (
     <View style={s.monthHeader}>
       <View style={s.rowBetween}>
-        <Text style={s.monthTitle}>{section.title}</Text>
-        <Text style={s.monthStats}>{fmtStats(section.allStats, dist)}</Text>
+        <Text style={[font.section, s.monthTitle]}>{section.title}</Text>
+        <Text style={[font.caption, s.monthStats]}>{fmtStats(section.allStats, dist)}</Text>
       </View>
       {section.filteredStats && badge && (
         <View style={s.filteredRow}>
           <View style={[s.dot, { backgroundColor: badge.color }]} />
-          <Text style={[s.filteredLabel, { color: badge.color }]}>{badge.name}</Text>
-          <Text style={s.monthStats}>{fmtStats(section.filteredStats, dist)}</Text>
+          <Text style={[font.caption, { color: palette.ink, fontWeight: '600' }]}>{badge.name}</Text>
+          <Text style={[font.caption, s.monthStats]}>{fmtStats(section.filteredStats, dist)}</Text>
         </View>
       )}
       {top.length > 0 && (
         <View style={s.filteredRow}>
           {top.map((z, k) => (
             <Fragment key={z.zone}>
-              {k > 0 && <Text style={s.monthStats}>·</Text>}
+              {k > 0 && <Text style={font.caption}>·</Text>}
               <View style={[s.dot, { backgroundColor: zoneColor(z.zone - 1) }]} />
-              <Text style={s.monthStats}>Z{z.zone} {z.pct}%</Text>
+              <Text style={font.caption}>Z{z.zone} {z.pct}%</Text>
             </Fragment>
           ))}
         </View>
@@ -137,9 +138,9 @@ export function pick(title: string, labels: string[], onPick: (i: number) => voi
 
 export function FilterPill({ label, onPress, tint }: { label: string; onPress: () => void; tint?: string }) {
   return (
-    <TouchableOpacity style={[s.pill, tint ? { borderColor: tint } : null]} onPress={onPress}>
-      <Text style={[s.pillText, tint ? { color: tint } : null]}>{label}</Text>
-      <Text style={[s.pillChevron, tint ? { color: tint } : null]}>▾</Text>
+    <TouchableOpacity style={s.pill} hitSlop={8} onPress={onPress}>
+      <Text style={[buttons.linkText, tint ? { color: tint } : null]}>{label}</Text>
+      <Icon name="chevron.up.chevron.down" size={12} color={tint ?? palette.runningStrong} weight="semibold" />
     </TouchableOpacity>
   )
 }
@@ -181,6 +182,7 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
         <FilterPill label={typeLabel(selectedTypeId)} onPress={() => pickType(setSelectedTypeId)} />
       </View>
       <SectionList
+        {...ROW_LIST}
         sections={sections}
         keyExtractor={run => run.id}
         extraData={[disabledIds, units.dist]}
@@ -190,13 +192,13 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
         )}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
         renderItem={({ item }) => (
-          <RunCard run={item} unit={units.dist} onPress={() => onPressRun(item)} disabled={disabledIds.includes(item.id)} />
+          <RunCard run={item} unit={units.dist} onPress={onPressRun} disabled={disabledIds.includes(item.id)} />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         contentContainerStyle={s.listContent}
         ListEmptyComponent={
           <View style={s.empty}>
-            <Text style={s.emptyText}>No runs match this filter.</Text>
+            <Text style={font.support}>No runs match this filter.</Text>
           </View>
         }
       />
@@ -206,20 +208,16 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
 
 const s = StyleSheet.create({
   flex:        { flex: 1 },
-  filters:     { flexDirection: 'row', gap: 10, paddingHorizontal: 24, paddingBottom: 6 },
-  pill:        { ...buttons.outline, flexDirection: 'row', gap: 8, height: 34, borderRadius: 17, paddingVertical: 0, paddingHorizontal: 13 },
-  pillText:    buttons.outlineText,
-  pillChevron: { fontSize: 10, color: colors.lime },
+  filters:     { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 6 },
+  pill:        { ...buttons.link, flexDirection: 'row', gap: 6 },
 
-  listContent: { paddingHorizontal: 24, paddingBottom: 32 },
-  monthHeader: { backgroundColor: colors.bgApp, paddingTop: 16, paddingBottom: 12, gap: 6 },
-  rowBetween:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  monthTitle:  { fontFamily: fonts.body, fontSize: 18, fontWeight: '600', color: colors.textPrimary },
-  monthStats:  { fontFamily: fonts.mono, fontSize: 10, fontWeight: '500', color: colors.textSecondary, flexShrink: 1 },
-  filteredRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'flex-end' },
+  listContent: { paddingHorizontal: 16, paddingBottom: 32 },
+  monthHeader: { backgroundColor: palette.page, paddingTop: 16, paddingBottom: 8, gap: 4 },
+  rowBetween:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
+  monthTitle:  { flexShrink: 0 },
+  monthStats:  { flexShrink: 1 },
+  filteredRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   dot:         { width: 8, height: 8, borderRadius: 4 },
-  filteredLabel: { fontFamily: fonts.body, fontSize: 10, fontWeight: '600' },
 
   empty:       { alignItems: 'center', paddingTop: 60 },
-  emptyText:   { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
 })

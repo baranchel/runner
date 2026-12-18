@@ -56,7 +56,7 @@ export function matches(p: Person, text: string): boolean {
 export const traineeList = (all: readonly Trainee[], text: string): Trainee[] =>
   all.filter(t => matches(t, text)).sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '') || a.name.localeCompare(b.name))
 
-// ─── New runs (lime dots) ────────────────────────────────────────────────────
+// ─── New runs (dots) ────────────────────────────────────────────────────
 // seen = the newest run's start the coach saw on the trainee's page, remembered per trainee on this phone.
 
 export const runAt = (r: Pick<Run, 'startedAt' | 'date'>) => r.startedAt ?? r.date

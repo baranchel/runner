@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
+import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
 import { RunsFromPicker } from '../src/components/RunsFromPicker'
+import { Segmented } from '../src/components/Segmented'
 import { changeRunsFrom } from '../src/healthkit/importRuns'
 import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore, useUnits } from '../src/store/useProfileStore'
-import { buttons, colors, fonts } from '../src/utils/tokens'
+import { Group, Row, Section } from '../src/components/ui'
+import { buttons, font, shape } from '../src/utils/tokens'
 
 // RA-6: More → App → Preferences. Each tap saves at once (writeChange → syncNow via save()).
 type Opt<T> = { value: T; label: string }
+const keyOf = (v: string | number) => String(v)
 const ROWS = [
   { key: 'unit', title: 'Distance', pick: 'dist', opts: [{ value: 'km', label: 'km' }, { value: 'mi', label: 'mi' }] },
   { key: 'temp_unit', title: 'Temperature', pick: 'temp', opts: [{ value: 'c', label: '°C' }, { value: 'f', label: '°F' }] },
@@ -19,7 +20,6 @@ const ROWS = [
 ] as const
 
 export default function Preferences() {
-  const router = useRouter()
   const userId = useAuthStore(s => s.session?.user.id)
   const save = useProfileStore(s => s.save)
   const units = useUnits()
@@ -35,57 +35,37 @@ export default function Preferences() {
     setPicked(undefined); setBusy(false)
   }
   return (
-    <SafeAreaView style={s.safe}>
-      <ScrollView contentContainerStyle={s.content}>
-        <TouchableOpacity onPress={() => router.back()}><Text style={s.back}>‹ More</Text></TouchableOpacity>
-        <Text style={s.title}>Preferences</Text>
-        <View style={s.group}>
-          {ROWS.map(r => (
-            <View key={r.key} style={s.row}>
-              <Text style={s.rowText}>{r.title}</Text>
-              <View style={s.seg}>
-                {(r.opts as readonly Opt<string | number>[]).map(o => {
-                  const on = units[r.pick] === o.value
-                  return (
-                    <TouchableOpacity key={String(o.value)} style={[s.segBtn, on && s.segOn]}
-                      onPress={() => userId && (!on || profile?.[r.key] == null) && save(userId, { [r.key]: o.value })}>
-                      <Text style={[s.segText, on && s.segTextOn]}>{o.label}</Text>
-                    </TouchableOpacity>
-                  )
-                })}
-              </View>
-            </View>
-          ))}
-        </View>
-        <Text style={s.note}>Until you pick one, each setting follows your iPhone's region.</Text>
+    <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
+      <Group note="Each setting follows your iPhone's region until you change it.">
+        {ROWS.map(r => (
+          <Row key={r.key} label={r.title} right={
+            <Segmented
+              options={(r.opts as readonly Opt<string | number>[]).map(o => ({ key: keyOf(o.value), label: o.label }))}
+              value={keyOf(units[r.pick])}
+              onChange={k => {
+                const o = (r.opts as readonly Opt<string | number>[]).find(x => keyOf(x.value) === k)
+                if (userId && o) save(userId, { [r.key]: o.value })
+              }}
+              width={r.key === 'height_unit' || r.key === 'week_start' ? 170 : 130}
+            />
+          } />
+        ))}
+      </Group>
 
-        <Text style={s.section}>Runs to use</Text>
-        <RunsFromPicker value={from} onChange={setPicked} disabled={busy} />
-        {from !== savedFrom && (
-          <TouchableOpacity style={[buttons.primary, { paddingVertical: 12 }]} onPress={apply} disabled={busy} activeOpacity={0.82}>
-            <Text style={buttons.primaryText}>{busy ? 'Updating your runs…' : 'Apply'}</Text>
-          </TouchableOpacity>
-        )}
-        <Text style={s.note}>Runs before the date disappear from the whole app: lists, stats, shoes and achievements. Nothing is deleted, so an earlier date brings them back.</Text>
-      </ScrollView>
-    </SafeAreaView>
+      <Section title="Runs to use" />
+      <RunsFromPicker value={from} onChange={setPicked} disabled={busy} />
+      {from !== savedFrom && (
+        <TouchableOpacity style={[buttons.primary, { paddingVertical: 12 }]} onPress={apply} disabled={busy} activeOpacity={0.82}>
+          <Text style={buttons.primaryText}>{busy ? 'Updating your runs…' : 'Apply'}</Text>
+        </TouchableOpacity>
+      )}
+      <Text style={s.note}>Runs before the date disappear from the whole app: lists, stats, shoes and achievements. Nothing is deleted, so an earlier date brings them back.</Text>
+    </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  safe:      { flex: 1, backgroundColor: colors.bgApp },
-  content:   { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 18 },
-  back:      { fontFamily: fonts.body, fontSize: 15, color: colors.accent },
-  title:     { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
-  group:     { backgroundColor: colors.bgSurface, borderRadius: 14, overflow: 'hidden' },
-  row:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14,
-               borderTopWidth: 1, borderTopColor: colors.borderSubtle, marginTop: -1 },
-  rowText:   { flex: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '500', color: colors.textPrimary },
-  seg:       { flexDirection: 'row', backgroundColor: colors.bgElevated, borderRadius: 10, padding: 2 },
-  segBtn:    { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
-  segOn:     { backgroundColor: colors.accent },
-  segText:   { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-  segTextOn: { color: colors.ink },
-  section:   { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.textPrimary, marginTop: 10 },
-  note:      { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost, marginLeft: 4 },
+  safe:    shape.screen,
+  content: { ...shape.content, paddingTop: 12, gap: 20 },
+  note:    { ...font.caption, marginHorizontal: 16 },
 })

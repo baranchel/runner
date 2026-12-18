@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { logoUrl } from '../api/shoes'
 import { initials, type ColorKey } from '../shoes/shoes'
-import { colors, fonts, shoeColors } from '../utils/tokens'
+import { font, palette, shoeColors } from '../utils/tokens'
 
 export function ShoeLogo({ brand, color, size = 38 }: { brand: string; color?: ColorKey | null; size?: number }) {
   const [failedFor, setFailedFor] = useState<string | null>(null)
@@ -29,18 +29,19 @@ export function ColorDot({ color, size = 12, style }: { color: ColorKey; size?: 
   if (color === 'multi') {
     return (
       <View style={[dot, s.dotBorder, { flexDirection: 'row', overflow: 'hidden' }, style]}>
-        <View style={{ flex: 1, backgroundColor: colors.accent }} />
-        <View style={{ flex: 1, backgroundColor: colors.lime }} />
+        <View style={{ flex: 1, backgroundColor: shoeColors.blue }} />
+        <View style={{ flex: 1, backgroundColor: palette.running }} />
       </View>
     )
   }
-  return <View style={[dot, s.dotBorder, { backgroundColor: shoeColors[color] }, style]} />
+  return <View style={[dot, s.dotBorder, { backgroundColor: shoeColors[color] }, color === 'white' && s.whiteDot, style]} />
 }
 
 const s = StyleSheet.create({
-  circle:    { backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' },
-  logoCircle: { backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },  // logos are dark / brand-coloured
-  initials:  { fontFamily: fonts.body, fontWeight: '700', color: colors.textPrimary },
+  circle:    { backgroundColor: palette.fillSoft, alignItems: 'center', justifyContent: 'center' },
+  logoCircle: { backgroundColor: palette.card, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },  // logos are dark / brand-coloured
+  initials:  { ...font.bodyStrong, fontWeight: '700' },
   dot:       { position: 'absolute', right: -2, bottom: -2 },
-  dotBorder: { borderWidth: 2, borderColor: colors.bgSurface },
+  dotBorder: { borderWidth: 2, borderColor: palette.card },
+  whiteDot:  { borderWidth: 1, borderColor: palette.inkQuaternary },   // a white ring would hide it on a white card
 })

@@ -28,7 +28,7 @@ eq(unroll(p800)[3].block, [0, 1, 3, 2], 'unroll block tuple')
 const reps = (kms: number[]) => kms.flatMap(km => [seg(km, 180), seg(0.2, 90)])
 const clean = [seg(2, 600), ...reps([0.81, 0.8, 0.79]), seg(1.5, 540), OPEN]
 const done = applyPlan(clean, p800)
-eq(labels(done), ['Warm-up', 'Work · 800 m', 'Recovery · 90 s', 'Work · 800 m', 'Recovery · 90 s', 'Work · 800 m', 'Recovery · 90 s', 'Cool-down', 'Open'], 'clean fit labels')
+eq(labels(done), ['Warm-up', 'Work · 800 m', 'Recovery · 1:30 min', 'Work · 800 m', 'Recovery · 1:30 min', 'Work · 800 m', 'Recovery · 1:30 min', 'Cool-down', 'Open'], 'clean fit labels')
 eq(types(done), ['warmup', 'rep', 'rest', 'rep', 'rest', 'rep', 'rest', 'cooldown', 'rep'], 'clean fit types (Open untouched)')
 eq(done![1].goal, { km: 0.8, paceSec: 225, effort: 'fast', kind: 'work', block: [0, 0, 3, 2] }, 'work goal')
 eq(done![2].goal, { sec: 90, effort: 'rest', kind: 'recovery', block: [0, 0, 3, 2] }, 'recovery goal (jog: 450 s/km)')
@@ -50,7 +50,7 @@ const extra = [...clean.slice(0, -1), seg(1, 300), OPEN]
 eq(applyPlan(extra, p800) === extra, true, 'too many steps: unchanged')
 // stopped early: last recorded step isn't checked
 const early = [seg(2, 600), seg(0.8, 180), seg(0.2, 90), seg(0.3, 70)]
-eq(labels(applyPlan(early, p800)), ['Warm-up', 'Work · 800 m', 'Recovery · 90 s', 'Work · 800 m'], 'stopped early fits')
+eq(labels(applyPlan(early, p800)), ['Warm-up', 'Work · 800 m', 'Recovery · 1:30 min', 'Work · 800 m'], 'stopped early fits')
 // an Open tail = every plan step was finished: a shifted plan (no warm-up recorded) must not fit
 const shifted = [...reps([0.81, 0.8, 0.79]), seg(1.5, 540), OPEN]
 eq(applyPlan(shifted, p800) === shifted, true, 'Open tail with fewer steps: unchanged')
@@ -62,7 +62,7 @@ eq(applyPlan(null, p800), null, 'no segments')
 const p41: Plan = { blocks: [{ iterations: 5, steps: [
   { purpose: 'work', goal: { sec: 240 } }, { purpose: 'recovery', goal: { sec: 60 } }] }] }
 const t41 = Array.from({ length: 5 }, () => [seg(1.05, 240), seg(0.15, 60)]).flat()
-eq(labels(applyPlan(t41, p41)).slice(0, 2), ['Work · 4′', 'Recovery · 1′'], 'time goals')
+eq(labels(applyPlan(t41, p41)).slice(0, 2), ['Work · 4 min', 'Recovery · 1 min'], 'time goals')
 
 // recovery = rest, whatever pace it was run at (a jog near the line mustn't flip the sub-type from run to run);
 // a float = a recovery with a planned pace < 120 s/km slower than the fast steps
@@ -104,7 +104,7 @@ const pReady: Plan = { warmup: { goal: { km: 2 } }, blocks: [
   { iterations: 2, steps: [{ purpose: 'work', goal: { km: 0.8 }, paceSec: 225 }, { purpose: 'recovery', goal: { sec: 90 } }] }] }
 const ready = applyPlan([seg(2, 600), seg(0.3, 200), seg(0.8, 180), seg(0.2, 90), seg(0.8, 180), seg(0.2, 90), OPEN], pReady)
 eq(ready!.map(s => s.goal?.paceSec ?? null), [null, null, 225, null, 225, null, null], 'get-ready block: work keeps its pace')
-eq(label(fromGoals(ready)!), '2 × 800 m @ 3:45 / 90 s', 'get-ready block: sub-type from the plan')
+eq(label(fromGoals(ready)!), '2 × 800 m / 1:30 min', 'get-ready block: sub-type from the plan')
 
 // miles → km rounded to 2 decimals
 const pMi: Plan = { blocks: [{ iterations: 2, steps: [{ purpose: 'work', goal: { km: 1.609344 } }, { purpose: 'recovery', goal: { sec: 90 } }] }] }
@@ -131,7 +131,7 @@ const u2 = unroll(p2)
 eq(u2.map(s => s.kind), ['warmup', 'work', 'recovery', 'work', 'recovery', 'work', 'recovery', 'work', 'recovery', 'cooldown'], 'two blocks: kinds')
 eq(u2.map(s => s.block), [undefined, [0, 0, 2, 2], [0, 0, 2, 2], [0, 1, 2, 2], [0, 1, 2, 2], [1, 0, 2, 2], [1, 0, 2, 2], [1, 1, 2, 2], [1, 1, 2, 2], undefined], 'two blocks: block tuples')
 const r2 = applyPlan([seg(2, 600), seg(0.4, 90), seg(0.1, 60), seg(0.4, 90), seg(0.1, 60), seg(0.2, 40), seg(0.1, 60), seg(0.2, 40), seg(0.1, 60), seg(1, 400)], p2)
-eq(labels(r2), ['Warm-up', 'Work · 400 m', 'Recovery · 1′', 'Work · 400 m', 'Recovery · 1′', 'Work · 200 m', 'Recovery · 1′', 'Work · 200 m', 'Recovery · 1′', 'Cool-down'], 'two blocks: labels')
+eq(labels(r2), ['Warm-up', 'Work · 400 m', 'Recovery · 1 min', 'Work · 400 m', 'Recovery · 1 min', 'Work · 200 m', 'Recovery · 1 min', 'Work · 200 m', 'Recovery · 1 min', 'Cool-down'], 'two blocks: labels')
 
 // effort levels: Fast / Steady / Easy against the 8 weeks before the run (history), else the run's own paces
 const H = [...Array(4).fill(300), ...Array(4).fill(345), ...Array(4).fill(390)]  // 5:00 / 5:45 / 6:30, 12 steps

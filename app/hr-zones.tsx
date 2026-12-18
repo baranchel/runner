@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import {
-  Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore } from '../src/store/useProfileStore'
 import { useRunStore } from '../src/store/useRunStore'
 import { effectiveHrMax, parseNum, type ZoneMethod } from '../src/utils/profile'
 import { methodStarts, validStarts, zoneRangeLabel, ZONE_NAMES, type Starts } from '../src/utils/zones'
-import { buttons, colors, fonts, zoneColor } from '../src/utils/tokens'
+import { Check, Group, Row } from '../src/components/ui'
+import { buttons, font, palette, shape, zoneColor } from '../src/utils/tokens'
 
 // RA-9: pick how the 5 HR zones are calculated. Onboarding (after personal info) and Settings (?mode=edit).
 // Nothing is saved until the user confirms in the pop-up.
@@ -80,31 +81,31 @@ export default function HrZones() {
   }
 
   return (
-    <KeyboardAvoidingView style={st.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={st.container} keyboardShouldPersistTaps="handled">
-        <Text style={st.title}>Your heart-rate zones</Text>
-        <Text style={st.body}>Same heart, four ways to split it into 5 zones. Tap one to compare.</Text>
+    <View style={st.screen}>
+      {/* Only the edit use has a header (set in _layout from ?mode=edit); onboarding stays full screen. */}
+      {editing && (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      )}
+      <ScrollView contentContainerStyle={[st.container, editing && st.containerEdit]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        {!editing && <Text style={font.number}>Your heart-rate zones</Text>}
+        <Text style={font.support}>Same heart, four ways to split it into 5 zones. Tap one to compare.</Text>
 
         <View style={st.cols}>
           {METHODS.map(m => (
             <Column key={m.key} s={starts[m.key]} lo={lo} hi={hi} on={m.key === sel} onPress={() => setSel(m.key)} />
           ))}
         </View>
-        <View style={st.labels}>
-          {METHODS.map(m => {
-            const on = m.key === sel
-            return (
-              <TouchableOpacity key={m.key} style={st.labelCell} onPress={() => setSel(m.key)} activeOpacity={0.7}>
-                <View style={[st.radio, on && st.radioOn]} />
-                <Text style={[st.labelText, on && st.labelOn]}>{m.label}</Text>
-                {m.key === 'hrmax' && <Text style={[st.labelSub, on && st.labelOn]}>Default</Text>}
-              </TouchableOpacity>
-            )
-          })}
-        </View>
+        <Group inset={50}>
+          {METHODS.map(m => (
+            <Row key={m.key} label={m.label} selected={m.key === sel} left={<Check on={m.key === sel} />} value={m.key === 'hrmax' ? 'Default' : undefined}
+              onPress={() => setSel(m.key)} />
+          ))}
+        </Group>
 
-        <View style={st.card}>
-          <Text style={st.cardTitle}>{title}</Text>
+        <View style={[shape.card, { gap: 6 }]}>
+          <Text style={font.bodyStrong}>{title}</Text>
           <Text style={st.desc}>{describe(sel, hrMax)}</Text>
 
           {sel === 'hrr' && <BpmField label="Resting heart rate" value={restText} onChange={setRestText} />}
@@ -114,10 +115,10 @@ export default function HrZones() {
             <View>
               <Text style={st.hint}>Set the heart rate (bpm) where each zone starts.</Text>
               <View style={st.chips}>
-                <Text style={st.desc}>Start from:</Text>
+                <Text style={font.support}>Start from:</Text>
                 {METHODS.filter(m => m.key !== 'manual' && starts[m.key]).map(m => (
-                  <TouchableOpacity key={m.key} style={buttons.outline} onPress={() => copyFrom(m.key)} activeOpacity={0.7}>
-                    <Text style={buttons.outlineText}>{m.label}</Text>
+                  <TouchableOpacity key={m.key} style={[buttons.link, st.chip]} onPress={() => copyFrom(m.key)} activeOpacity={0.7}>
+                    <Text style={buttons.linkText}>{m.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -148,34 +149,29 @@ export default function HrZones() {
 
         <TouchableOpacity style={[buttons.primary, st.cta, !current && { opacity: 0.5 }]}
           onPress={() => { Keyboard.dismiss(); setConfirming(true) }} disabled={!current} activeOpacity={0.82}>
-          <Text style={[buttons.primaryText, st.ctaText]}>{cta}</Text>
+          <Text style={buttons.primaryText}>{cta}</Text>
         </TouchableOpacity>
-        {editing && (
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
-            <Text style={st.secondary}>Cancel</Text>
-          </TouchableOpacity>
-        )}
       </ScrollView>
 
       <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(false)}>
         <View style={st.veil}>
           <View style={st.modal}>
-            <Text style={st.cardTitle}>{sel === 'manual' ? 'Use your own zones?' : `Use ${title}?`}</Text>
+            <Text style={font.bodyStrong}>{sel === 'manual' ? 'Use your own zones?' : `Use ${title}?`}</Text>
             <Text style={st.desc}>Your zones will be:</Text>
             {current && <RangeTable s={current} />}
             <Text style={[st.desc, { marginTop: 8 }]}>
               All your past runs will be updated to these zones. You can change this anytime in Settings.
             </Text>
             <TouchableOpacity style={[buttons.primary, st.cta]} onPress={confirm} activeOpacity={0.82}>
-              <Text style={[buttons.primaryText, st.ctaText]}>Yes, use these zones</Text>
+              <Text style={buttons.primaryText}>Yes, use these zones</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setConfirming(false)} activeOpacity={0.7}>
-              <Text style={st.secondary}>Go back</Text>
+            <TouchableOpacity style={[buttons.link, st.back]} onPress={() => setConfirming(false)} activeOpacity={0.7}>
+              <Text style={buttons.linkText}>Go back</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   )
 }
 
@@ -184,7 +180,7 @@ function Column({ s, lo, hi, on, onPress }: { s: Starts | null; lo: number; hi: 
   if (!s) {
     return (
       <TouchableOpacity style={[st.col, st.colEmpty, on ? st.colOn : st.colDim]} onPress={onPress} activeOpacity={0.8}>
-        <Text style={st.colQ}>?</Text>
+        <Text style={font.section}>?</Text>
       </TouchableOpacity>
     )
   }
@@ -215,66 +211,53 @@ function RangeTable({ s }: { s: Starts }) {
 function BpmField({ label, value, onChange }: { label: string; value: string; onChange: (t: string) => void }) {
   return (
     <View style={st.field}>
-      <Text style={st.fieldLabel}>{label}</Text>
+      <Text style={font.support}>{label}</Text>
       <View style={st.inputWrap}>
         <TextInput style={st.inputFlex} value={value} onChangeText={onChange} keyboardType="number-pad"
-          maxLength={3} placeholder="—" placeholderTextColor={colors.textGhost} />
-        <Text style={st.unit}>bpm</Text>
+          maxLength={3} placeholder="—" placeholderTextColor={palette.inkTertiary} />
+        <Text style={font.support}>bpm</Text>
       </View>
     </View>
   )
 }
 
 const st = StyleSheet.create({
-  screen:    { flex: 1, backgroundColor: colors.bgApp },
-  container: { paddingHorizontal: 24, paddingTop: 70, paddingBottom: 40, gap: 12 },
-  title:     { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 25, fontWeight: '600' },
-  body:      { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
+  screen:    shape.screen,
+  container: { ...shape.content, paddingTop: 70, paddingBottom: 40 },
+  containerEdit: { paddingTop: 14 },  // the native header takes the top
 
   cols:      { flexDirection: 'row', gap: 8, height: 180, marginTop: 4 },
   col:       { flex: 1, flexDirection: 'column-reverse', borderRadius: 8, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent' },
-  colOn:     { borderColor: colors.lime },
+  colOn:     { borderColor: palette.runningStrong },
   colDim:    { opacity: 0.55 },
-  colEmpty:  { backgroundColor: colors.bgSurface, borderStyle: 'dashed', borderColor: colors.borderFocus, alignItems: 'center', justifyContent: 'center' },
-  colQ:      { color: colors.textMuted, fontFamily: fonts.body, fontSize: 18 },
-  labels:    { flexDirection: 'row', gap: 8 },
-  labelCell: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
-  radio:     { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: colors.textGhost },
-  radioOn:   { borderWidth: 4, borderColor: colors.lime },
-  labelText: { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 11, fontWeight: '600' },
-  labelSub:  { color: colors.textMuted, fontFamily: fonts.body, fontSize: 10 },
-  labelOn:   { color: colors.lime },
+  colEmpty:  { backgroundColor: palette.card, borderStyle: 'dashed', borderColor: palette.inkQuaternary, alignItems: 'center', justifyContent: 'center' },
 
-  card:      { backgroundColor: colors.bgSurface, borderRadius: 14, borderWidth: 1, borderColor: colors.borderDefault, padding: 14, gap: 6 },
-  cardTitle: { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 15, fontWeight: '600' },
-  desc:      { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 12, lineHeight: 17 },
-  hint:      { backgroundColor: colors.bgApp, borderRadius: 10, padding: 10, color: colors.accent, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, marginVertical: 6 },
-  chips:     { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 },
+  desc:      font.support,
+  hint:      { ...font.support, backgroundColor: palette.fillSoft, borderRadius: 10, padding: 10, color: palette.runningStrong, marginVertical: 6 },
+  chips:     { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 6 },
+  chip:      { minHeight: 44 },
 
-  row:       { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7 },
-  rowDivider:{ borderTopWidth: 1, borderTopColor: colors.borderDefault },
+  row:       { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  rowDivider:{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.separatorStrong },
   sw:        { width: 11, height: 11, borderRadius: 3 },
-  rowText:   { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 13, flex: 1 },
-  range:     { color: colors.textPrimary, fontFamily: fonts.mono, fontSize: 13 },
+  rowText:   { ...font.support, color: palette.ink, flex: 1 },
+  range:     font.body,
   stepper:   { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  stepBtn:   { width: 30, height: 30, borderRadius: 8, backgroundColor: colors.bgApp, alignItems: 'center', justifyContent: 'center' },
-  stepTxt:   { color: colors.accent, fontFamily: fonts.body, fontSize: 18 },
-  stepInput: { width: 48, height: 30, borderRadius: 8, borderWidth: 1, borderColor: colors.accent, color: colors.textPrimary,
-               textAlign: 'center', fontFamily: fonts.mono, fontSize: 13, padding: 0 },
-  inputBad:  { borderColor: colors.danger },
-  end:       { width: 52, textAlign: 'right', color: colors.textMuted, fontFamily: fonts.mono, fontSize: 11 },
-  error:     { color: colors.danger, fontFamily: fonts.body, fontSize: 12, marginTop: 4 },
+  stepBtn:   { width: 44, height: 44, borderRadius: 10, backgroundColor: palette.fillSoft, alignItems: 'center', justifyContent: 'center' },
+  stepTxt:   { ...font.section, color: palette.runningStrong },
+  stepInput: { ...font.body, width: 48, height: 44, borderRadius: 10, borderWidth: 1, borderColor: palette.runningStrong,
+               textAlign: 'center', padding: 0 },
+  inputBad:  { borderColor: palette.danger },
+  end:       { ...font.caption, width: 44, textAlign: 'right' },
+  error:     { ...font.caption, color: palette.danger, marginTop: 4 },
 
   field:     { gap: 4, marginTop: 4 },
-  fieldLabel:{ color: colors.textSecondary, fontFamily: fonts.body, fontSize: 12, fontWeight: '500' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgApp, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 10 },
-  inputFlex: { flex: 1, paddingVertical: 11, paddingHorizontal: 14, color: colors.textPrimary, fontFamily: fonts.body, fontSize: 14 },
-  unit:      { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, paddingHorizontal: 12 },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.fillSoft, borderRadius: 10, paddingRight: 12 },
+  inputFlex: { ...font.body, flex: 1, paddingVertical: 10, paddingHorizontal: 12 },
 
-  cta:       { marginTop: 8, paddingVertical: 15, alignSelf: 'stretch' },
-  ctaText:   { fontSize: 15 },
-  secondary: { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, fontWeight: '600', textAlign: 'center', paddingVertical: 12 },
+  cta:       { marginTop: 8, height: 50, alignSelf: 'stretch' },
+  back:      { minHeight: 44 },
 
-  veil:      { flex: 1, backgroundColor: 'rgba(10,7,20,0.7)', justifyContent: 'center', padding: 24 },
-  modal:     { backgroundColor: colors.bgSurface, borderRadius: 18, borderWidth: 1, borderColor: colors.borderDefault, padding: 18, gap: 4 },
+  veil:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 },
+  modal:     { ...shape.card, gap: 4 },
 })

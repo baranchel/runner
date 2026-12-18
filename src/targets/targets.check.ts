@@ -29,7 +29,7 @@ const month = T({ goal_km: 100 })
 let s = at(month, dec, '2026-12-15')
 eq([s.state, s.value, s.now, s.daysLeft, s.from, s.to], ['running', 68, null, 16, '2026-12-01', '2026-12-31'], 'runs from before the target count, last month does not')
 eq(progressOf(s, 'km'), { big: '68 / 100 km', rest: '32 km to go', pct: 68 }, 'progress')
-eq([eyebrow(s), leftText(s), titleOf(s, 'km'), meaning(s, 'km')], ['DECEMBER TARGET', '16 days left', '100 km a month', 'So far this month: 68 km'], 'card texts')
+eq([eyebrow(s), leftText(s), titleOf(s, 'km'), meaning(s, 'km')], ['December target', '16 days left', '100 km a month', 'So far this month: 68 km'], 'card texts')
 const hit = run('2026-12-24', 32)
 s = at(month, [...dec, hit, run('2026-12-26', 10)], '2026-12-27')
 eq(s.now, { date: '2026-12-24', runId: hit.id, from: '2026-12-01', to: '2026-12-31' }, 'reached by the run that gets there, exactly on the target')
@@ -62,7 +62,7 @@ eq([at(wk, ny, '2027-01-02', 0).value, at(wk, ny, '2027-01-02', 0).now?.date], [
 eq(progressOf(at(wk, ny.slice(0, 2), '2027-01-01'), 'km'), { big: '1 / 3 runs', rest: '2 to go', pct: 33 }, 'runs')
 eq([nameOf(wk, 'km'), nameOf(wk, 'km', '2026-12-28'), leftText(at(wk, ny, '2027-01-03'))], ['3 runs a week', '3 runs in the week of Dec 28', 'Last day'], 'week names')
 const yr = T({ period: 'year', goal_km: 1000 })
-eq([at(yr, dec, '2026-12-15').value, at(yr, dec, '2026-12-15').to, eyebrow(at(yr, dec, '2026-12-15'))], [568, '2026-12-31', '2026 TARGET'], 'year')
+eq([at(yr, dec, '2026-12-15').value, at(yr, dec, '2026-12-15').to, eyebrow(at(yr, dec, '2026-12-15'))], [568, '2026-12-31', '2026 target'], 'year')
 
 // ─── one run ─────────────────────────────────────────────────────────────────
 const far = one({ goal_km: 18 })

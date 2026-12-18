@@ -1,8 +1,11 @@
 // RA-23 New / Edit target: suggestions (new only) fill the form; Save creates or changes the target.
 import { useMemo, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
+import { Icon } from '../../src/components/Icon'
+import { Segmented } from '../../src/components/Segmented'
+import { Group } from '../../src/components/ui'
 import { BEST_KM } from '../../src/healthkit/bests'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
@@ -13,7 +16,7 @@ import { problem, standing, startAfterEdit } from '../../src/targets/targets'
 import { meaning, nameOf } from '../../src/targets/words'
 import { fmtDateFull } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { font, palette, shape } from '../../src/utils/tokens'
 
 const RACES = [['5K', BEST_KM['5']], ['10K', BEST_KM['10']], ['Half', BEST_KM['21']], ['Marathon', BEST_KM['42']]] as const
 
@@ -21,12 +24,17 @@ function Pills<T extends string>({ items, value, onPick }: { items: readonly (re
   return (
     <View style={s.pills}>
       {items.map(([label, v]) => (
-        <TouchableOpacity key={v} style={[s.pill, v === value && s.pillOn]} onPress={() => onPick(v)} accessibilityState={{ selected: v === value }}>
-          <Text style={[s.pillText, v === value && { color: colors.ink }]}>{label}</Text>
+        <TouchableOpacity key={v} style={[s.pill, v === value && s.pillOn]} hitSlop={5} onPress={() => onPick(v)} accessibilityState={{ selected: v === value }}>
+          <Text style={[s.pillText, v === value && { color: palette.onRunning }]}>{label}</Text>
         </TouchableOpacity>
       ))}
     </View>
   )
+}
+
+// Exactly one is always chosen: the native segmented control.
+function Choice<T extends string>({ items, value, onPick }: { items: readonly (readonly [label: string, value: T])[]; value: T; onPick: (v: T) => void }) {
+  return <View style={{ marginBottom: 6 }}><Segmented options={items.map(([label, key]) => ({ key, label }))} value={value} onChange={onPick} /></View>
 }
 
 export default function EditTarget() {
@@ -60,33 +68,38 @@ export default function EditTarget() {
   }
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <View style={s.head}>
-        <Text style={s.title}>{id ? 'Edit target' : 'New target'}</Text>
-        <TouchableOpacity style={buttons.outline} onPress={() => router.back()}><Text style={buttons.outlineText}>Cancel</Text></TouchableOpacity>
-        <TouchableOpacity style={buttons.primary} onPress={save}><Text style={buttons.primaryText}>Save</Text></TouchableOpacity>
-      </View>
+    <ScrollView style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <Stack.Screen options={{ title: id ? 'Edit target' : 'New target' }} />
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button>
+      </Stack.Toolbar>
 
-      {existing && existing.medals.length > 0 && <Text style={s.hint}>You reached this target before. Saving starts a new one; the old one keeps its medals.</Text>}
+      {existing && existing.medals.length > 0 && <Text style={font.caption}>You reached this target before. Saving starts a new one; the old one keeps its medals.</Text>}
 
-      {ideas.length > 0 && <Text style={s.label}>Suggested for you</Text>}
-      {ideas.map(x => (
-        <TouchableOpacity key={nameOf(x.goal, u)} style={s.idea} activeOpacity={0.8} onPress={() => setF(toForm(x.goal, u))}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.ideaName}>{nameOf(x.goal, u)}</Text>
-            <Text style={s.hint}>{x.why}</Text>
-          </View>
-          <Text style={s.plus}>+</Text>
-        </TouchableOpacity>
-      ))}
+      {ideas.length > 0 && (
+        <Group title="Suggested for you">
+          {ideas.map(x => (
+            <TouchableOpacity key={nameOf(x.goal, u)} style={s.idea} activeOpacity={0.8} onPress={() => setF(toForm(x.goal, u))}>
+              <View style={{ flex: 1 }}>
+                <Text style={font.bodyStrong}>{nameOf(x.goal, u)}</Text>
+                <Text style={font.caption}>{x.why}</Text>
+              </View>
+              <Icon name="plus" size={17} color={palette.runningStrong} weight="semibold" />
+            </TouchableOpacity>
+          ))}
+        </Group>
+      )}
 
       <Text style={s.label}>{ideas.length ? 'Or build your own' : 'Kind'}</Text>
-      <Pills items={[['Distance', 'km'], ['Runs', 'runs'], ['One run', 'run']] as const} value={f.kind} onPick={kind => put({ kind })} />
+      <Choice items={[['Distance', 'km'], ['Runs', 'runs'], ['One run', 'run']] as const} value={f.kind} onPick={kind => put({ kind })} />
 
       {f.kind === 'runs' ? (
         <>
           <Text style={s.label}>Number of runs</Text>
-          <TextInput style={s.input} value={f.runs} onChangeText={runs => put({ runs })} keyboardType="number-pad" placeholder="4" placeholderTextColor={colors.textGhost} />
+          <TextInput style={s.input} value={f.runs} onChangeText={runs => put({ runs })} keyboardType="number-pad" placeholder="4" placeholderTextColor={palette.inkTertiary} />
         </>
       ) : (
         <>
@@ -95,9 +108,9 @@ export default function EditTarget() {
             <Pills items={RACES.map(([label]) => [label, label] as const)} value={RACES.find(([, km]) => f.exact?.km === km && f.exact.text === f.dist)?.[0] ?? null}
               onPick={label => put(distField(RACES.find(r => r[0] === label)![1], u))} />
           )}
-          <View style={s.input}>
+          <View style={s.inputRow}>
             <TextInput style={s.field} value={f.dist} onChangeText={dist => put({ dist })} keyboardType="decimal-pad"
-              placeholder={f.kind === 'run' ? '18' : '100'} placeholderTextColor={colors.textGhost} />
+              placeholder={f.kind === 'run' ? '18' : '100'} placeholderTextColor={palette.inkTertiary} />
             <Text style={s.unit}>{u}</Text>
           </View>
         </>
@@ -107,56 +120,49 @@ export default function EditTarget() {
         <>
           <Text style={s.label}>Time (optional with a distance)</Text>
           <TextInput style={s.input} value={f.time} onChangeText={time => put({ time })} keyboardType="numbers-and-punctuation"
-            placeholder="25:00, or 90 for minutes" placeholderTextColor={colors.textGhost} />
+            placeholder="25:00, or 90 for minutes" placeholderTextColor={palette.inkTertiary} />
           <Text style={s.label}>By (optional)</Text>
-          <View style={s.input}>
-            <TouchableOpacity style={{ flex: 1 }} onPress={() => { if (!f.due) put({ due: today }); setShowDate(v => !v) }}>
-              <Text style={[s.value, !f.due && { color: colors.textGhost }]}>{f.due ? fmtDateFull(f.due) : 'No date'}</Text>
+          <View style={s.inputRow}>
+            <TouchableOpacity style={s.date} onPress={() => { if (!f.due) put({ due: today }); setShowDate(v => !v) }}>
+              <Text style={[font.body, !f.due && { color: palette.inkTertiary }]}>{f.due ? fmtDateFull(f.due) : 'No date'}</Text>
             </TouchableOpacity>
             {f.due && (
-              <TouchableOpacity hitSlop={10} onPress={() => { put({ due: null }); setShowDate(false) }} accessibilityLabel="Remove the date">
-                <Text style={s.unit}>✕</Text>
+              <TouchableOpacity hitSlop={16} onPress={() => { put({ due: null }); setShowDate(false) }} accessibilityLabel="Remove the date">
+                <Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" />
               </TouchableOpacity>
             )}
           </View>
           {showDate && f.due && (
-            <DateTimePicker mode="date" display="spinner" themeVariant="dark" minimumDate={new Date()}
+            <DateTimePicker mode="date" display="inline" themeVariant="light" accentColor={palette.running} minimumDate={new Date()}
               value={new Date(`${f.due < today ? today : f.due}T12:00:00`)} onChange={(_, d) => { if (d) put({ due: isoDate(d) }) }} />
           )}
         </>
       ) : (
         <>
           <Text style={s.label}>Period</Text>
-          <Pills items={[['Week', 'week'], ['Month', 'month'], ['Year', 'year']] as const} value={f.period} onPick={period => put({ period })} />
+          <Choice items={[['Week', 'week'], ['Month', 'month'], ['Year', 'year']] as const} value={f.period} onPick={period => put({ period })} />
           <Text style={s.label}>How often</Text>
-          <Pills items={[[`Once, this ${f.period}`, 'once'], [`Repeat every ${f.period}`, 'repeat']] as const} value={f.repeats ? 'repeat' : 'once'}
+          <Choice items={[[`Once, this ${f.period}`, 'once'], [`Repeat every ${f.period}`, 'repeat']] as const} value={f.repeats ? 'repeat' : 'once'}
             onPick={v => put({ repeats: v === 'repeat' })} />
         </>
       )}
 
-      {!!line && <Text style={[s.hint, { marginTop: 16 }]}>{line}</Text>}
+      {!!line && <Text style={[font.support, { marginTop: 16 }]}>{line}</Text>}
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  screen:   { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 60 },
-  head:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  title:    { flex: 1, fontFamily: fonts.body, fontSize: 22, fontWeight: '700', color: colors.textPrimary },
-  label:    { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted, marginTop: 16, marginBottom: 6, marginLeft: 4 },
-  hint:     { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
-  idea:     { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault,
-              borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 8 },
-  ideaName: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  plus:     { fontSize: 20, color: colors.lime },
+  content:  { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 60 },
+  label:    { ...font.caption, marginTop: 16, marginBottom: 6, marginLeft: 4 },
+  idea:     { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 10, paddingHorizontal: 16 },
   pills:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
-  pill:     { borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
-  pillOn:   { backgroundColor: colors.accent, borderColor: colors.accent },
-  pillText: { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-  input:    { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.borderStrong,
-              borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontFamily: fonts.mono, fontSize: 15, color: colors.textPrimary },
-  field:    { flex: 1, minHeight: 42, fontFamily: fonts.mono, fontSize: 15, color: colors.textPrimary },
-  value:    { fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
-  unit:     { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
+  pill:     { backgroundColor: palette.fill, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
+  pillOn:   { backgroundColor: palette.runningStrong },
+  pillText: { ...font.support, fontWeight: '600', color: palette.ink },
+  input:    { ...shape.field, minHeight: 44 },
+  inputRow: { ...shape.field, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingVertical: 0 },
+  field:    { ...font.body, flex: 1, minHeight: 42 },
+  date:     { flex: 1, minHeight: 44, justifyContent: 'center' },
+  unit:     { ...font.body, color: palette.inkSecondary },
 })

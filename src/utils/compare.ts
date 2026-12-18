@@ -1,7 +1,7 @@
 import type { Run } from '../types'
-import { fmtDate, fmtDistance, fmtMMSS, fmtPace, fmtTemp } from './format'
-import { computePrimaryZone, type Starts } from './zones'
-import { distIn, type DistUnit, type TempUnit } from './units'
+import { fmtDate, fmtDistance, fmtMMSS, fmtPace, fmtTemp } from './format.ts'
+import { computePrimaryZone, type Starts } from './zones.ts'
+import { distIn, type DistUnit, type TempUnit } from './units.ts'
 
 export type Better = 'higher' | 'lower' | 'none'
 
@@ -17,13 +17,13 @@ export interface CompareMetric {
 export const COMPARE_METRICS: CompareMetric[] = [
   { label: 'Distance',     get: r => r.distanceKm,                                  fmt: (v, u) => fmtDistance(v, u.dist), better: 'higher' },
   { label: 'Time',         get: r => r.timeSec,                                     fmt: v => fmtMMSS(v),                better: 'lower' },
-  { label: 'Avg Pace',     get: r => (r.distanceKm > 0 ? r.timeSec / r.distanceKm : null), fmt: (v, u) => fmtPace(v, u.dist), better: 'lower' },
+  { label: 'Avg pace',     get: r => (r.distanceKm > 0 ? r.timeSec / r.distanceKm : null), fmt: (v, u) => fmtPace(v, u.dist), better: 'lower' },
   { label: 'Avg HR',       get: r => r.avgHr,                                       fmt: v => `${Math.round(v)} bpm`,    better: 'lower' },
   { label: 'Max HR',       get: r => r.maxHr,                                       fmt: v => `${Math.round(v)} bpm`,    better: 'lower' },
   { label: 'Elevation',    get: r => r.elevGain,                                    fmt: v => `${Math.round(v)} m`,      better: 'higher' },
   { label: 'Cadence',      get: r => r.cadence,                                     fmt: v => `${Math.round(v)} spm`,    better: 'higher' },
   { label: 'Calories',     get: r => r.calories,                                    fmt: v => `${Math.round(v)} kcal`,               better: 'none' },
-  { label: 'Primary Zone', get: (r, s) => computePrimaryZone(r.hrHist, s)?.zone ?? null, fmt: v => `Zone ${v}`,               better: 'none' },
+  { label: 'Primary zone', get: (r, s) => computePrimaryZone(r.hrHist, s)?.zone ?? null, fmt: v => `Zone ${v}`,               better: 'none' },
   { label: 'Weather',      get: r => r.weather?.tempC ?? null,                      fmt: (v, u) => fmtTemp(v, u.temp),    better: 'none' },
 ]
 
@@ -41,9 +41,9 @@ export const paceOf = (r: Run) => r.timeSec / r.distanceKm
 
 // "same" only when the displayed distances match; within 10% is just "similar"
 export function distanceLabel(a: Run, b: Run): string {
-  if (Math.round(a.distanceKm * 10) === Math.round(b.distanceKm * 10)) return 'SAME DISTANCE · A FAIR COMPARISON'
-  if (Math.abs(a.distanceKm - b.distanceKm) / Math.max(a.distanceKm, b.distanceKm) <= 0.1) return 'SIMILAR DISTANCE'
-  return 'DIFFERENT DISTANCES'
+  if (Math.round(a.distanceKm * 10) === Math.round(b.distanceKm * 10)) return 'Same distance, a fair comparison'
+  if (Math.abs(a.distanceKm - b.distanceKm) / Math.max(a.distanceKm, b.distanceKm) <= 0.1) return 'Similar distance'
+  return 'Different distances'
 }
 
 // Fact only, no verdict (compare spec): how A's average pace differs from B's

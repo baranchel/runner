@@ -12,7 +12,7 @@ import { useTypeMap } from '../store/useRunTypeStore'
 import { useShoeStore } from '../store/useShoeStore'
 import { useEffectiveSubTypes } from '../subtypes/useSubTypes'
 import type { Run, RunType, SubType } from '../types'
-import { buttons, colors, fonts } from '../utils/tokens'
+import { buttons, font, palette } from '../utils/tokens'
 import type { Starts } from '../utils/zones'
 
 export interface RunSource {
@@ -68,14 +68,14 @@ export function Gone({ text }: { text: string }) {
   return (
     <View style={s.gone}>
       <Text style={s.goneText}>{text}</Text>
-      <TouchableOpacity style={buttons.outline} onPress={() => router.back()} activeOpacity={0.8}>
-        <Text style={buttons.outlineText}>Back</Text>
+      <TouchableOpacity style={buttons.link} onPress={() => router.back()} activeOpacity={0.8}>
+        <Text style={buttons.linkText}>Back</Text>
       </TouchableOpacity>
     </View>
   )
 }
 
 const s = StyleSheet.create({
-  gone:     { flex: 1, backgroundColor: colors.bgApp, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
-  goneText: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+  gone:     { flex: 1, backgroundColor: palette.page, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
+  goneText: { ...font.support, textAlign: 'center' },
 })

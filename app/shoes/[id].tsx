@@ -1,8 +1,7 @@
 // RA-8 shoe page: meter, stats, default for which types, Edit.
 import { useEffect } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { ShoeCard } from '../../src/components/ShoeCard'
 import { shoeStats } from '../../src/shoes/shoes'
 import { useUnits } from '../../src/store/useProfileStore'
@@ -10,12 +9,11 @@ import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate, fmtPace } from '../../src/utils/format'
-import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { font, shape } from '../../src/utils/tokens'
 import { distIn } from '../../src/utils/units'
 
 export default function ShoePage() {
   const router = useRouter()
-  const insets = useSafeAreaInsets()
   const { id } = useLocalSearchParams<{ id: string }>()
   const shoe = useShoeStore(s => s.shoes.find(x => x.id === id))
   const runs = useRunStore(s => s.runs)
@@ -31,14 +29,10 @@ export default function ShoePage() {
   )
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: insets.top + 12 }]}>
-      <View style={s.head}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={10}><Text style={s.back}>‹ Back</Text></TouchableOpacity>
-        <View style={{ flex: 1 }} />
-        <TouchableOpacity style={buttons.outline} onPress={() => router.push({ pathname: '/shoes/edit', params: { id: shoe.id } })}>
-          <Text style={buttons.outlineText}>Edit</Text>
-        </TouchableOpacity>
-      </View>
+    <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button onPress={() => router.push({ pathname: '/shoes/edit', params: { id: shoe.id } })}>Edit</Stack.Toolbar.Button>
+      </Stack.Toolbar>
       <ShoeCard shoe={shoe} dist={st.distanceKm} defaults={defaults} />
       <View style={s.grid}>
         {stat('Total distance', `${Math.round(distIn(st.distanceKm, units.dist))} ${units.dist}`)}
@@ -53,13 +47,11 @@ export default function ShoePage() {
 }
 
 const s = StyleSheet.create({
-  screen:    { flex: 1, backgroundColor: colors.bgApp },
-  content:   { paddingHorizontal: 18, paddingBottom: 40, gap: 12 },
-  head:      { flexDirection: 'row', alignItems: 'center' },
-  back:      { fontFamily: fonts.body, fontSize: 15, color: colors.textSecondary },
-  grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  stat:      { width: '48%', backgroundColor: colors.bgSurface, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: colors.borderDefault },
-  statLabel: { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted },
-  statValue: { fontFamily: fonts.mono, fontSize: 18, color: colors.textPrimary, marginTop: 4 },
-  note:      { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost },
+  screen:    shape.screen,
+  content:   shape.content,
+  grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  stat:      { ...shape.card, flexGrow: 1, flexBasis: '45%' },
+  statLabel: font.caption,
+  statValue: { ...font.stat, marginTop: 4 },
+  note:      font.caption,
 })
