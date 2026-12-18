@@ -1,4 +1,4 @@
-// Insight ranking (RA-45): linked cards, hero, groups, lime outlines. Pure — tested in rules.check.ts.
+// Insight ranking (RA-45): linked cards, hero, groups, group leaders. Pure — tested in rules.check.ts.
 import type { BaseKey, Direction, Finding, InsightKey } from './rules.ts'
 
 const prefix = (p: string, v: Record<string, string>) => Object.fromEntries(Object.entries(v).map(([k, x]) => [`${p}.${k}`, x]))
@@ -24,10 +24,10 @@ export function link(fs: Finding[]): Finding[] {
 }
 
 export interface Feed {
-  hero: Finding | null      // full lime card
+  hero: Finding | null      // the first, biggest card
   running: Finding[]        // after the hero, by score
   health: Finding[]
-  accent: InsightKey[]      // lime outline: the first card of each group, when notable (score ≥ 1)
+  accent: InsightKey[]      // the first card of each group, when notable (score ≥ 1)
 }
 
 const byRank = (a: Finding, b: Finding) => Number(b.boost) - Number(a.boost) || b.score - a.score

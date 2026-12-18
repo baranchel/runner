@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import { largeHeader, pageHeader, solidHeader } from '../src/components/headers'
-import { colors } from '../src/utils/tokens'
+import { palette } from '../src/utils/tokens'
 import { useAuthStore } from '../src/store/useAuthStore'
 
 SplashScreen.preventAutoHideAsync()
@@ -21,11 +21,11 @@ const navTheme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    background: colors.bgApp,
-    card: colors.bgSurface,
-    primary: colors.accent,
-    text: colors.textPrimary,
-    border: colors.borderSubtle,
+    background: palette.page,
+    card: palette.card,
+    primary: palette.runningStrong,
+    text: palette.ink,
+    border: palette.separator,
   },
 }
 
@@ -41,11 +41,11 @@ export default function RootLayout() {
   const loading = useAuthStore(s => s.loading)
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bgApp }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: palette.page }}>
       <StatusBar style="dark" />
       <SplashGate />
       <ThemeProvider value={navTheme}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgApp } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.page } }}>
         {/* Always reachable. index redirects by session; it is also where guards fall back to. */}
         <Stack.Screen name="index" />
         <Stack.Screen name="auth-callback" />

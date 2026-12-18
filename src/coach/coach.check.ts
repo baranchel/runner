@@ -19,7 +19,7 @@ eq(traineeList(all, '@dana').map(t => t.id), ['dana_k'], 'username with @')
 eq(matches(all[0], '  '), true, 'empty search keeps everyone')
 eq(traineeList(all, 'x').length, 0, 'no match')
 
-// lime dots
+// new-run dots
 eq([hasNew(null, undefined), hasNew('2026-06-01', undefined), hasNew('2026-06-01', '2026-06-01'), hasNew('2026-06-02', '2026-06-01')],
   [false, true, false, true], 'trainee row')
 const at = (startedAt: string | null, date: string) => ({ startedAt, date })

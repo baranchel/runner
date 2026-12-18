@@ -1,5 +1,5 @@
 // RA-49 coaching in memory only: trainees' runs never reach the runs tables, so they can't touch the coach's own
-// totals, badges or targets. Only `seen` (newest run start shown per trainee) is kept on this phone, for the lime dots.
+// totals, badges or targets. Only `seen` (newest run start shown per trainee) is kept on this phone, for the new-run dots.
 import { create } from 'zustand'
 import { coachHome, traineeData } from '../api/coach'
 import { fromServer, weekFrom, type CoachHome, type TraineeSet } from '../coach/coach'

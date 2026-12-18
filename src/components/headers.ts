@@ -1,7 +1,7 @@
 // Native navigation bar options, shared by the root stack and the tab stacks. Spec 2026-12-18 §4a.
 // iOS 26+ draws Liquid Glass by itself; older versions need a blur behind a transparent bar.
 import { isLiquidGlassAvailable } from 'expo-glass-effect'
-import { colors, palette } from '../utils/tokens'
+import { palette } from '../utils/tokens'
 
 const base = {
   headerShown: true,
@@ -9,7 +9,7 @@ const base = {
   headerTitleStyle: { color: palette.ink },
   headerShadowVisible: false,
   headerBackButtonDisplayMode: 'minimal',
-  contentStyle: { backgroundColor: colors.bgApp },
+  contentStyle: { backgroundColor: palette.page },
 } as const
 
 const seeThrough = {
@@ -29,4 +29,4 @@ export const largeHeader = {
 } as const
 
 /** Opaque bar: tabs with a switch, and screens with something fixed under the bar. Content starts below it. */
-export const solidHeader = { ...base, headerTransparent: false, headerStyle: { backgroundColor: colors.bgApp } } as const
+export const solidHeader = { ...base, headerTransparent: false, headerStyle: { backgroundColor: palette.page } } as const
