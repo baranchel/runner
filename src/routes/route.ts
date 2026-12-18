@@ -1,0 +1,64 @@
+// The GPS route of a run: simplified points and how they sit on a map picture. Pure.
+// Check: node src/routes/route.check.ts. Routes live on this phone only: they can show where the user lives.
+
+/** Web Mercator (what Apple Maps draws in), as whole units of 1 / WORLD of the map's width: about 0.6 m. */
+export type Pt = [x: number, y: number]
+export const WORLD = 2 ** 26
+export interface Rect { x: number; y: number; w: number; h: number }   // shares of the world map, 0..1
+
+export function project(lat: number, lon: number): Pt {
+  const s = Math.sin(lat * Math.PI / 180)
+  return [Math.round((lon / 360 + 0.5) * WORLD), Math.round((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * WORLD)]
+}
+
+type Location = { latitude: number; longitude: number; horizontalAccuracy: number; date: Date }
+const MAX_ERROR_M = 50
+
+/** All route parts of one workout → the line to keep, or null when there is nothing to draw. */
+export function toRoute(parts: readonly { locations: readonly Location[] }[]): Pt[] | null {
+  const pts = parts.flatMap(p => p.locations)
+    .filter(l => l.horizontalAccuracy >= 0 && l.horizontalAccuracy <= MAX_ERROR_M)   // negative = invalid fix
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .map(l => project(l.latitude, l.longitude))
+  if (pts.length < 2) return null
+  const b = bounds(pts), size = Math.max(b.x1 - b.x0, b.y1 - b.y0)
+  return size > 0 ? simplify(pts, size / 400) : null   // under 1 pt at full screen width
+}
+
+function bounds(pts: readonly Pt[]) {
+  let [x0, y0] = pts[0], [x1, y1] = pts[0]
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+  return { x0, y0, x1, y1 }
+}
+
+/** Douglas-Peucker with a stack: drops points closer than `tol` to the line between their neighbours. */
+export function simplify(pts: readonly Pt[], tol: number): Pt[] {
+  const keep = new Set([0, pts.length - 1]), stack: [number, number][] = [[0, pts.length - 1]]
+  while (stack.length) {
+    const [a, b] = stack.pop()!
+    let far = tol, at = -1
+    for (let i = a + 1; i < b; i++) { const d = distance(pts[i], pts[a], pts[b]); if (d > far) { far = d; at = i } }
+    if (at > 0) { keep.add(at); stack.push([a, at], [at, b]) }
+  }
+  return pts.filter((_, i) => keep.has(i))
+}
+
+/** Point to segment. */
+function distance([px, py]: Pt, [ax, ay]: Pt, [bx, by]: Pt): number {
+  const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy
+  const t = len ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / len)) : 0
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy)
+}
+
+const MIN_SIZE = 400 / 40_075_017 * WORLD   // a run on a track still shows some streets around it
+
+/** The piece of map that fits the route into width × height with `pad` points around it, and the line in those points. */
+export function frame(pts: readonly Pt[], width: number, height: number, pad: number): { rect: Rect; d: string } {
+  const b = bounds(pts)
+  const perPt = Math.max((b.x1 - b.x0) / (width - 2 * pad), (b.y1 - b.y0) / (height - 2 * pad), MIN_SIZE / Math.min(width, height))
+  const left = (b.x0 + b.x1) / 2 - width / 2 * perPt, top = (b.y0 + b.y1) / 2 - height / 2 * perPt
+  return {
+    rect: { x: left / WORLD, y: top / WORLD, w: width * perPt / WORLD, h: height * perPt / WORLD },
+    d: 'M' + pts.map(([x, y]) => `${((x - left) / perPt).toFixed(1)} ${((y - top) / perPt).toFixed(1)}`).join('L'),
+  }
+}

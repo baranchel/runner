@@ -5,6 +5,8 @@ import { JSON_COLS, filterPulled, type RunRow } from './merge'
 import type { ProfileRow } from '../utils/profile'
 import type { ShoeRow } from '../shoes/shoes'
 import type { TargetRow } from '../targets/targets'
+import { clearPictures } from '../routes/picture'
+import type { Pt } from '../routes/route'
 
 export type Table = 'runs' | 'run_types' | 'profiles' | 'shoes' | 'targets'
 export interface RunTypeRow { id: string; name: string; hue: number; deleted: number; default_shoe_id: string | null }
@@ -135,6 +137,20 @@ export function applyPulled(tbl: Table, rows: Record<string, unknown>[]) {
   })
 }
 
+// ─── Routes (this phone only: never queued, never uploaded) ──────────────────
+
+export function readRoute(runId: string): Pt[] | null {
+  const p = db.getFirstSync<{ points: string }>('SELECT points FROM routes WHERE run_id = ?', [runId])?.points
+  return p ? JSON.parse(p) : null
+}
+export const writeRoute = (runId: string, pts: Pt[] | null) =>
+  db.runSync('INSERT OR REPLACE INTO routes (run_id, points) VALUES (?, ?)', [runId, pts ? JSON.stringify(pts) : ''])
+/** Runs already looked up, and whether any had a route. */
+export function routeState(): { done: Set<string>; any: boolean } {
+  const rows = db.getAllSync<{ run_id: string; has: number }>("SELECT run_id, points <> '' AS has FROM routes")
+  return { done: new Set(rows.map(r => r.run_id)), any: rows.some(r => r.has === 1) }
+}
+
 // ─── Outbox ──────────────────────────────────────────────────────────────────
 
 /** Ops still to send, oldest first. Failed ops (rejected by the server) are kept but skipped. */
@@ -159,5 +175,6 @@ export const getEpoch = () => epoch
 /** Log out: the next user of this phone must see nothing of this one. */
 export function clearAll() {
   epoch++
-  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM pending_ops; DELETE FROM sync_state;')
+  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM routes; DELETE FROM pending_ops; DELETE FROM sync_state;')
+  clearPictures()
 }
