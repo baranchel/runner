@@ -14,6 +14,23 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ## Next session: start here (updated 2026-12-18)
 
+### START HERE: where the last session stopped (2026-12-18)
+
+- **Branch:** `feature/design-refresh`, everything committed and pushed. **Not merged, no PR yet.** `main` has Friends (RA-48) and Coach (RA-49, PR 47).
+- **On the phone:** build **1.3.0** (preview) plus the latest `eas update` on branch `preview`. The update holds the same app code as this branch. Friends' phones with 1.3.0 get it too.
+- **Last work in that session (all JS, published):**
+  - Tables (Splits, Structure, Target pace, Compare): number columns and headers centred, names left; a step's planned amount on a second grey line (`StepLabel`, `stepLines()`).
+  - **Unit rule (Bar):** step amounts in tables = whole words ("800 meters", "3:30 minutes", "45 seconds", `amountWords()`); sub-types, filter buttons and everything else = m, km, min, sec; "m" is never minutes. One unit per time: seconds under a minute, else minutes ("1:30 min"). In `FRONTEND_SPEC.md`.
+  - Sub-types show one row per block and are not cut (`labelRows()`); only the filter chips above All runs stay on one line.
+- **Checks:** `npx tsc --noEmit` and all `*.check.ts` pass. Bar saw the tables and units on his phone ("looks better"). One row per block came after that; he hasn't reported on it.
+- **Next steps, in this order:**
+  1. Ask Bar how the phone checks went (the "Phone check" lines below; the "not on a device yet" notes there are older than build 1.3.0). Run cards with several blocks are taller now.
+  2. Fix what he finds. JS only: `eas update --branch preview --environment preview --message "…"`.
+  3. When he is happy: write this task as merged here, commit, push, then the PR description (last step, Bar merges right after it). It isn't written yet.
+  4. After the merge: live map on the run screen (below), on its own branch.
+- **Waiting for Bar's decision:** the same person listed twice as coach / trainee and friend ("Open bug" under Open tasks). Proposed: one row per person with both roles, and a trainee's runs only under Trainees.
+- **Small left-over:** Edit run still says "Time must be m:ss or h:mm:ss" (`app/run/[id].tsx`); the sub-type editor says min:sec.
+
 ### Current task: design refresh (RA-4) — `feature/design-refresh`
 
 Spec `docs/superpowers/specs/2026-12-18-design-refresh-design.md` (approved), Phase 1 plan `docs/superpowers/plans/2026-12-18-design-refresh-foundation.md`. Mockups were shown in the session (inline), none saved.
@@ -45,7 +62,7 @@ Starts after the design refresh is merged. Suggested branch: `feature/live-map` 
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 
-`main` has everything up to RA-48 Friends, first version (merged 2026-12-18). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to RA-49 Coach, first version (merged 2026-12-18). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
@@ -56,14 +73,16 @@ Starts after the design refresh is merged. Suggested branch: `feature/live-map` 
 | **RA-7 Light / Dark theme** | All StyleSheets use static dark tokens → theme refactor; light palette needs Figma first | High |
 | **RA-33 Release** | TestFlight + external testers, App Store listing, Resend + own domain, privacy policy + labels, Sentry, clean-device pass; TestFlight steps in "Done: Preview build" below | High |
 | **RA-12 Linked apps** (Strava, Garmin…) | OAuth per service, backend for token secrets, cross-source import + dedupe | Very high |
-| **RA-48 Friends & Coaches, the rest** (first version: see below; **coach requests + trainee view (RA-49 part) in progress on `feature/coach`**, not committed) | Coach code typed by the trainee (RA-50, on hold), comments (need Apple's report / block rules, RA-52), compare with a friend (RA-53), coach sets goals (RA-54, builds on RA-23 targets), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
+| **RA-48 Friends & Coaches, the rest** (first versions of friends and coach are merged, see below) | Coach code typed by the trainee (RA-50, on hold), comments (need Apple's report / block rules, RA-52), compare with a friend (RA-53), coach sets goals (RA-54, builds on RA-23 targets), groups (RA-55). Run data only, never health metrics (Bar, 2026-12-13, see RA-51) | Very high |
 | **Phase 3** | Android (Health Connect) + GPS route map | Very high |
+
+**Open bug: the same person twice when they are both a coach / trainee and a friend** (Bar, 2026-12-18; not fixed, no ticket). The two links are separate tables (`coachings`, `friendships`), and nothing merges them. Seen in the code: `app/friends/index.tsx` lists them under Your coach and again under Your friends; a trainee who is also a friend shows under Trainees, under Your friends, and their runs also come in the Friends feed (`private.friend_runs` doesn't look at `coachings`, though the coach spec keeps trainees' runs out of that feed). Being both must stay possible: it is the only way for a trainee to see the coach's runs. To decide with Bar: one row per person with both roles, and whether a trainee-friend's runs leave the Friends feed.
 
 Small, no ticket: "Not now" users aren't re-prompted for new Health types (Low); shoes follow-ups listed below (Low); Search chip counts ignore the type filter (Low).
 
 Jira statuses synced 2026-12-13 (Bar approved): RA-1, 3, 15, 16, 18, 21, 22, 25, 36, 42, 43, 45 → Done; RA-19, 30, 32 → Done with a "merged / dropped" comment (the workflow has no Won't Do). RA-21's zone rename is the only left-over (no ticket). Drafts still waiting: RA-17 rewrite, RA-45 rewrite, RA-40 update. Some older sections below say "not committed / not device-tested" though their PRs were merged since — confirm with Bar before trusting them.
 
-### Current task: RA-49 Coach — `feature/coach`
+### Done: RA-49 Coach — `feature/coach` (merged 2026-12-18, PR 47)
 
 Spec `docs/superpowers/specs/2026-12-18-coach-design.md` (see "Changes while planning", points 1–10), plan `docs/superpowers/plans/2026-12-18-coach.md`, design in `architecture.md` → Coach.
 - **Decisions (Bar, 2026-12-18):** the coach sends the request, the user approves or declines (like a friend request); no coach code for now, who may coach is Bar's open question (anyone can coach meanwhile); a Trainees side on the Runs tab (Mine | Friends | Trainees) for up to ~100 trainees; trainees' runs stay out of the Friends feed; a trainee page with Last 30 days, This week, 8-week bars and the runs; a new coach sees all past runs (from `runs_from`); a trainee's run = the user's own run screen, read-only.

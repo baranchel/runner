@@ -32,6 +32,8 @@ What the app looks like. Values live in `src/utils/tokens.ts`; the reasons are i
 | `gold`, `goldFill`, `goldText` | `#C99A06`, `#FBF0CC`, `#9A7400` | Only earned badges and podiums |
 
 - **Run data** (`runColors`): heart rate line `#d74f49`, elevation `#3bac68`, warning `#dc6600`. The pace chart is blue (constants in `Chart.tsx`); its average line and number are ink.
+- **Tables:** number columns and their headers are centred, names and row numbers left-aligned. A step's planned amount is a grey caption line under its name.
+- **Units (Bar, 2026-12-18):** a step's planned amount in a table writes the whole word ("800 meters", "3:30 minutes", "45 seconds"); sub-types and filter buttons write m, km, min, sec ("5 × 1 km / 2:30 min"). A sub-type shows one row per block and is never cut; only the small filter chips on All runs keep it on one line. One unit per time: seconds under a minute, else minutes. Everywhere else the short units, never "m" for minutes: "1 h 5 min", "8 sec/km", "min:sec".
 - **Coloured numbers in tables** (`runText`): pace and warnings `#AD5000`, heart rate `#C93A34`; distance and time are ink.
 - **Zones** (`ZONE_COLORS`, Z1 to Z5): `#e8c200` `#e89a00` `#e06f00` `#dc4a28` `#d21f1f`. Only fills, never text.
 - **Run types** (`runTypeColor(hue)`): `oklch(0.66 0.17 hue)`, computed. Race 20, Tempo 70, Hills 120, Easy 170, Long 220, Fartlek 270, Interval 320. Only dots, fills and tints; the type name is ink.
