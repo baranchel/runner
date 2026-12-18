@@ -53,7 +53,7 @@ export default function LoginScreen() {
 
         {/* Logo */}
         <View style={s.logoBlock}>
-          <Image source={require('../assets/runner.png')} style={s.iconImg} tintColor={palette.running} resizeMode="contain" />
+          <Image source={require('../assets/icon.png')} style={s.iconImg} />
           <Text style={s.wordmark}>Soleprint</Text>
           <Text style={s.tagline}>Every run matters.</Text>
         </View>
@@ -149,7 +149,7 @@ const s = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 60 },
 
   logoBlock: { alignItems: 'center', marginBottom: 48, gap: 8 },
-  iconImg:   { width: 90, height: 90, marginBottom: 4 },
+  iconImg:   { width: 96, height: 96, borderRadius: 22, marginBottom: 4 },
   wordmark:  { ...font.number, fontWeight: '800', letterSpacing: 4 },
   tagline:   font.caption,
 

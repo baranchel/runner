@@ -2,6 +2,7 @@
 import { useCallback, useState } from 'react'
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
+import { expo } from '../../../app.json'
 import { signOut, deleteAccount } from '../../../src/api/auth'
 import { clearAll, pendingCount } from '../../../src/db/queries'
 import { syncNow } from '../../../src/db/sync'
@@ -9,6 +10,8 @@ import { needsHealthPrompt } from '../../../src/healthkit/permissions'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
 import { Chevron, Group, Row } from '../../../src/components/ui'
 import { buttons, font, groupColors, palette, shape } from '../../../src/utils/tokens'
+
+const { version } = expo
 
 export default function More() {
   const router = useRouter()
@@ -119,6 +122,12 @@ export default function More() {
       )}
 
       {error && <Text style={s.error}>{error}</Text>}
+
+      <View style={s.about} accessible accessibilityLabel={`Soleprint, version ${version}`}>
+        <Image source={require('../../../assets/icon.png')} style={s.aboutIcon} />
+        <Text style={[font.support, { fontWeight: '600', color: palette.ink }]}>Soleprint</Text>
+        <Text style={font.caption}>Version {version}</Text>
+      </View>
     </ScrollView>
   )
 }
@@ -131,6 +140,9 @@ const s = StyleSheet.create({
   avatar:         { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center' },
   avatarText:     { ...font.bodyStrong, fontSize: 20 },
   logo:           { width: 29, height: 29, borderRadius: 7 },
+
+  about:         { alignItems: 'center', gap: 4, marginTop: 12 },
+  aboutIcon:     { width: 56, height: 56, borderRadius: 13, marginBottom: 4 },
 
   dangerBox:     { ...shape.card, gap: 10 },
   input:         shape.fieldInCard,

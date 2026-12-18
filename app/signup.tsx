@@ -102,7 +102,7 @@ export default function SignupScreen() {
 
         {/* Logo */}
         <View style={s.logoBlock}>
-          <Image source={require('../assets/runner.png')} style={s.iconImg} tintColor={palette.running} resizeMode="contain" />
+          <Image source={require('../assets/icon.png')} style={s.iconImg} />
           <Text style={s.wordmark}>Soleprint</Text>
           <Text style={s.tagline}>Every run matters.</Text>
         </View>
@@ -318,7 +318,7 @@ const s = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 32 },
 
   logoBlock: { alignItems: 'center', marginBottom: 20, gap: 6 },
-  iconImg:   { width: 90, height: 90, marginBottom: 2 },
+  iconImg:   { width: 96, height: 96, borderRadius: 22, marginBottom: 2 },
   wordmark:  { ...font.number, fontWeight: '800', letterSpacing: 4 },
   tagline:   font.caption,
 
