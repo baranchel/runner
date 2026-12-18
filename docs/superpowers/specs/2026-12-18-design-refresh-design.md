@@ -96,6 +96,15 @@ They replace `groupColors` in `src/utils/tokens.ts`. A category colour appears o
 - One main action per screen, as a filled Tartan button (radius 10). Other actions are Tartan text.
 - **Signature element:** progress toward a target is drawn as a **track oval** (a stadium shape filling clockwise in Tartan on `runningTint`), on Home and in Progress. It is the one decorative element; nothing else gets ornament.
 
+## 4a. Native iPhone parts (Bar, 2026-12-18)
+
+Bar: use everything the iPhone has, in all places; a rebuild is fine; Liquid Glass where needed.
+
+- Tab bar, navigation bars, back / Cancel / Save buttons, menus, search field, segmented controls, sheets and date pickers are the real iOS ones. On iOS 26 and later they get Liquid Glass from the system; older versions show their normal look.
+- Glass is for controls that float over content (the Compare / Set type bar on Runs). Cards stay flat and white, so numbers stay readable.
+- On Runs, Health and People the switch sits in the middle of the navigation bar, in place of a large title. Home, More and pushed list pages have large titles.
+- On Runs, sort, All time, Select and Compare move into a menu in the bar, next to the Filters button.
+
 ## 5. Charts
 
 One style everywhere except the run screen's charts, which keep their colours and only get the shapes:
