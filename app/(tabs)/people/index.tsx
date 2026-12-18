@@ -1,4 +1,4 @@
-// People tab: Friends (RA-48) | Trainees (RA-49). Both lists stay mounted and reload on focus.
+// People tab: Friends (RA-48) | Trainees (RA-49). Each list is built when first shown, then stays mounted and reloads on focus.
 import { useMemo, useState } from 'react'
 import { Stack, useRouter } from 'expo-router'
 import { FriendsFeed } from '../../../src/components/FriendsFeed'

@@ -192,7 +192,7 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
         )}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
         renderItem={({ item }) => (
-          <RunCard run={item} unit={units.dist} onPress={() => onPressRun(item)} disabled={disabledIds.includes(item.id)} />
+          <RunCard run={item} unit={units.dist} onPress={onPressRun} disabled={disabledIds.includes(item.id)} />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         contentContainerStyle={s.listContent}

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { keep } from '../utils/keep'
 import { ensureProfileRow, loadProfile, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { useRunStore } from './useRunStore'
@@ -19,7 +20,7 @@ type State = {
 
 export const useProfileStore = create<State>((set, get) => ({
   profile: null,
-  load: () => set({ profile: loadProfile() }),
+  load: () => set(s => ({ profile: keep(s.profile, loadProfile()) })),
   reset: () => set({ profile: null }),
 
   save: (userId, patch) => {

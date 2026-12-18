@@ -171,6 +171,12 @@ src/
 - **Storage:** Web Mercator points in whole units (`WORLD` = 2^26, about 0.6 m), simplified to about 20 to 400 points.
 - **Picture:** `modules/route-map/` makes a still Apple Maps picture for exactly the rectangle from `frame()` and keeps it in the caches folder. The line is SVG on top, so a new run type only recolours the line. Offline or in an older build the line is drawn on a plain background. A saved picture is found at once (`savedPicture()`); new ones are made one at a time, only for rows that stay on screen. Run lists use `ROW_LIST` (fewer rows prepared ahead).
 
+### Speed (2026-12-18)
+
+- `loadRuns()` keeps parsed rows in memory and reads only the rows written to since. Every write to `runs` goes through `writeChange()` or `upsertLocal()`, which drop that row's copy (`forget()`); the tripwire is in `src/db/sync.check.ts`. The rows are shared, so never change one in place.
+- The stores' `load()` uses `keep()` / `keepList()` (`src/utils/keep.ts`): data that didn't change keeps its object, so a sync doesn't redraw the screens.
+- `RunCard` is a `memo`: lists pass one stable `onPress`, which gets the run. `Side` builds the hidden side of a tab when it is first shown.
+
 ### Data Model
 
 ```ts

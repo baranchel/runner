@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useAchievements } from '../achievements/useAchievements'
@@ -19,11 +20,12 @@ export const ROW_LIST = { initialNumToRender: 7, maxToRenderPerBatch: 6, windowS
 
 // Run row (Bar, 2026-12-18): street map · type and date / name / distance, time, pace and the best badge.
 // checked: undefined = normal row; true/false = selection mode (a check circle on the map)
-export function RunCard({ run, unit, checked, onPress, disabled, extra, isNew }: {
+// memo: pass a stable onPress (it gets the run) from a list, so typing or ticking only redraws the rows that change.
+export const RunCard = memo(function RunCard({ run, unit, checked, onPress, disabled, extra, isNew }: {
   run: Run
   unit: 'km' | 'mi'
   checked?: boolean
-  onPress?: () => void
+  onPress?: (run: Run) => void
   disabled?: boolean
   extra?: string | null   // RA-35: matched metric the row doesn't show, e.g. "avg HR 152"
   isNew?: boolean         // RA-49: a trainee's run the coach hasn't seen (Tartan dot)
@@ -48,7 +50,7 @@ export function RunCard({ run, unit, checked, onPress, disabled, extra, isNew }:
       disabled={disabled}
       accessibilityLabel={[isNew && 'New', run.name, typeName, sub, fmtDate(run.date), ...stats(fmtDuration(run.timeSec)), extra, won.length > 0 && `${won.length} achievement${won.length > 1 ? 's' : ''}`].filter(Boolean).join('. ')}
       accessibilityState={checked === undefined ? undefined : { selected: checked }}
-      onPress={onPress ?? (() => router.push(`${base}/${run.id}`))}
+      onPress={() => (onPress ? onPress(run) : router.push(`${base}/${run.id}`))}
     >
       {!readOnly && (   // routes stay on the runner's own phone, so a coach gets no empty map either
         <View>
@@ -76,7 +78,7 @@ export function RunCard({ run, unit, checked, onPress, disabled, extra, isNew }:
       </View>
     </TouchableOpacity>
   )
-}
+})
 
 const s = StyleSheet.create({
   card:   { ...shape.card, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12 },

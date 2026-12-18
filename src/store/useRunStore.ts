@@ -1,11 +1,12 @@
 import { create } from 'zustand'
-import { diffEdits, rowToRun } from '../db/merge'
+import { diffEdits, rowToRun, type RunRow } from '../db/merge'
 import { getRunRow, loadRuns, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { checkShoeAlerts } from '../shoes/alerts'
 import { defaultFill } from '../shoes/shoes'
 import { subProblem } from '../subtypes/subtypes'
 import type { Run, RunEdits, SubType } from '../types'
+import { keepList } from '../utils/keep'
 import { useRunTypeStore } from './useRunTypeStore'
 import { activeShoes, useShoeStore } from './useShoeStore'
 
@@ -22,9 +23,18 @@ type State = {
   setSubType: (id: string, sub: SubType | null) => void
 }
 
+// one Run per stored row (rows stay the same object until they are written to)
+const made = new WeakMap<RunRow, Run>()
+const toRun = (r: RunRow): Run => {
+  let run = made.get(r)
+  if (!run) made.set(r, (run = rowToRun(r)))
+  return run
+}
+
 export const useRunStore = create<State>((set, get) => ({
   runs: [],
-  load: () => set({ runs: loadRuns().map(rowToRun) }),
+  // unchanged runs keep their object, so only what changed is drawn again
+  load: () => set(s => ({ runs: keepList(s.runs, loadRuns().map(toRun)) })),
   reset: () => set({ runs: [] }),
 
   editRun: (id, patch) => {

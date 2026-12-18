@@ -1,7 +1,7 @@
 // Runs tab: Runs | Progress. Runs = all runs with the native search bar, a Filters button and a … menu in the bar.
-// Progress = Targets + Achievements. Both sides stay mounted, so each keeps its scroll position.
+// Progress = Targets + Achievements. Each side is built when first shown, then stays mounted, so each keeps its scroll position.
 import { Alert, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TouchableOpacity, View, type ViewProps } from 'react-native'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import type { SearchBarCommands } from 'react-native-screens'
@@ -196,6 +196,10 @@ export default function Runs() {
     setSelectedIds(ids => (ids.includes(run.id) || ids.length >= 2 ? ids : [...ids, run.id]))
   }
 
+  const press = useRef(onPressRun)
+  press.current = onPressRun
+  const pressRow = useCallback((run: Run) => press.current(run), [])   // stable, so RunCard's memo works
+
   // newer run first → A, older → B
   const pair = mode === 'compare' && selectedIds.length === 2
     ? selectedIds
@@ -302,7 +306,7 @@ export default function Runs() {
               run={item}
               unit={units.dist}
               checked={mode !== 'none' ? selectedIds.includes(item.id) : undefined}
-              onPress={() => onPressRun(item)}
+              onPress={pressRow}
               extra={searching ? matchedValue(item, tokens, units.temp) : null}
             />
           )}

@@ -1,6 +1,7 @@
 // RA-8 shoes in memory. Every change goes through writeChange (local + outbox) then syncNow, like runs.
 import * as Crypto from 'expo-crypto'
 import { create } from 'zustand'
+import { keepList } from '../utils/keep'
 import { loadShoes, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { shoeProblem, type ShoeRow } from '../shoes/shoes'
@@ -24,7 +25,7 @@ type State = {
 
 export const useShoeStore = create<State>((set, get) => ({
   shoes: [],
-  load: () => set({ shoes: loadShoes() }),
+  load: () => set(s => ({ shoes: keepList(s.shoes, loadShoes()) })),
   reset: () => set({ shoes: [] }),
   add: shoe => {
     guard(shoe)

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { keepList } from '../utils/keep'
 import { loadRunTypes, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import type { RunType } from '../types'
@@ -16,8 +17,8 @@ export const useRunTypeStore = create<State>((set, get) => ({
   types: [],
   typeMap: {},
   load: () => {
-    const types = loadRunTypes().map(({ id, name, hue, default_shoe_id }) => ({ id, name, hue, defaultShoeId: default_shoe_id ?? null }))
-    set({ types, typeMap: Object.fromEntries(types.map(t => [t.id, t])) })
+    const types = keepList(get().types, loadRunTypes().map(({ id, name, hue, default_shoe_id }) => ({ id, name, hue, defaultShoeId: default_shoe_id ?? null })))
+    if (types !== get().types) set({ types, typeMap: Object.fromEntries(types.map(t => [t.id, t])) })
   },
   reset: () => set({ types: [], typeMap: {} }),
   setDefaultShoe: (typeId, shoeId) => {

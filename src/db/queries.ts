@@ -56,10 +56,19 @@ export function loadProfile(): ProfileRow | null {
 }
 
 /** Every run the user wants to see. Runs before profiles.runs_from stay stored but are left out here, so no screen, stat or backfill sees them. */
-export const loadRuns = (): RunRow[] =>
-  db.getAllSync<Record<string, unknown>>(
-    "SELECT * FROM runs WHERE date >= COALESCE((SELECT runs_from FROM profiles LIMIT 1), '') ORDER BY date DESC, started_at DESC",
-  ).map(parseRun)
+export function loadRuns(): RunRow[] {
+  const shown = "FROM runs WHERE date >= COALESCE((SELECT runs_from FROM profiles LIMIT 1), '')"
+  const ids = db.getAllSync<{ id: string }>(`SELECT id ${shown} ORDER BY date DESC, started_at DESC`).map(r => r.id)
+  const missing = ids.filter(id => !parsed.has(id))
+  if (missing.length > 20) for (const r of db.getAllSync<Record<string, unknown>>(`SELECT * ${shown}`)) parsed.set(r.id as string, parseRun(r))
+  else for (const id of missing) parsed.set(id, getRunRow(id)!)
+  return ids.map(id => parsed.get(id)!)
+}
+
+// Reading and parsing every run takes long on a phone and used to happen twice per change: rows stay parsed until written to.
+// Every write to `runs` must call forget(). The rows are shared: never change one in place.
+const parsed = new Map<string, RunRow>()
+const forget = (tbl: Table, id: string) => { if (tbl === 'runs') parsed.delete(id) }
 
 export function getRunRow(id: string): RunRow | null {
   const r = db.getFirstSync<Record<string, unknown>>('SELECT * FROM runs WHERE id = ?', [id])
@@ -84,6 +93,7 @@ export const ensureProfileRow = (userId: string) =>
   db.runSync('INSERT OR IGNORE INTO profiles (id) VALUES (?)', [userId])
 
 function upsertLocal(tbl: Table, row: Record<string, unknown>) {
+  forget(tbl, row.id as string)
   const cols = COLS[tbl].filter(c => c in row)  // drops cloud-only columns such as user_id
   db.runSync(
     `INSERT INTO ${tbl} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})
@@ -98,6 +108,7 @@ function upsertLocal(tbl: Table, row: Record<string, unknown>) {
  * update = set only the given columns; delete = remove the row (RA-8 shoes only).
  */
 export function writeChange(tbl: Table, kind: OpKind, row: { id: string } & Record<string, unknown>) {
+  forget(tbl, row.id)
   db.withTransactionSync(() => {
     if (kind === 'delete') {
       db.runSync(`DELETE FROM ${tbl} WHERE id = ?`, [row.id])
@@ -175,6 +186,7 @@ export const getEpoch = () => epoch
 /** Log out: the next user of this phone must see nothing of this one. */
 export function clearAll() {
   epoch++
+  parsed.clear()
   db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM routes; DELETE FROM pending_ops; DELETE FROM sync_state;')
   clearPictures()
 }
