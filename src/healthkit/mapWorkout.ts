@@ -105,7 +105,7 @@ function hrCurve(hr: Sample[], start: number, activeSec: number, paused: [number
 }
 
 /** Paused time ranges (pause/resume, auto-pause). A pause with no resume runs to the end. */
-function pauses(events: WorkoutEvent[], end: number): [number, number][] {
+export function pauses(events: WorkoutEvent[], end: number): [number, number][] {
   const out: [number, number][] = []
   let from: number | null = null
   for (const e of [...events].sort((a, b) => ms(a.start) - ms(b.start))) {
@@ -116,7 +116,7 @@ function pauses(events: WorkoutEvent[], end: number): [number, number][] {
   return out
 }
 
-const pausedIn = (p: [number, number][], from: number, to: number) =>
+export const pausedIn = (p: [number, number][], from: number, to: number) =>
   p.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, to) - Math.max(a, from)), 0)
 
 /** Sum of sample values inside [from, to); a sample crossing an edge counts by its overlap. */

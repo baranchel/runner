@@ -16,12 +16,15 @@ const MAX_ERROR_M = 50
 /** For the live map, which can be zoomed: at most about 2 m off the recorded line. */
 export const FINE = 3
 
-/** All route parts of one workout → the line to keep, or null when there is nothing to draw. `maxTol`: see FINE. */
-export function toRoute(parts: readonly { locations: readonly Location[] }[], maxTol = Infinity): Pt[] | null {
-  const pts = parts.flatMap(p => p.locations)
+/** The usable fixes of all parts, in time order. */
+export const accurate = <T extends Location>(parts: readonly { locations: readonly T[] }[]): T[] =>
+  parts.flatMap(p => p.locations)
     .filter(l => l.horizontalAccuracy >= 0 && l.horizontalAccuracy <= MAX_ERROR_M)   // negative = invalid fix
     .sort((a, b) => a.date.getTime() - b.date.getTime())
-    .map(l => project(l.latitude, l.longitude))
+
+/** All route parts of one workout → the line to keep, or null when there is nothing to draw. `maxTol`: see FINE. */
+export function toRoute(parts: readonly { locations: readonly Location[] }[], maxTol = Infinity): Pt[] | null {
+  const pts = accurate(parts).map(l => project(l.latitude, l.longitude))
   if (pts.length < 2) return null
   const b = bounds(pts), size = Math.max(b.x1 - b.x0, b.y1 - b.y0)
   return size > 0 ? simplify(pts, Math.min(size / 400, maxTol)) : null   // under 1 pt at full screen width
