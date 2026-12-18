@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
-import type { Run } from '../types'
+import type { Run, Segment } from '../types'
 import type { DistUnit } from '../utils/units'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
-import { shownStep, stepName } from '../utils/step'
+import { shownStep, stepLines } from '../utils/step'
 import { font, palette, runColors, runText } from '../utils/tokens'
 import { Cell, tableStyles as st } from './SplitsTable'
 
@@ -16,10 +16,21 @@ export const SEGMENT_DISPLAY: Record<string, { label: string; color: (typeColor:
   rest:     { label: 'Rest',      color: () => palette.inkTertiary },
 }
 
+/** A step's name with its planned amount on a smaller grey line below, so the names end closer together (Bar, 2026-12-18). */
+export function StepLabel({ seg, unit, small }: { seg: Segment; unit: DistUnit; small?: boolean }) {
+  const { name, amount } = stepLines(seg, unit)
+  return (
+    <View style={{ flexShrink: 1 }}>
+      <Text style={small ? sg.small : st.val} numberOfLines={1}>{name || (SEGMENT_DISPLAY[seg.type]?.label ?? seg.type)}</Text>
+      {amount && <Text style={font.caption} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{amount}</Text>}
+    </View>
+  )
+}
+
 // Renders just the segments table card. `showHr` adds the HR column (friend's run).
 // Widths on a 375 pt phone (319 pt inside the card): numbers are fixed at 70 / 68 / 68 (+ 38 for HR), enough for
 // "21.10 km", "12:34/mi" and "01:02:45" at 15 pt; the name takes the rest (113, or 75 with HR, where it is smaller so
-// "Recovery" stays whole) and may wrap to 2 lines.
+// "Recovery" stays whole); the planned amount is on its own line.
 export function SegmentsTable({ run, typeColor, unit, limit, showHr, style }: {
   run: Run; typeColor: string; unit: DistUnit; limit?: number; showHr?: boolean; style?: StyleProp<ViewStyle>
 }) {
@@ -42,7 +53,7 @@ export function SegmentsTable({ run, typeColor, unit, limit, showHr, style }: {
           <View key={i} style={[st.row, st.rowCenter, st.borderTop]}>
             <View style={[st.cell, sg.name, sg.nameRow]}>
               <View style={[sg.dot, { backgroundColor: display.color(typeColor) }]} />
-              <Text style={[showHr ? sg.small : st.val, { flexShrink: 1 }]} numberOfLines={2}>{stepName(seg, unit) || display.label}</Text>
+              <StepLabel seg={seg} unit={unit} small={showHr} />
             </View>
             <Cell style={[sg.dist, { color: runText.distance }]}>{fmtDistance(km, unit)}</Cell>
             <Cell style={[sg.pace, { color: runText.pace }]}>{pace > 0 ? fmtPace(pace, unit) : '—'}</Cell>
@@ -59,9 +70,9 @@ const sg = StyleSheet.create({
   name:    { flex: 1 },
   small:   { ...font.caption, color: palette.ink },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dist:    { width: 70 },
-  pace:    { width: 68 },
-  time:    { width: 68 },
-  hr:      { width: 38 },
+  dist:    { width: 70, textAlign: 'center' },
+  pace:    { width: 68, textAlign: 'center' },
+  time:    { width: 68, textAlign: 'center' },
+  hr:      { width: 38, textAlign: 'center' },
   dot:     { width: 8, height: 8, borderRadius: 4 },
 })

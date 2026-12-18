@@ -4,16 +4,16 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunSource } from '../../../src/run/RunSource'
-import { SEGMENT_DISPLAY } from '../../../src/components/SegmentsTable'
+import { SEGMENT_DISPLAY, StepLabel } from '../../../src/components/SegmentsTable'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
-import { shownStep, stepName } from '../../../src/utils/step'
+import { shownStep } from '../../../src/utils/step'
 import { applyFilter, KIND_LABEL, kindsIn, NO_FILTER, totals, userEfforts, workOptions, type SegFilter } from '../../../src/utils/segFilter'
 import { EFFORT_LABEL } from '../../../src/subtypes/subtypes'
 import { font, palette, runText, runTypeColor, shape } from '../../../src/utils/tokens'
 
 const ROW_H = 54
 const HEADER_H = 38
-const PINNED_MIN_W = 128  // the name column grows to the longest step name ("Recovery · 3′30″")
+const PINNED_MIN_W = 116  // fits "Recovery"; grows with a longer step name
 // scrollable metric columns
 // each plus 18 pt gap; longest values at 15 pt: "100.25 km" 75, "01:02:45" 62, "185 bpm" 62
 const COL = { dist: 100, time: 88, pace: 108, hr: 112 }
@@ -86,7 +86,7 @@ export default function SegmentsScreen() {
                 <View key={n} style={[s.pinRow, i > 0 && s.sep]}>
                   <Text style={s.idx}>{n}</Text>
                   <View style={[s.dot, { backgroundColor: dotColor }]} />
-                  <Text style={s.name} numberOfLines={1}>{stepName(seg, units.dist) || display.label}</Text>
+                  <StepLabel seg={seg} unit={units.dist} />
                 </View>
               )
             })}
@@ -159,11 +159,10 @@ const s = StyleSheet.create({
   pinRow:    { minWidth: PINNED_MIN_W, height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 10 },
   idx:       { ...font.support, width: 24 },
   dot:       { width: 8, height: 8, borderRadius: 4 },
-  name:      { ...font.support, color: palette.ink },
 
   metricRow: { flexDirection: 'row', alignItems: 'center', height: ROW_H },
-  hdr:       { ...font.caption, fontWeight: '600', paddingRight: 18 },
-  val:       { ...font.support, color: palette.ink, paddingRight: 18 },
+  hdr:       { ...font.caption, fontWeight: '600', paddingHorizontal: 9, textAlign: 'center' },
+  val:       { ...font.support, color: palette.ink, paddingHorizontal: 9, textAlign: 'center' },
 
   sep:       { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.separatorStrong },
 

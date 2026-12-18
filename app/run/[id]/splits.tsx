@@ -112,8 +112,8 @@ const s = StyleSheet.create({
   idx:       { ...font.support, width: 30 },
 
   metricRow: { flexDirection: 'row', alignItems: 'center', height: ROW_H },
-  hdr:       { ...font.caption, fontWeight: '600', paddingRight: 18 },
-  val:       { ...font.support, color: palette.ink, paddingRight: 18 },
+  hdr:       { ...font.caption, fontWeight: '600', paddingHorizontal: 9, textAlign: 'center' },
+  val:       { ...font.support, color: palette.ink, paddingHorizontal: 9, textAlign: 'center' },
 
   sep:       { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.separatorStrong },
 

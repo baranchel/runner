@@ -6,6 +6,7 @@ import { font, palette, runText, shape } from '../utils/tokens'
 import { splitsIn } from '../utils/units'
 
 // Renders just the splits table card. Callers add the section label / screen title.
+// Numbers and their headers are centred in their column (Bar, 2026-12-18).
 // hideHr: a friend who doesn't share heart rate (RA-48).
 // Widths on a 375 pt phone: the card is 319 pt inside its padding; "12:34/mi" and "01:02:45" at 15 pt take ~62 pt,
 // so every column has at least 66; a larger text size shrinks the value (Cell) instead of wrapping it.
@@ -47,10 +48,10 @@ export function Cell({ hdr, style, children }: { hdr?: boolean; style?: StylePro
 
 const c = StyleSheet.create({
   idx:  { width: 24 },
-  dist: { flex: 1.1 },
-  pace: { flex: 1 },
-  time: { flex: 1 },
-  hr:   { flex: 0.6 },
+  dist: { flex: 1.1, textAlign: 'center' },
+  pace: { flex: 1, textAlign: 'center' },
+  time: { flex: 1, textAlign: 'center' },
+  hr:   { flex: 0.6, textAlign: 'center' },
 })
 
 // shared by SplitsTable here and SegmentsTable

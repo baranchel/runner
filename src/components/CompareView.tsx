@@ -77,7 +77,7 @@ function PaceChart({ a, b }: { a: Run; b: Run }) {
 
   return (
     <View style={s.chartCard}>
-      <Text style={s.chartTitle}>Pace by {rows === 'mi' ? 'mile' : 'kilometre'}</Text>
+      <Text style={s.chartTitle}>Pace by {rows === 'mi' ? 'mile' : 'kilometer'}</Text>
       <View style={s.legend}>
         <View style={s.legendItem}><View style={[s.legendLine, { backgroundColor: INK }]} /><Text style={s.legendText}>{fmtDate(a.date)}</Text></View>
         <View style={s.legendItem}><View style={[s.legendLine, { backgroundColor: INK, opacity: 0.55 }]} /><Text style={s.legendText}>{fmtDate(b.date)}</Text></View>
@@ -105,7 +105,7 @@ function PaceChart({ a, b }: { a: Run; b: Run }) {
           </Svg>
         )}
       </View>
-      <Text style={s.axisTitle}>{rows === 'mi' ? 'Miles' : 'Kilometres'}</Text>
+      <Text style={s.axisTitle}>{rows === 'mi' ? 'Miles' : 'Kilometers'}</Text>
     </View>
   )
 }
@@ -245,7 +245,7 @@ const s = StyleSheet.create({
   tRow:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   tDivider:   { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.separatorStrong },
   tLabelCol:  { flex: 1 },
-  tCol:       { width: 84 },
+  tCol:       { width: 84, textAlign: 'center' },
   tHead:      { ...font.caption, fontWeight: '600' },
   tLabel:     font.support,
   tValA:      { ...font.support, fontWeight: '600', color: palette.ink },
