@@ -3,6 +3,7 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
+import { largeHeader, pageHeader, solidHeader } from '../src/components/headers'
 import { colors } from '../src/utils/tokens'
 import { useAuthStore } from '../src/store/useAuthStore'
 
@@ -28,6 +29,13 @@ const navTheme = {
   },
 }
 
+// Native bars (spec 2026-12-18 §4a). Titles that depend on data, and the buttons, are set from the screens.
+const detail = { ...pageHeader, title: '' }                      // pushed detail page: transparent bar, back button only
+const sheet = (title: string) => ({ ...solidHeader, presentation: 'modal' as const, title })  // modal: its own bar inside the sheet
+// Onboarding and edit share a screen: only ?mode=edit gets a bar (set here, so it is there from the first frame).
+const editBar = (title: string) => ({ route }: { route: { params?: object } }) =>
+  (route.params as { mode?: string } | undefined)?.mode === 'edit' ? { ...solidHeader, title } : {}
+
 export default function RootLayout() {
   const session = useAuthStore(s => s.session)
   const loading = useAuthStore(s => s.loading)
@@ -50,38 +58,40 @@ export default function RootLayout() {
         </Stack.Protected>
 
         <Stack.Protected guard={!loading && !!session}>
-          <Stack.Screen name="health-access" />
-          <Stack.Screen name="personal-info" />
-          <Stack.Screen name="hr-zones" />
-          <Stack.Screen name="preferences" />
+          {/* Onboarding use has no bar; edit mode gets one (editBar). */}
+          <Stack.Screen name="health-access" options={editBar('Apple Health')} />
+          <Stack.Screen name="personal-info" options={editBar('Personal info')} />
+          <Stack.Screen name="hr-zones" options={editBar('Heart-rate zones')} />
+          <Stack.Screen name="preferences" options={{ ...largeHeader, title: 'Preferences' }} />
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="run/[id]" />
-          <Stack.Screen name="run/[id]/segments" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="run/[id]/splits" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="run/[id]/zones" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="run/[id]/sub-type" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="insight/[key]" />
-          <Stack.Screen name="insight-run/[key]" />
-          <Stack.Screen name="insights-edit" />
-          <Stack.Screen name="achievements/index" />
-          <Stack.Screen name="achievements/[key]" />
-          <Stack.Screen name="achievements/runs" />
+          <Stack.Screen name="run/[id]" options={detail} />
+          <Stack.Screen name="run/[id]/segments" options={sheet('Segments')} />
+          <Stack.Screen name="run/[id]/splits" options={sheet('Splits')} />
+          <Stack.Screen name="run/[id]/zones" options={sheet('Heart Rate')} />
+          <Stack.Screen name="run/[id]/sub-type" options={sheet('Sub-type')} />
+          <Stack.Screen name="compare/result" options={detail} />
+          <Stack.Screen name="insight/[key]" options={detail} />
+          <Stack.Screen name="insight-run/[key]" options={detail} />
+          <Stack.Screen name="insights-edit" options={{ ...solidHeader, title: 'Edit insights' }} />
+          <Stack.Screen name="achievements/index" options={{ ...largeHeader, title: 'Achievements' }} />
+          <Stack.Screen name="achievements/[key]" options={detail} />
+          <Stack.Screen name="achievements/runs" options={detail} />
           <Stack.Screen name="achievements/new" options={{ presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="friends/index" />
-          <Stack.Screen name="friends/[id]" />
-          <Stack.Screen name="friend-run/[owner]/[id]" />
-          <Stack.Screen name="trainee/[tid]" />
-          <Stack.Screen name="trainee/[tid]/run/[id]" />
-          <Stack.Screen name="trainee/[tid]/run/[id]/segments" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="trainee/[tid]/run/[id]/splits" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="trainee/[tid]/run/[id]/zones" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="targets/index" />
-          <Stack.Screen name="targets/edit" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="shoes/index" />
-          <Stack.Screen name="shoes/edit" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="shoes/past-runs" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="shoes/defaults" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="shoes/[id]" />
+          <Stack.Screen name="friends/index" options={{ ...largeHeader, title: 'Friends' }} />
+          <Stack.Screen name="friends/[id]" options={detail} />
+          <Stack.Screen name="friend-run/[owner]/[id]" options={detail} />
+          <Stack.Screen name="trainee/[tid]" options={detail} />
+          <Stack.Screen name="trainee/[tid]/run/[id]" options={detail} />
+          <Stack.Screen name="trainee/[tid]/run/[id]/segments" options={sheet('Segments')} />
+          <Stack.Screen name="trainee/[tid]/run/[id]/splits" options={sheet('Splits')} />
+          <Stack.Screen name="trainee/[tid]/run/[id]/zones" options={sheet('Heart Rate')} />
+          <Stack.Screen name="targets/index" options={{ ...largeHeader, title: 'Targets' }} />
+          <Stack.Screen name="targets/edit" options={sheet('New target')} />
+          <Stack.Screen name="shoes/index" options={{ ...largeHeader, title: 'My shoes' }} />
+          <Stack.Screen name="shoes/edit" options={sheet('Add shoe')} />
+          <Stack.Screen name="shoes/past-runs" options={sheet('')} />
+          <Stack.Screen name="shoes/defaults" options={sheet('')} />
+          <Stack.Screen name="shoes/[id]" options={detail} />
         </Stack.Protected>
       </Stack>
       </ThemeProvider>

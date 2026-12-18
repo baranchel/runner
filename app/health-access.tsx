@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { RunsFromPicker } from '../src/components/RunsFromPicker'
 import { changeRunsFrom, importNewRuns } from '../src/healthkit/importRuns'
 import { requestHealthAccess, skipHealth } from '../src/healthkit/permissions'
@@ -12,6 +12,7 @@ import { buttons, colors, fonts } from '../src/utils/tokens'
 // Then index sends the user on: personal info (RA-11) if not filled yet, else Dashboard.
 export default function HealthAccess() {
   const router = useRouter()
+  const editing = useLocalSearchParams<{ mode?: string }>().mode === 'edit'  // from More: native bar with Back
   const [progress, setProgress] = useState<string | null>(null)
 
   const userId = useAuthStore(s => s.session?.user.id)
@@ -37,7 +38,7 @@ export default function HealthAccess() {
   const later = () => { skipHealth(); done() }
 
   return (
-    <View style={s.container}>
+    <ScrollView style={s.screen} contentContainerStyle={s.container} contentInsetAdjustmentBehavior="automatic">
       <Text style={s.title}>Connect Apple Health</Text>
       <Text style={s.body}>
         Soleprint builds your run history from Apple Health: your runs, heart rate, splits and body data.
@@ -51,17 +52,18 @@ export default function HealthAccess() {
       <TouchableOpacity style={[buttons.primary, s.cta]} onPress={connect} activeOpacity={0.82}>
         <Text style={[buttons.primaryText, s.ctaText]}>{progress ?? 'Connect'}</Text>
       </TouchableOpacity>
-      {!progress && (
+      {!progress && !editing && (
         <TouchableOpacity onPress={later} activeOpacity={0.7}>
           <Text style={s.later}>Not now</Text>
         </TouchableOpacity>
       )}
-    </View>
+    </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bgApp, paddingHorizontal: 24, justifyContent: 'center', gap: 18 },
+  screen:    { flex: 1, backgroundColor: colors.bgApp },
+  container: { flexGrow: 1, paddingHorizontal: 24, paddingVertical: 24, justifyContent: 'center', gap: 18 },
   title:     { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 25, fontWeight: '600' },
   body:      { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
   question:  { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 16, fontWeight: '600', marginTop: 8 },

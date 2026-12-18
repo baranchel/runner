@@ -1,7 +1,6 @@
 // RA-37: one badge — its value and the gold / silver / bronze podium. Each place opens its run (or the runs of its period).
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Place, Standing } from '../../src/achievements/badges'
 import { useAchievements } from '../../src/achievements/useAchievements'
 import { fmtValue, periodText, progressText, underText } from '../../src/achievements/words'
@@ -19,7 +18,6 @@ const HEIGHT = { 1: 120, 2: 84, 3: 60 } as const
 export default function BadgePage() {
   const { key } = useLocalSearchParams<{ key: string }>()
   const router = useRouter()
-  const insets = useSafeAreaInsets()
   const units = useUnits()
   const runs = useRunStore(s => s.runs)
   const st = useAchievements().byKey[key]
@@ -29,10 +27,7 @@ export default function BadgePage() {
   const first = earned && runs.find(r => r.id === earned.runId)
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}>
-      <TouchableOpacity style={s.iconBtn} onPress={() => router.back()} activeOpacity={0.7} accessibilityLabel="Back">
-        <Text style={s.iconText}>‹</Text>
-      </TouchableOpacity>
+    <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
       <View style={s.hero}>
         <Badge badge={badge} size={150} locked={!earned} />
         <Text style={s.name}>{badge.name}</Text>
@@ -94,9 +89,7 @@ function Podium({ st, unit }: { st: Standing; unit: DistUnit }) {
 
 const s = StyleSheet.create({
   screen:   { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 18 },
-  iconBtn:  { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  iconText: { fontSize: 22, lineHeight: 24, color: colors.textPrimary },
+  content:  { paddingHorizontal: 18, paddingBottom: 32 },
   hero:     { alignItems: 'center', gap: 6, marginTop: 10, marginBottom: 28 },
   name:     { fontFamily: fonts.body, fontSize: 23, fontWeight: '700', color: colors.textPrimary, marginTop: 12 },
   value:    { fontFamily: fonts.mono, fontSize: 15, color: colors.textSecondary, textAlign: 'center' },

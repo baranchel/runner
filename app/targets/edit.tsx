@@ -1,8 +1,9 @@
 // RA-23 New / Edit target: suggestions (new only) fill the form; Save creates or changes the target.
 import { useMemo, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
+import { Segmented } from '../../src/components/Segmented'
 import { BEST_KM } from '../../src/healthkit/bests'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
@@ -13,7 +14,7 @@ import { problem, standing, startAfterEdit } from '../../src/targets/targets'
 import { meaning, nameOf } from '../../src/targets/words'
 import { fmtDateFull } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { colors, fonts, palette } from '../../src/utils/tokens'
 
 const RACES = [['5K', BEST_KM['5']], ['10K', BEST_KM['10']], ['Half', BEST_KM['21']], ['Marathon', BEST_KM['42']]] as const
 
@@ -27,6 +28,11 @@ function Pills<T extends string>({ items, value, onPick }: { items: readonly (re
       ))}
     </View>
   )
+}
+
+// Exactly one is always chosen: the native segmented control.
+function Choice<T extends string>({ items, value, onPick }: { items: readonly (readonly [label: string, value: T])[]; value: T; onPick: (v: T) => void }) {
+  return <View style={{ marginBottom: 6 }}><Segmented options={items.map(([label, key]) => ({ key, label }))} value={value} onChange={onPick} /></View>
 }
 
 export default function EditTarget() {
@@ -61,11 +67,13 @@ export default function EditTarget() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <View style={s.head}>
-        <Text style={s.title}>{id ? 'Edit target' : 'New target'}</Text>
-        <TouchableOpacity style={buttons.outline} onPress={() => router.back()}><Text style={buttons.outlineText}>Cancel</Text></TouchableOpacity>
-        <TouchableOpacity style={buttons.primary} onPress={save}><Text style={buttons.primaryText}>Save</Text></TouchableOpacity>
-      </View>
+      <Stack.Screen options={{ title: id ? 'Edit target' : 'New target' }} />
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button>
+      </Stack.Toolbar>
 
       {existing && existing.medals.length > 0 && <Text style={s.hint}>You reached this target before. Saving starts a new one; the old one keeps its medals.</Text>}
 
@@ -81,7 +89,7 @@ export default function EditTarget() {
       ))}
 
       <Text style={s.label}>{ideas.length ? 'Or build your own' : 'Kind'}</Text>
-      <Pills items={[['Distance', 'km'], ['Runs', 'runs'], ['One run', 'run']] as const} value={f.kind} onPick={kind => put({ kind })} />
+      <Choice items={[['Distance', 'km'], ['Runs', 'runs'], ['One run', 'run']] as const} value={f.kind} onPick={kind => put({ kind })} />
 
       {f.kind === 'runs' ? (
         <>
@@ -120,16 +128,16 @@ export default function EditTarget() {
             )}
           </View>
           {showDate && f.due && (
-            <DateTimePicker mode="date" display="spinner" themeVariant="dark" minimumDate={new Date()}
+            <DateTimePicker mode="date" display="inline" themeVariant="light" accentColor={palette.running} minimumDate={new Date()}
               value={new Date(`${f.due < today ? today : f.due}T12:00:00`)} onChange={(_, d) => { if (d) put({ due: isoDate(d) }) }} />
           )}
         </>
       ) : (
         <>
           <Text style={s.label}>Period</Text>
-          <Pills items={[['Week', 'week'], ['Month', 'month'], ['Year', 'year']] as const} value={f.period} onPick={period => put({ period })} />
+          <Choice items={[['Week', 'week'], ['Month', 'month'], ['Year', 'year']] as const} value={f.period} onPick={period => put({ period })} />
           <Text style={s.label}>How often</Text>
-          <Pills items={[[`Once, this ${f.period}`, 'once'], [`Repeat every ${f.period}`, 'repeat']] as const} value={f.repeats ? 'repeat' : 'once'}
+          <Choice items={[[`Once, this ${f.period}`, 'once'], [`Repeat every ${f.period}`, 'repeat']] as const} value={f.repeats ? 'repeat' : 'once'}
             onPick={v => put({ repeats: v === 'repeat' })} />
         </>
       )}
@@ -141,9 +149,7 @@ export default function EditTarget() {
 
 const s = StyleSheet.create({
   screen:   { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 60 },
-  head:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  title:    { flex: 1, fontFamily: fonts.body, fontSize: 22, fontWeight: '700', color: colors.textPrimary },
+  content:  { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 60 },
   label:    { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted, marginTop: 16, marginBottom: 6, marginLeft: 4 },
   hint:     { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
   idea:     { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault,

@@ -6,7 +6,7 @@ import { MapPlaceholder } from '../../src/components/MapPlaceholder'
 import { RunCard } from '../../src/components/RunCard'
 import { names, type Person } from '../../src/friends/friends'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useTypeMap } from '../../src/store/useRunTypeStore'
@@ -14,12 +14,12 @@ import { useRunSource, useSourceStarts } from '../../src/run/RunSource'
 import { displayName } from '../../src/shoes/shoes'
 import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
-import { fmtDateFull, fmtDistance, fmtDuration, fmtMMSS, fmtPace, fmtTemp, parseMMSS } from '../../src/utils/format'
+import { fmtDateFull, fmtDistance, fmtMMSS, fmtPace, fmtTemp, parseMMSS } from '../../src/utils/format'
 import { buttons, colors, fonts, runTypeColor, spacing } from '../../src/utils/tokens'
 import { computePrimaryZone } from '../../src/utils/zones'
-import { Chart, HrRangeBarsChart, PaceBarsChart } from '../../src/components/Chart'
+import { HrRangeBarsChart, PaceBarsChart } from '../../src/components/Chart'
 import type { PaceBar, PaceKind } from '../../src/components/Chart'
-import { SplitsTable, tableStyles as st } from '../../src/components/SplitsTable'
+import { SplitsTable } from '../../src/components/SplitsTable'
 import { SegmentsTable } from '../../src/components/SegmentsTable'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { key, label, targetVsActual } from '../../src/subtypes/subtypes'
@@ -447,7 +447,7 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
           activeOpacity={0.7}
           onPress={() => {
             onClose()
-            router.navigate({ pathname: '/runs', params: { select: run.id } })
+            router.dismissTo({ pathname: '/runs', params: { select: run.id } })
           }}
         >
           <Text style={cs.allText}>Choose from all runs</Text>
@@ -463,7 +463,7 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
 export default function RunDetail() {
   const { id, to } = useLocalSearchParams<{ id: string; to?: string }>()  // to: 'achievements' = scroll there (RA-37)
   const router = useRouter()
-  const insets = useSafeAreaInsets()
+  const headerH = useHeaderHeight()  // the transparent bar: scroll targets must land below it
   const [editing, setEditing] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const { runs, typeMap, shoes, eff, readOnly, base } = useRunSource()  // RA-49: a trainee's run is read-only
@@ -481,9 +481,9 @@ export default function RunDetail() {
 
   if (!run) {
     return (
-      <SafeAreaView style={s.safe} edges={['top']}>
+      <ScrollView style={s.safe} contentInsetAdjustmentBehavior="automatic">
         <Text style={s.notFound}>Run not found</Text>
-      </SafeAreaView>
+      </ScrollView>
     )
   }
 
@@ -504,11 +504,18 @@ export default function RunDetail() {
   }
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
+    <>
       {/* disable swipe-back so scrubbing the HR chart doesn't pop the screen;
-          the ‹ Back button remains the way out */}
+          the native back button remains the way out */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <ScrollView ref={scroll} contentContainerStyle={s.content}>
+      {/* compare with another run, edit bad HealthKit readings (own runs only); a read-only run shows just back */}
+      {!readOnly && (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button icon="arrow.left.arrow.right" accessibilityLabel="Compare" onPress={() => setSheetOpen(true)} />
+          <Stack.Toolbar.Button icon="pencil" accessibilityLabel="Edit" onPress={() => setEditing(true)} />
+        </Stack.Toolbar>
+      )}
+      <ScrollView ref={scroll} style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
         {/* header */}
         <View style={s.header}>
           <View style={s.kickerRow}>
@@ -551,7 +558,7 @@ export default function RunDetail() {
               activeOpacity={0.7}
               onPress={() =>
                 f.link.to === 'run' ? router.push(`${base}/${f.link.id}`)
-                : f.link.to === 'hrChart' ? scroll.current?.scrollTo({ y: hrY.current - 12, animated: true })
+                : f.link.to === 'hrChart' ? scroll.current?.scrollTo({ y: hrY.current - headerH - 12, animated: true })
                 : router.push(`${base}/${run.id}/${f.link.to}`)}
             >
               <Text style={i === 0 ? s.limeText : s.factText}>{f.text}</Text>
@@ -566,7 +573,7 @@ export default function RunDetail() {
             onLayout={e => {
               if (to !== 'achievements' || jumped.current) return
               jumped.current = true
-              scroll.current?.scrollTo({ y: e.nativeEvent.layout.y - 64, animated: true })  // 64: clear of the floating buttons
+              scroll.current?.scrollTo({ y: e.nativeEvent.layout.y - headerH - 8, animated: true })  // clear of the bar
             }}
           >
             <SectionTitle title="Achievements" />
@@ -604,21 +611,6 @@ export default function RunDetail() {
         </View>
       </ScrollView>
 
-      {/* floating back button — pinned top-left, always visible */}
-      <TouchableOpacity onPress={() => router.back()} style={[s.backFab, { top: insets.top + 12 }]} activeOpacity={0.7}>
-        <Text style={s.backFabIcon}>‹</Text>
-      </TouchableOpacity>
-
-      {/* top-right floating actions: compare with another run, edit bad HealthKit readings (own runs only) */}
-      {!readOnly && <View style={[s.fabRow, { top: insets.top + 12 }]}>
-        <TouchableOpacity onPress={() => setSheetOpen(true)} style={[s.backFab, s.fabInRow]} activeOpacity={0.7}>
-          <Image source={require('../../assets/compare.png')} style={s.compareFabIcon} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setEditing(true)} style={[s.backFab, s.fabInRow, s.editFab]} activeOpacity={0.7}>
-          <Text style={s.editFabText}>Edit</Text>
-        </TouchableOpacity>
-      </View>}
-
       {!readOnly && <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />}
 
       {editing && (
@@ -631,7 +623,7 @@ export default function RunDetail() {
           }}
         />
       )}
-    </SafeAreaView>
+    </>
   )
 }
 
@@ -639,39 +631,7 @@ export default function RunDetail() {
 
 const s = StyleSheet.create({
   safe:    { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 24, paddingTop: 72, paddingBottom: 32, gap: 26 },
-
-  // floating buttons: rounded squares like the All runs compare button
-  backFab: {
-    position: 'absolute',
-    left: 24,
-    width: 46,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.bgSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
-  },
-  backFabIcon: {
-    fontFamily: fonts.body,
-    fontSize: 28,
-    lineHeight: 30,
-    color: colors.textPrimary,
-    marginTop: -3,
-    marginLeft: -2,
-  },
-  fabRow:         { position: 'absolute', right: 24, flexDirection: 'row', gap: 10, zIndex: 10 },
-  fabInRow:       { position: 'relative', left: undefined },
-  compareFabIcon: { width: 20, height: 20, tintColor: colors.textPrimary },
-
-  editFab:     { width: undefined, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.lime },
-  editFabText: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.lime },
+  content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, gap: 26 },
 
   header:    { gap: 6 },
   kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },

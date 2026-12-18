@@ -3,7 +3,7 @@
 // runs?", then (past "in use from" with runs to offer) the past-runs step. Edit can retire or delete.
 import { useEffect, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { fetchCatalogue, type CatalogueBrand } from '../../src/api/shoes'
 import { ListPicker } from '../../src/components/ListPicker'
@@ -16,7 +16,7 @@ import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { buttons, colors, fonts, palette } from '../../src/utils/tokens'
 import { distIn, miToKm } from '../../src/utils/units'
 
 const today = () => isoDate(new Date())
@@ -99,13 +99,15 @@ export default function EditShoe() {
   const modelField = typedModel || brandField || (brandEntry && brandEntry.models.length === 0)
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 28 }]} keyboardShouldPersistTaps="handled"
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
-      <View style={s.head}>
-        <Text style={s.title}>{existing ? 'Edit shoe' : 'Add shoe'}</Text>
-        <TouchableOpacity style={buttons.outline} onPress={() => router.back()}><Text style={buttons.outlineText}>Cancel</Text></TouchableOpacity>
-        <TouchableOpacity style={buttons.primary} onPress={save}><Text style={buttons.primaryText}>Save</Text></TouchableOpacity>
-      </View>
+      <Stack.Screen options={{ title: existing ? 'Edit shoe' : 'Add shoe' }} />
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button>
+      </Stack.Toolbar>
       {offline && <Text style={s.note}>Catalogue unavailable — type brand and model.</Text>}
 
       <Text style={s.label}>Brand</Text>
@@ -148,7 +150,7 @@ export default function EditShoe() {
         <Text style={s.value}>{from === today() ? 'Today' : fmtDate(from)}</Text><Text style={s.chev}>›</Text>
       </TouchableOpacity>
       {showDate && (
-        <DateTimePicker mode="date" display="spinner" themeVariant="dark" maximumDate={new Date()}
+        <DateTimePicker mode="date" display="inline" themeVariant="light" accentColor={palette.running} maximumDate={new Date()}
           value={new Date(from + 'T12:00:00')}
           onChange={(_, d) => { if (d) setFrom(isoDate(d)) }} />
       )}
@@ -201,9 +203,7 @@ export default function EditShoe() {
 
 const s = StyleSheet.create({
   screen:      { flex: 1, backgroundColor: colors.bgApp },
-  content:     { paddingHorizontal: 18, paddingBottom: 60 },
-  head:        { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  title:       { flex: 1, fontFamily: fonts.body, fontSize: 22, fontWeight: '700', color: colors.textPrimary },
+  content:     { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 60 },
   note:        { fontFamily: fonts.body, fontSize: 12, color: colors.iconOrange, marginBottom: 6 },
   label:       { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted, marginTop: 14, marginBottom: 6, marginLeft: 4 },
   input:       { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bgElevated, borderWidth: 1,

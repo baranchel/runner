@@ -2,7 +2,7 @@
 // (or change) the distance on the shoe. extra_km = typed − ticked runs, never below 0.
 import { useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { editShoe } from '../../src/shoes/alerts'
 import { displayName, extraKm, pastRunCandidates } from '../../src/shoes/shoes'
 import { useUnits } from '../../src/store/useProfileStore'
@@ -10,7 +10,7 @@ import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate, fmtDistance } from '../../src/utils/format'
-import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { colors, fonts } from '../../src/utils/tokens'
 import { distIn, miToKm } from '../../src/utils/units'
 
 export default function PastRuns() {
@@ -24,7 +24,15 @@ export default function PastRuns() {
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(candidates.map(r => r.id)))
   const [typed, setTyped] = useState<string | null>(null)  // null = follow the ticked sum
 
-  if (!shoe) return null
+  if (!shoe) {  // deleted meanwhile: still a way out of the sheet
+    return (
+      <View style={s.screen}>
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={() => router.back()} />
+        </Stack.Toolbar>
+      </View>
+    )
+  }
   const sum = candidates.filter(r => ticked.has(r.id)).reduce((s, r) => s + r.distanceKm, 0)
   const shown = typed ?? String(Math.round(distIn(sum, units.dist)))
 
@@ -39,7 +47,10 @@ export default function PastRuns() {
   }
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 28 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button variant="done" onPress={done}>Done</Stack.Toolbar.Button>
+      </Stack.Toolbar>
       <Text style={s.title}>Runs since {fmtDate(shoe.in_use_from)}</Text>
       <Text style={s.sub}>These runs have no shoe. Assign them to {displayName(shoe)}?</Text>
       {candidates.map(r => (
@@ -55,14 +66,13 @@ export default function PastRuns() {
         <Text style={s.mono}>{units.dist}</Text>
       </View>
       <Text style={s.hint}>From {ticked.size} run{ticked.size === 1 ? '' : 's'}. Change it to add {units.dist} run without the app.</Text>
-      <TouchableOpacity style={[buttons.primary, s.done]} onPress={done}><Text style={buttons.primaryText}>Done</Text></TouchableOpacity>
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
   screen:  { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 18, paddingBottom: 60 },
+  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 60 },
   title:   { fontFamily: fonts.body, fontSize: 22, fontWeight: '700', color: colors.textPrimary },
   sub:     { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 4, marginBottom: 10 },
   row:     { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10,
@@ -77,5 +87,4 @@ const s = StyleSheet.create({
              borderColor: colors.borderStrong, borderRadius: 12, paddingHorizontal: 12, minHeight: 44 },
   mono:    { fontFamily: fonts.mono, fontSize: 15, color: colors.textPrimary },
   hint:    { fontFamily: fonts.body, fontSize: 11, color: colors.textGhost, marginTop: 4, marginLeft: 4 },
-  done:    { marginTop: 24, paddingVertical: 12 },
 })

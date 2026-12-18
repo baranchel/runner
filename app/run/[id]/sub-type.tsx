@@ -2,9 +2,10 @@
 // Reps and Single are quick forms; Builder edits blocks of steps. All three save the same SubType.
 import { useState, type ReactNode } from 'react'
 import { useUnits } from '../../../src/store/useProfileStore'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Segmented } from '../../../src/components/Segmented'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
 import {
@@ -13,7 +14,7 @@ import {
 } from '../../../src/subtypes/subtypes'
 import type { Effort, PlannedDist, SubStep, SubType } from '../../../src/types'
 import { fmtMMSS, parseMMSS } from '../../../src/utils/format'
-import { buttons, colors, fonts } from '../../../src/utils/tokens'
+import { colors, fonts } from '../../../src/utils/tokens'
 import { kmToMi, miToKm, type DistUnit } from '../../../src/utils/units'
 
 type Unit = 'm' | 'km' | 'mi' | 'time'
@@ -100,7 +101,9 @@ export default function SubTypeSheet() {
   if (!run || !run.typeId) {
     return (
       <View style={[s.screen, s.center]}>
-        <TouchableOpacity style={{ position: 'absolute', top: 18, left: 20 }} onPress={() => router.back()} hitSlop={8}><Text style={s.close}>✕</Text></TouchableOpacity>
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={() => router.back()} />
+        </Stack.Toolbar>
         <Text style={s.dim}>Set a run type first</Text>
       </View>
     )
@@ -124,24 +127,24 @@ export default function SubTypeSheet() {
     set({ builder: builder.map((b, i) => (i !== bi ? b : { ...b, steps: b.steps.map((st, j) => (j === si ? { ...st, ...patch } : st)) })) })
 
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}>
-      <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8}><Text style={s.close}>✕</Text></TouchableOpacity>
-        <Text style={s.title}>Sub-type</Text>
-        <TouchableOpacity onPress={() => save(NONE)} hitSlop={8}><Text style={s.none}>None</Text></TouchableOpacity>
-      </View>
+    <View style={s.screen}>
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button onPress={() => save(NONE)}>None</Stack.Toolbar.Button>
+        <Stack.Toolbar.Button variant="done" disabled={!!problem} onPress={() => result && save(result)}>Save</Stack.Toolbar.Button>
+      </Stack.Toolbar>
 
-      <ScrollView contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {recent.length > 0 && <Chips title="Recent" subs={recent} u={u} onPick={sub => setForms(formsFrom(sub, run.distanceKm, u))} />}
         <Chips title="Presets" subs={presets} u={u} onPick={sub => setForms(formsFrom(sub, run.distanceKm, u))} />
 
-        <View style={s.seg}>
-          {(['reps', 'single', 'builder'] as Tab[]).map(t => (
-            <TouchableOpacity key={t} style={[s.segItem, tab === t && s.segOn]} onPress={() => set({ tab: t })}>
-              <Text style={[s.segText, tab === t && s.segTextOn]}>{t === 'reps' ? 'Reps' : t === 'single' ? 'Single' : 'Builder'}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <Segmented<Tab>
+          options={[{ key: 'reps', label: 'Reps' }, { key: 'single', label: 'Single' }, { key: 'builder', label: 'Builder' }]}
+          value={tab} onChange={t => set({ tab: t })}
+        />
+        {problem && <Text style={s.problem}>{problem}</Text>}  {/* why Save is off, where it can be seen */}
 
         {tab === 'reps' && (
           <View style={s.card}>
@@ -201,13 +204,8 @@ export default function SubTypeSheet() {
 
         <Text style={s.dim}>Label</Text>
         <Text style={s.preview}>{(!problem && label(result, u)) || '—'}</Text>
-        {problem && <Text style={s.problem}>{problem}</Text>}
-
-        <TouchableOpacity style={[buttons.primary, problem && { opacity: 0.4 }]} disabled={!!problem} onPress={() => result && save(result)}>
-          <Text style={buttons.primaryText}>Save</Text>
-        </TouchableOpacity>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   )
 }
 
@@ -276,20 +274,11 @@ function AmtInput({ f, onChange }: { f: AmtField; onChange: (f: AmtField) => voi
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bgApp },
   center: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10 },
-  close:  { fontFamily: fonts.body, fontSize: 18, color: colors.textPrimary },
-  title:  { fontFamily: fonts.body, fontSize: 17, fontWeight: '600', color: colors.textPrimary },
-  none:   { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },
-  body:   { paddingHorizontal: 20, gap: 14 },
+  body:   { paddingHorizontal: 20, paddingTop: 8, gap: 14 },
   dim:    { fontFamily: fonts.body, fontSize: 12, color: colors.textDim },
   chips:  { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip:   { backgroundColor: colors.bgElevated, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
   chipText: { fontFamily: fonts.mono, fontSize: 12, color: colors.textPrimary },
-  seg:    { flexDirection: 'row', backgroundColor: colors.bgSurface, borderRadius: 12, padding: 3 },
-  segItem: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 9 },
-  segOn:  { backgroundColor: colors.accent },
-  segText: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },
-  segTextOn: { color: colors.onAccent, fontWeight: '600' },
   card:   { backgroundColor: colors.bgSurface, borderRadius: 16, padding: 12, gap: 10 },
   field:  { gap: 6 },
   fieldLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.textPrimary },

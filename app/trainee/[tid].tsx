@@ -1,8 +1,7 @@
 // RA-49: one trainee for their coach: last 30 days, this week, 8 weeks, their runs. Memory only (useCoachStore).
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { removeCoaching } from '../../src/api/coach'
 import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
 import { PersonRow } from '../../src/components/Person'
@@ -57,9 +56,6 @@ export default function TraineePage() {
 
   const header = (
     <View style={s.head}>
-      <TouchableOpacity onPress={() => router.back()} style={s.back} activeOpacity={0.7} accessibilityLabel="Back">
-        <Text style={s.backIcon}>‹</Text>
-      </TouchableOpacity>
       <PersonRow name={name} sub={[username ? `@${username}` : null, since ? `your trainee since ${monthYear(since)}` : null].filter(Boolean).join(' · ')} />
       {failed && <Text style={s.note}>Couldn't load {first}'s runs. Check your connection and pull down to try again.</Text>}
       {sum && (
@@ -94,13 +90,15 @@ export default function TraineePage() {
   )
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
+    <>
       {source ? (
         <RunSourceProvider value={source}>
           <FlatList
             data={source.runs}
             keyExtractor={r => r.id}
+            style={s.safe}
             contentContainerStyle={s.list}
+            contentInsetAdjustmentBehavior="automatic"
             ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSecondary} />}
             ListHeaderComponent={header}
@@ -112,21 +110,20 @@ export default function TraineePage() {
           />
         </RunSourceProvider>
       ) : (
-        <View style={s.list}>
+        <ScrollView style={s.safe} contentContainerStyle={s.list} contentInsetAdjustmentBehavior="automatic"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSecondary} />}>
           {header}
           {!failed && <ActivityIndicator style={{ marginTop: 40 }} color={colors.textSecondary} />}
-        </View>
+        </ScrollView>
       )}
-    </SafeAreaView>
+    </>
   )
 }
 
 const s = StyleSheet.create({
   safe:     { flex: 1, backgroundColor: colors.bgApp },
-  list:     { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32 },
+  list:     { paddingHorizontal: 24, paddingBottom: 32 },
   head:     { gap: 12, marginBottom: 10 },
-  back:     { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { fontFamily: fonts.body, fontSize: 28, lineHeight: 30, color: colors.textPrimary, marginTop: -3 },
   note:     { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted },
   lime:        { backgroundColor: colors.highlight, borderRadius: 18, padding: 16, gap: 4 },
   limeEyebrow: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.ink },

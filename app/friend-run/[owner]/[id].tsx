@@ -1,8 +1,7 @@
 // RA-48: a friend's run, read-only. Shows only what the server sent: a field that isn't shared isn't there.
 import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Stack, useLocalSearchParams } from 'expo-router'
 import { friendRun } from '../../../src/api/friends'
 import { HrRangeBarsChart } from '../../../src/components/Chart'
 import { KudosButton } from '../../../src/components/FriendsFeed'
@@ -20,7 +19,6 @@ import { ZONE_NAMES, zonePcts } from '../../../src/utils/zones'
 
 export default function FriendRunScreen() {
   const { owner, id } = useLocalSearchParams<{ owner: string; id: string }>()
-  const router = useRouter()
   const { dist } = useUnits()
   const giveKudos = useFriendsStore(s => s.giveKudos)
   const [run, setRun] = useState<FriendRun | null>(null)
@@ -46,14 +44,10 @@ export default function FriendRunScreen() {
   }
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      {/* like the own run screen: scrubbing the HR chart must not swipe back */}
+    <>
+      {/* like the own run screen: scrubbing the HR chart must not swipe back (the native back button stays) */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <ScrollView contentContainerStyle={s.content}>
-        <TouchableOpacity onPress={() => router.back()} style={s.back} activeOpacity={0.7} accessibilityLabel="Back">
-          <Text style={s.backIcon}>‹</Text>
-        </TouchableOpacity>
-
+      <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
         {state === 'loading' && <ActivityIndicator style={{ marginTop: 40 }} color={colors.textSecondary} />}
         {state === 'gone' && <Text style={s.message}>This run isn't available any more.</Text>}
         {state === 'failed' && (
@@ -63,7 +57,7 @@ export default function FriendRunScreen() {
         )}
         {run && <Details run={run} dist={dist} onKudos={kudos} />}
       </ScrollView>
-    </SafeAreaView>
+    </>
   )
 }
 
@@ -127,9 +121,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 
 const s = StyleSheet.create({
   safe:     { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, gap: 18 },
-  back:     { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { fontFamily: fonts.body, fontSize: 28, lineHeight: 30, color: colors.textPrimary, marginTop: -3 },
+  content:  { paddingHorizontal: 24, paddingBottom: 32, gap: 18 },
   message:  { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center', marginTop: 40 },
   title:    { fontFamily: fonts.body, fontSize: 22, fontWeight: '600', color: colors.textPrimary },
   type:     { fontFamily: fonts.body, fontSize: 13, fontWeight: '600' },

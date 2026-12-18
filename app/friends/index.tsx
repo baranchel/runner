@@ -2,7 +2,6 @@
 import { useCallback, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { approveCoach, removeCoaching, sendCoachRequest } from '../../src/api/coach'
 import { findUser, removeFriend } from '../../src/api/friends'
 import { PersonRow } from '../../src/components/Person'
@@ -104,14 +103,8 @@ export default function Friends() {
   }
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        <View style={s.header}>
-          <TouchableOpacity onPress={() => router.back()} style={s.back} activeOpacity={0.7} accessibilityLabel="Back">
-            <Text style={s.backIcon}>‹</Text>
-          </TouchableOpacity>
-          <Text style={s.title}>Friends</Text>
-        </View>
+    <ScrollView style={s.safe} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="automatic">
         {me && <Text style={s.hint}>Your username is @{me}. Friends need it to find you.</Text>}
 
         <View style={s.search}>
@@ -193,8 +186,7 @@ export default function Friends() {
             </TouchableOpacity>
           </SwipeToRemove>
         ))}
-      </ScrollView>
-    </SafeAreaView>
+    </ScrollView>
   )
 }
 
@@ -208,11 +200,7 @@ function Small({ label, onPress, main }: { label: string; onPress: () => void; m
 
 const s = StyleSheet.create({
   safe:     { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, gap: 12 },
-  header:   { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  back:     { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { fontFamily: fonts.body, fontSize: 28, lineHeight: 30, color: colors.textPrimary, marginTop: -3 },
-  title:    { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
+  content:  { paddingHorizontal: 24, paddingBottom: 32, gap: 12 },
   hint:     { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textDim },
   label:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textSecondary, marginTop: 10 },
   search:   { flexDirection: 'row', gap: 10 },

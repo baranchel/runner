@@ -146,10 +146,9 @@ function MetricsTable({ a, b }: { a: Run; b: Run }) {
 }
 
 // Run comparison from the Strides Figma: pick A/B on top, results fill in below.
-export function CompareView({ initialA = null, initialB = null, topPad = 14 }: {
+export function CompareView({ initialA = null, initialB = null }: {
   initialA?: Run | null
   initialB?: Run | null
-  topPad?: number
 }) {
   const [slots, setSlots] = useState<Record<Slot, Run | null>>({ a: initialA, b: initialB })
   const [picking, setPicking] = useState<Slot | null>(null)
@@ -159,7 +158,7 @@ export function CompareView({ initialA = null, initialB = null, topPad = 14 }: {
 
   return (
     <>
-      <ScrollView contentContainerStyle={[s.content, { paddingTop: topPad }]}>
+      <ScrollView contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
         <View style={s.header}>
           <Text style={s.title}>See how you’re growing.</Text>
           <Text style={s.subtitle}>Two runs. A little more perspective.</Text>
@@ -209,7 +208,7 @@ export function CompareView({ initialA = null, initialB = null, topPad = 14 }: {
 }
 
 const s = StyleSheet.create({
-  content:  { paddingHorizontal: 24, paddingBottom: 32, gap: 22 },
+  content:  { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 22 },
   header:   { gap: 6 },
   title:    { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
   subtitle: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary },

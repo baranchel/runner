@@ -1,9 +1,9 @@
 // Insights detail (RA-29): one metric over Month / 3 months / Year / All, read live from Apple Health.
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
 import { TrendChart } from '../../src/components/Chart'
+import { Segmented } from '../../src/components/Segmented'
 import { readMetric } from '../../src/healthkit/insights'
 import { METRICS } from '../../src/insights/metrics'
 import {
@@ -14,13 +14,11 @@ import { useInsightsStore } from '../../src/store/useInsightsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDate, fmtHMM } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { colors, fonts, groupColors, palette } from '../../src/utils/tokens'
+import { colors, fonts, groupColors } from '../../src/utils/tokens'
 
 export default function InsightDetail() {
   const { key } = useLocalSearchParams<{ key: string }>()
   const metric0 = METRICS.find(m => m.key === key)
-  const router = useRouter()
-  const insets = useSafeAreaInsets()
   const cached = useInsightsStore(s => s.data[key])
   const [period, setPeriod] = useState<Period>('3m')
   const [d, setD] = useState<MetricData | null>(null)
@@ -50,13 +48,8 @@ export default function InsightDetail() {
     : []
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: insets.top + 12 }]}>
-      <View style={s.back}>
-        <TouchableOpacity style={s.iconBtn} onPress={() => router.back()} activeOpacity={0.7}>
-          <Text style={s.iconText}>‹</Text>
-        </TouchableOpacity>
-        <Text style={s.backTitle}>{metric.label}</Text>
-      </View>
+    <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
+      <Stack.Screen options={{ title: metric.label }} />
 
       {head && (
         <>
@@ -66,11 +59,7 @@ export default function InsightDetail() {
       )}
 
       <View style={s.seg}>
-        {PERIODS.map(p => (
-          <TouchableOpacity key={p.key} style={[s.segItem, period === p.key && s.segOn]} onPress={() => setPeriod(p.key)} activeOpacity={0.7}>
-            <Text style={[s.segText, period === p.key && s.segTextOn]}>{p.label}</Text>
-          </TouchableOpacity>
-        ))}
+        <Segmented options={PERIODS} value={period} onChange={setPeriod} />
       </View>
 
       {!d ? (
@@ -124,18 +113,10 @@ export default function InsightDetail() {
 const s = StyleSheet.create({
   screen:   { flex: 1, backgroundColor: colors.bgApp },
   content:  { paddingHorizontal: 18, paddingBottom: 40 },
-  back:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 },
-  iconBtn:  { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  iconText: { fontSize: 22, lineHeight: 24, color: colors.textPrimary },
-  backTitle:{ fontFamily: fonts.body, fontSize: 15, fontWeight: '600', color: colors.textPrimary },
   big:      { fontFamily: fonts.mono, fontSize: 44, fontWeight: '600', color: colors.textPrimary },
   bigUnit:  { fontFamily: fonts.body, fontSize: 15, fontWeight: '500', color: colors.textMuted },
   meta:     { fontFamily: fonts.body, fontSize: 12, color: colors.textFaint, marginTop: 4 },
-  seg:      { flexDirection: 'row', backgroundColor: palette.fill, borderRadius: 12, padding: 3, marginTop: 16, marginBottom: 12 },
-  segItem:  { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 9 },
-  segOn:    { backgroundColor: palette.card },
-  segText:  { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted },
-  segTextOn:{ color: colors.textPrimary, fontWeight: '600' },
+  seg:      { marginTop: 16, marginBottom: 12 },
   chartBox: { backgroundColor: colors.bgChart, borderRadius: 16, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 8 },
   none:     { fontFamily: fonts.body, fontSize: 13, color: colors.textDim, textAlign: 'center', marginVertical: 40 },
   stats:    { flexDirection: 'row', gap: 10, marginTop: 12 },

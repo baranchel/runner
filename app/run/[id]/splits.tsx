@@ -1,5 +1,5 @@
-import { ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunSource } from '../../../src/run/RunSource'
@@ -19,10 +19,17 @@ export default function SplitsScreen() {
   const insets = useSafeAreaInsets()
   const run = useRunSource().runs.find(r => r.id === id)  // RA-49: own or a trainee's
   const units = useUnits()
+  // xmark on the left of the sheet's bar; also on the not-found view so there is always a way out
+  const close = (
+    <Stack.Toolbar placement="left">
+      <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={() => router.back()} />
+    </Stack.Toolbar>
+  )
 
   if (!run) {
     return (
       <View style={[s.screen, s.center]}>
+        {close}
         <Text style={s.notFound}>Run not found</Text>
       </View>
     )
@@ -39,14 +46,7 @@ export default function SplitsScreen() {
 
   return (
     <View style={s.screen}>
-      {/* header */}
-      <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.closeBtn} activeOpacity={0.7}>
-          <Text style={s.closeIcon}>✕</Text>
-        </TouchableOpacity>
-        <Text style={s.headerTitle}>Splits</Text>
-      </View>
-
+      {close}
       <ScrollView style={s.body} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={s.tableRow}>
           {/* pinned: split number */}
@@ -103,28 +103,6 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bgApp },
   center: { alignItems: 'center', justifyContent: 'center' },
   notFound: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
-
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-  },
-  closeBtn: {
-    position: 'absolute',
-    left: 14,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeIcon:   { fontFamily: fonts.body, fontSize: 16, color: colors.textPrimary },
-  headerTitle: { fontFamily: fonts.body, fontSize: 18, fontWeight: '800', color: colors.textPrimary },
 
   body:      { flex: 1, paddingHorizontal: 18 },
   tableRow:  { flexDirection: 'row' },

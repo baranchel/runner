@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { approveRequest, removeFriend, sendRequest } from '../../src/api/friends'
 import { PersonRow } from '../../src/components/Person'
 import { DEFAULT_SHARES, SHARE_LABEL, SHARES, toggleShare, type Share } from '../../src/friends/friends'
@@ -56,11 +55,7 @@ export default function FriendSharing() {
   ])
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={s.content}>
-        <TouchableOpacity onPress={() => router.back()} style={s.back} activeOpacity={0.7} accessibilityLabel="Back">
-          <Text style={s.backIcon}>‹</Text>
-        </TouchableOpacity>
+    <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
         <PersonRow name={name} sub={username ? `@${username}` : null} />
         <Text style={s.title}>What {first} sees</Text>
         <Text style={s.hint}>Always shared: date, distance, time and pace. This is about all your runs, past ones too.</Text>
@@ -85,16 +80,13 @@ export default function FriendSharing() {
             <Text style={[buttons.primaryText, { fontSize: 15 }]}>{mode === 'send' ? 'Send request' : 'Approve'}</Text>
           </TouchableOpacity>
         )}
-      </ScrollView>
-    </SafeAreaView>
+    </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
   safe:     { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, gap: 14 },
-  back:     { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { fontFamily: fonts.body, fontSize: 28, lineHeight: 30, color: colors.textPrimary, marginTop: -3 },
+  content:  { paddingHorizontal: 24, paddingBottom: 32, gap: 14 },
   title:    { fontFamily: fonts.body, fontSize: 22, fontWeight: '600', color: colors.textPrimary, marginTop: 6 },
   hint:     { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textDim },
   group:    { backgroundColor: colors.bgSurface, borderRadius: 18, paddingHorizontal: 14 },

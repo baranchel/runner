@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import {
-  Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Alert, Image, Keyboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { signInInfo } from '../src/api/auth'
 import { claimUsername } from '../src/api/friends'
@@ -12,7 +12,7 @@ import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore, useUnits } from '../src/store/useProfileStore'
 import { useRunStore } from '../src/store/useRunStore'
 import { autoHrMax, estimateHrMax, isoDate, parseNum, type Sex } from '../src/utils/profile'
-import { buttons, colors, fonts } from '../src/utils/tokens'
+import { buttons, colors, fonts, palette } from '../src/utils/tokens'
 import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '../src/utils/units'
 
 // RA-11 onboarding (after Health) and RA-10 edit from Settings (?mode=edit). RA-6: height / weight are typed in the user's units, saved as cm / kg.
@@ -107,8 +107,10 @@ export default function PersonalInfo() {
       setSaving(false)
       if (!navigation.isFocused()) return  // left while checking: nothing else of the form is saved
       if (res !== 'ok') {
-        return setNameError(res === 'taken' ? 'That username is taken. Try another.'
-          : "Couldn't check the username. You need internet to choose one.")
+        const msg = res === 'taken' ? 'That username is taken. Try another.'
+          : "Couldn't check the username. You need internet to choose one."
+        setNameError(msg)
+        return Alert.alert(msg)  // the header Save is out of sight of the field's own error text
       }
     }
     useProfileStore.getState().save(session.user.id, {
@@ -124,9 +126,21 @@ export default function PersonalInfo() {
   }
 
   return (
-    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={s.container} keyboardShouldPersistTaps="handled" pointerEvents={saving ? 'none' : 'auto'}>
-        <Text style={s.title}>{editing ? 'Personal info' : 'About you'}</Text>
+    <View style={s.screen}>
+      {/* Only the edit use has a header (set in _layout from ?mode=edit); onboarding stays full screen. */}
+      {editing && <Stack.Screen options={{ title: saving ? 'Checking…' : 'Personal info' }} />}
+      {editing && (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      )}
+      {editing && (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button variant="done" disabled={!canSave || saving} onPress={save}>Save</Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      )}
+      <ScrollView contentContainerStyle={[s.container, editing && s.containerEdit]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets pointerEvents={saving ? 'none' : 'auto'}>
+        {!editing && <Text style={s.title}>About you</Text>}
         {!editing && (
           <Text style={s.body}>We filled in what Apple Health knows. Check it and fill in the rest.</Text>
         )}
@@ -168,7 +182,7 @@ export default function PersonalInfo() {
             <Image source={require('../assets/calendar.png')} style={s.icon} resizeMode="contain" />
           </TouchableOpacity>
           {dobOpen && (  // opens at 1990 for scrolling; dob stays empty until the user picks
-            <DateTimePicker mode="date" display="spinner" themeVariant="dark" maximumDate={new Date()}
+            <DateTimePicker mode="date" display="spinner" themeVariant="light" accentColor={palette.running} maximumDate={new Date()}
               value={dob ? toDate(dob) : new Date(1990, 0, 1)} onChange={(_, d) => { if (d) setDob(isoDate(d)) }} />
           )}
         </View>
@@ -204,17 +218,14 @@ export default function PersonalInfo() {
         {nameError && <Text style={s.error}>{nameError}</Text>}
         {!numsValid && <Text style={s.error}>Numbers must be above 0.</Text>}
 
-        <TouchableOpacity style={[buttons.primary, s.cta, (!canSave || saving) && { opacity: 0.5 }]}
-          onPress={save} disabled={!canSave || saving} activeOpacity={0.82}>
-          <Text style={[buttons.primaryText, s.ctaText]}>{saving ? 'Checking…' : editing ? 'Save' : 'Continue'}</Text>
-        </TouchableOpacity>
-        {editing && (
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
-            <Text style={s.cancel}>Cancel</Text>
+        {!editing && (
+          <TouchableOpacity style={[buttons.primary, s.cta, (!canSave || saving) && { opacity: 0.5 }]}
+            onPress={save} disabled={!canSave || saving} activeOpacity={0.82}>
+            <Text style={[buttons.primaryText, s.ctaText]}>{saving ? 'Checking…' : 'Continue'}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   )
 }
 
@@ -253,6 +264,7 @@ function NumField({ label, unit, value, onChange, decimal, placeholder, note, se
 const s = StyleSheet.create({
   screen:    { flex: 1, backgroundColor: colors.bgApp },
   container: { paddingHorizontal: 24, paddingTop: 70, paddingBottom: 40, gap: 14 },
+  containerEdit: { paddingTop: 14 },  // the native header takes the top
   title:     { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 25, fontWeight: '600' },
   body:      { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
 
@@ -285,5 +297,4 @@ const s = StyleSheet.create({
   error:     { color: colors.danger, fontFamily: fonts.body, fontSize: 12 },
   cta:       { marginTop: 8, paddingVertical: 15, alignSelf: 'stretch' },
   ctaText:   { fontSize: 15 },
-  cancel:    { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, fontWeight: '600', textAlign: 'center', paddingVertical: 12 },
 })

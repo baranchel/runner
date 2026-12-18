@@ -1,8 +1,7 @@
 // Running insight detail (RA-45): the series behind one running insight, how it is worked out, and the runs it uses.
 // Shared by every running card (and the load + HRV card). Text = the same daily wording as the card.
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
 import { TrendChart } from '../../src/components/Chart'
 import { RunCard } from '../../src/components/RunCard'
 import type { InsightKey } from '../../src/insights/rules'
@@ -23,25 +22,18 @@ const MAX_ROWS = 20   // a long streak can cover 100+ runs; the newest 20 are en
 
 export default function RunInsight() {
   const { key } = useLocalSearchParams<{ key: string }>()
-  const router = useRouter()
-  const insets = useSafeAreaInsets()
   const { feed, words } = useFeed()
   const runs = useRunStore(s => s.runs)
   const units = useUnits()
   const f = [feed.hero, ...feed.running].find(x => x?.key === key && x.side === 'running')
-  if (!f) return <Redirect href="/insights" />
+  if (!f) return <Redirect href="/health" />
   const w = words.get(f.key)!
   const ids = new Set(f.runIds ?? [])
   const based = runs.filter(r => ids.has(r.id))   // store order = newest first
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: insets.top + 12 }]}>
-      <View style={s.back}>
-        <TouchableOpacity style={s.iconBtn} onPress={() => router.back()} activeOpacity={0.7}>
-          <Text style={s.iconText}>‹</Text>
-        </TouchableOpacity>
-        <Text style={s.eyebrow}>{w.eyebrow}</Text>
-      </View>
+    <ScrollView style={s.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
+      <Stack.Screen options={{ title: w.eyebrow }} />
 
       <Text style={s.headline}>{w.headline}</Text>
       {!!w.meaning && <Text style={s.meaning}>{w.meaning}</Text>}
@@ -63,10 +55,6 @@ export default function RunInsight() {
 const s = StyleSheet.create({
   screen:   { flex: 1, backgroundColor: colors.bgApp },
   content:  { paddingHorizontal: 18, paddingBottom: 40 },
-  back:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 },
-  iconBtn:  { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  iconText: { fontSize: 22, lineHeight: 24, color: colors.textPrimary },
-  eyebrow:  { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.6, color: colors.textFaint },
   headline: { fontFamily: fonts.body, fontSize: 20, lineHeight: 26, fontWeight: '700', color: colors.textPrimary },
   meaning:  { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: 6 },
   guideline:{ fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textFaint, marginTop: 4, fontStyle: 'italic' },

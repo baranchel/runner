@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import {
-  Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore } from '../src/store/useProfileStore'
 import { useRunStore } from '../src/store/useRunStore'
@@ -80,9 +80,15 @@ export default function HrZones() {
   }
 
   return (
-    <KeyboardAvoidingView style={st.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={st.container} keyboardShouldPersistTaps="handled">
-        <Text style={st.title}>Your heart-rate zones</Text>
+    <View style={st.screen}>
+      {/* Only the edit use has a header (set in _layout from ?mode=edit); onboarding stays full screen. */}
+      {editing && (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      )}
+      <ScrollView contentContainerStyle={[st.container, editing && st.containerEdit]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        {!editing && <Text style={st.title}>Your heart-rate zones</Text>}
         <Text style={st.body}>Same heart, four ways to split it into 5 zones. Tap one to compare.</Text>
 
         <View style={st.cols}>
@@ -150,11 +156,6 @@ export default function HrZones() {
           onPress={() => { Keyboard.dismiss(); setConfirming(true) }} disabled={!current} activeOpacity={0.82}>
           <Text style={[buttons.primaryText, st.ctaText]}>{cta}</Text>
         </TouchableOpacity>
-        {editing && (
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
-            <Text style={st.secondary}>Cancel</Text>
-          </TouchableOpacity>
-        )}
       </ScrollView>
 
       <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(false)}>
@@ -175,7 +176,7 @@ export default function HrZones() {
           </View>
         </View>
       </Modal>
-    </KeyboardAvoidingView>
+    </View>
   )
 }
 
@@ -228,6 +229,7 @@ function BpmField({ label, value, onChange }: { label: string; value: string; on
 const st = StyleSheet.create({
   screen:    { flex: 1, backgroundColor: colors.bgApp },
   container: { paddingHorizontal: 24, paddingTop: 70, paddingBottom: 40, gap: 12 },
+  containerEdit: { paddingTop: 14 },  // the native header takes the top
   title:     { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 25, fontWeight: '600' },
   body:      { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
 

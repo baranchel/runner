@@ -3,11 +3,11 @@
 // ?then=past-runs continues to the past-runs step after Done / Skip.
 import { useState } from 'react'
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { displayName } from '../../src/shoes/shoes'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
-import { buttons, colors, fonts, runTypeColor } from '../../src/utils/tokens'
+import { colors, fonts, runTypeColor } from '../../src/utils/tokens'
 
 export default function ShoeDefaults() {
   const router = useRouter()
@@ -18,7 +18,15 @@ export default function ShoeDefaults() {
   const [ticked, setTicked] = useState<Set<string>>(
     () => new Set(types.filter(t => t.defaultShoeId === id || t.id === type).map(t => t.id)),
   )
-  if (!shoe) return null
+  if (!shoe) {  // deleted meanwhile: still a way out of the sheet
+    return (
+      <View style={s.screen}>
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={() => router.back()} />
+        </Stack.Toolbar>
+      </View>
+    )
+  }
 
   const next = () => {
     if (then === 'past-runs') router.replace({ pathname: '/shoes/past-runs', params: { id } })
@@ -38,6 +46,12 @@ export default function ShoeDefaults() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      <Stack.Toolbar placement="left">
+        <Stack.Toolbar.Button onPress={next}>Skip</Stack.Toolbar.Button>
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button variant="done" onPress={done}>Done</Stack.Toolbar.Button>
+      </Stack.Toolbar>
       <Text style={s.title}>Default for which runs?</Text>
       <Text style={s.sub}>New runs of these types get {displayName(shoe)}. Past runs don't change.</Text>
       {types.map(t => {
@@ -52,17 +66,13 @@ export default function ShoeDefaults() {
           </TouchableOpacity>
         )
       })}
-      <View style={s.actions}>
-        <TouchableOpacity style={buttons.outline} onPress={next}><Text style={buttons.outlineText}>Skip</Text></TouchableOpacity>
-        <TouchableOpacity style={[buttons.primary, { flex: 1 }]} onPress={done}><Text style={buttons.primaryText}>Done</Text></TouchableOpacity>
-      </View>
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
   screen:  { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 18, paddingTop: 28, paddingBottom: 60 },
+  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 60 },
   title:   { fontFamily: fonts.body, fontSize: 22, fontWeight: '700', color: colors.textPrimary },
   sub:     { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 4, marginBottom: 10 },
   row:     { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12,
@@ -73,5 +83,4 @@ const s = StyleSheet.create({
   dot:     { width: 10, height: 10, borderRadius: 5 },
   rowText: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
   now:     { maxWidth: 150, fontFamily: fonts.body, fontSize: 11, color: colors.textGhost },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 24, alignItems: 'center' },
 })
