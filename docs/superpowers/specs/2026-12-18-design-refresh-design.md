@@ -74,7 +74,7 @@ They replace `groupColors` in `src/utils/tokens.ts`. A category colour appears o
 
 - **Progress gold** `#C99A06` (fill `#FBF0CC`, text `#9A7400`): earned badges and podium places only. Locked badges are `#EFEFF4` with an `#AEAEB2` icon. `assets/medal.png` is never tinted.
 - **Run types** keep `oklch(0.66 0.17 <hue>)`, shown only as small dots and pills, never as coloured text, so a type close to Tartan can't be mistaken for a link.
-- **Run screen:** the pace chart keeps its blues (`#3b82f6`, `#2f6fe0`, `#7db0ff`, `#9dc0ff`), the HR line stays red, elevation stays green, and zones Z1–Z5 keep today's yellow → red. The stat icon tints (gold, teal, orange, sky) are checked on white during the build; the pace orange may move slightly away from Tartan.
+- **Run screen:** the pace chart keeps its blues (`#3b82f6`, `#2f6fe0`, `#7db0ff`), with the average line and number in ink, the HR line stays red, elevation stays green, and zones Z1–Z5 keep today's yellow → red. The stat icon tints (gold, teal, orange, sky) are checked on white during the build; the pace orange may move slightly away from Tartan.
 - **Danger** `#D70015`: Delete account and other destructive actions only. Log out is plain ink.
 
 ### What goes away
@@ -141,7 +141,7 @@ One style everywhere except the run screen's charts, which keep their colours an
 |---|---|
 | Tabs | `house`, `figure.run`, `heart`, `person.2`, `ellipsis` |
 | Target | `target` |
-| Health groups | Heart `heart`, Fitness `lungs`, Running form `shoeprints.fill`, Sleep `bed.double`, Body `figure`, Activity `figure.walk` |
+| Health groups | Heart `heart`, Fitness `lungs`, Running form `shoeprints.fill`, Sleep `bed.double`, Body `figure.stand`, Activity `figure.walk` |
 | Run stats | distance `ruler`, time `stopwatch`, pace `speedometer`, calories `flame`, elevation `mountain.2`, heart rate `heart`, weather `cloud.sun` |
 | Runs | search `magnifyingglass`, filters `line.3.horizontal.decrease`, compare `arrow.left.arrow.right` |
 | People | friend request `person.badge.plus`, kudos `hand.thumbsup` |
