@@ -103,12 +103,13 @@ app/
   reset-password.tsx           ← deep-link target: set new password
   auth-callback.tsx            ← deep-link target: email confirmation
   (tabs)/
-    _layout.tsx                ← bottom tab bar (Insights, Health, Dashboard, Runs, More); opens on Dashboard
-    insights.tsx               ← RA-45 Smart Insights feed
-    health.tsx                 ← Apple Health trend cards (RA-29)
-    dashboard.tsx              ← Dashboard (running only)
-    runs.tsx                   ← Runs tab (Mine = the run list, Friends = `FriendsFeed`, Trainees = `TraineesList`, only for a coach)
-    more.tsx                   ← profile card + settings rows
+    _layout.tsx                ← native tab bar (Home, Runs, Health, People, More); opens on Home
+    <tab>/_layout.tsx          ← the tab's native Stack (header options from src/components/headers.ts)
+    dashboard/index.tsx        ← Home (running only)
+    runs/index.tsx             ← Runs (run list, search, filters, select, compare) | Progress (`ProgressView`: targets, badges)
+    health/index.tsx           ← Health (Apple Health trend cards, RA-29) | Insights (`InsightsFeed`, RA-45)
+    people/index.tsx           ← Friends (`FriendsFeed`) | Trainees (`TraineesList`)
+    more/index.tsx             ← profile card + settings rows
   insight/[key].tsx           ← RA-29 metric detail (Month / 3 months / Year / All)
   insight-run/[key].tsx       ← RA-45 running insight detail
   achievements/                ← RA-37: index (all badges), [key] (badge + podium), runs (?from&to, runs of a streak / month), new (full-screen moment)
@@ -141,6 +142,14 @@ src/
   types/                       ← index.ts (Run, RunType, User interfaces)
   utils/                       ← format.ts, chart.ts, stats.ts, zones.ts (pure zone math, `node src/utils/zones.check.ts`), compare.ts (metrics + per-row "better" rule), profile.ts (pure profile + HRmax logic, `node src/utils/profile.check.ts`)
 ```
+
+### Navigation (design refresh phase 2, 2026-12-18)
+
+- **Tab bar:** `NativeTabs`. Each tab has its own native `Stack`; pushed pages and modals stay in the root `Stack` (`app/_layout.tsx`), so they cover the tab bar.
+- **Headers:** `pageHeader` (transparent, content scrolls under), `largeHeader` (large title), `solidHeader` (opaque: tabs with a switch, sheets, anything with a fixed part under the bar). iOS 26+ draws the glass; older versions get a blur.
+- **All tabs are mounted from the start**, so work tied to a tab goes in `useFocusEffect`, not `useEffect`.
+- **Going back to a tab from a pushed page:** `router.dismissTo`, not `navigate`, which would push a second set of tabs.
+- **Edit mode** of `personal-info`, `hr-zones`, `health-access` (`?mode=edit`) has a header; onboarding has none (`editBar` in `app/_layout.tsx`).
 
 ### Data Model
 
@@ -281,7 +290,7 @@ Spec: `docs/superpowers/specs/2026-11-28-run-sub-type-design.md`. Plan: `docs/su
 
 All runs search, on the phone only (runs are already in memory; works offline, nothing stored). Spec `docs/superpowers/specs/2026-11-29-search-design.md`.
 - `src/search/search.ts` (pure): `candidates(term)` reads a term as every metric it could mean (km, min, pace, time, bpm, spm, m climb, kcal, °, month, year, day + month, text); `suggest()` keeps readings with ≥ 1 run, in a fixed most-commonly-searched order (km first, ° last), not by count; `matches()` uses near-value tolerances (km / time ±5%, pace ±10 s/km, HR / cadence ±5, climb ±20%, kcal ±10%, temp ±2°); text = name, notes, type, sub-type. `splitDraft()` decides when a typed space turns a term into a pill (a number waits while the next word could be a unit or month).
-- `app/(tabs)/runs.tsx`: pills + the term being typed (its first chip) filter runs before the sub-type filter and `buildSections`, so sort, month headers and bulk Select all follow. `RunCard` `extra` shows a matched metric the row doesn't show.
+- `app/(tabs)/runs/index.tsx` (native search bar, set / cleared through its ref): pills + the term being typed (its first chip) filter runs before the sub-type filter and `buildSections`, so sort, month headers and bulk Select all follow. `RunCard` `extra` shows a matched metric the row doesn't show.
 - Units are km / °C until RA-6.
 
 ### Filters (RA-17)
@@ -319,7 +328,7 @@ Spec: `docs/superpowers/specs/2026-11-23-shoes-design.md`. Plan: `docs/superpowe
 
 ### Insights (RA-29)
 
-The Insights tab shows 25 Apple Health metrics in 6 groups (heart, fitness, running form, sleep, body, activity). Spec: `docs/superpowers/specs/2026-11-23-health-data-design.md`.
+The Health tab shows 25 Apple Health metrics in 6 groups (heart, fitness, running form, sleep, body, activity). Spec: `docs/superpowers/specs/2026-11-23-health-data-design.md`.
 - **Read live, nothing stored.** `src/healthkit/insights.ts` reads HealthKit; `useInsightsStore` caches the last 91 days in memory (re-read on focus/foreground at most every 10 min, pull-to-refresh forces it). The detail screen reads its own period (Month / 3 months / Year / All) directly.
 - **Only the layout is stored:** `profiles.insights_layout` (`{hidden, order}`), changed on the Edit screen through `writeChange` + `syncNow`.
 - A metric with no data is hidden on the tab (and marked "No data in Health" in Edit). Denied permission looks the same as no data, so the tab shows "Allow Apple Health access…".
@@ -410,11 +419,11 @@ Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers
 - **Memory only:** `useCoachStore` holds `home`, the loaded trainees and `seen`; emptied on logout, answers that were on their way are dropped (`epoch`). Trainees' runs never reach the run store or SQLite: `pullSince()` and the user's own totals, badges and targets would mix them in (same reason as Friends). `drop(id)` removes a trainee's runs from memory when they are removed.
 - **Read with the app's own code:** `trainee_data()` sends runs in the synced-row shape, so `fromServer()` (`src/coach/coach.ts`) reads them with `rowToRun()`. A trainee's sub-types (`eff`) are worked out once there, not per screen.
 - **`RunSource`** (`src/run/RunSource.tsx`): the run screen, Splits / Zones / Segments and `RunCard` call `useRunSource()`: own stores by default (no change in behaviour), a trainee's runs read-only inside `<RunSourceProvider>`. `readOnly` hides Edit, the type / sub-type / shoe pills as buttons, Compare, kudos and badges. `useSourceStarts()` is separate because working out the zone starts scans every run. `base` is the route (`/run` or `/trainee/<id>/run`). The routes under `app/trainee/[tid]/run` wrap the same screens in `TraineeRuns`.
-- **Trainees side of the Runs tab** (`TraineesList`): search (name or `@username`), sorted by the latest run, built for ~100 trainees. "Last run today / yesterday" uses `lastDay` (the run's own date), so a run just after midnight isn't "yesterday"; `lastAt` (UTC) is for sorting and dots.
+- **Trainees side of the People tab** (`TraineesList`): search (name or `@username`), sorted by the latest run, built for ~100 trainees. "Last run today / yesterday" uses `lastDay` (the run's own date), so a run just after midnight isn't "yesterday"; `lastAt` (UTC) is for sorting and dots.
 - **Swipe to remove** (`src/components/SwipeToRemove.tsx`, shared with My shoes): trainee rows, Your coach and Your friends rows. `ask(close)` shows the confirmation; `close()` slides the row back on Cancel or a failed save.
 - **Lime dots:** per trainee the phone keeps one value, `seen` = the newest run start shown on their page, in `sync_state` (`getMeta` / `setMeta`; wiped when another user signs in; dates only). A run is new when it started after `seen`. Opening the page counts as seeing. A phone that never opened a page shows the dot on the row but none on the runs.
 - **Trainee page:** simple cards from `summary()` (30 days, week, 8 weeks; the 8-week bars are Views like the Dashboard's week bars, not `Chart`), not the Dashboard cards, which read the user's own stores. Trainees' runs stay out of the Friends feed.
-- **Friends screen:** Coach button on a search result (also when that person already sent you a friend request), coach request card, Sent "Coach request", **Your coach** row with Remove. The Runs tab dot also lights for a waiting coach request.
+- **Friends screen:** Coach button on a search result (also when that person already sent you a friend request), coach request card, Sent "Coach request", **Your coach** row with Remove. The People tab badge also lights for a waiting coach request.
 - **No SQLite change.** Migration `supabase/migrations/2026-12-18-coach.sql`, index `runs (user_id, date)`.
 - **Before the public release (RA-33):** who may coach, blocking, limits on requests, coaching in the privacy policy.
 

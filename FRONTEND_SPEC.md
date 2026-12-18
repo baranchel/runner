@@ -6,7 +6,7 @@ Mobile-first running tracker app. Single screen, 420 × 900 px at design time; s
 
 ## Design Tokens
 
-> **Design refresh (2026-12-18):** the colour, type and icon tables below describe the old dark theme. The current values are in `docs/superpowers/specs/2026-12-18-design-refresh-design.md` and `palette` in `src/utils/tokens.ts`. These tables are rewritten in phase 3.
+> **Design refresh (2026-12-18):** the colour, type and icon tables below describe the old dark theme. The current values are in `docs/superpowers/specs/2026-12-18-design-refresh-design.md` and `palette` in `src/utils/tokens.ts`. These tables are rewritten in phase 3. Phase 2 replaced every hand-drawn bar, back square, ✕ / Cancel / Save button, one-choice switch and date wheel (except birth date) with the native iOS one; where a section below still describes those, the native one is right.
 
 ### Colors
 Palette comes from the Strides Figma file (dark). Translucent lavender layers are
@@ -675,11 +675,11 @@ Spec: `docs/superpowers/specs/2026-11-23-shoes-design.md`. Entry: Settings → "
 - **Dashboard shoe warning card:** one per active shoe from 90 % (again at 100 %) until dismissed. Fill `#3a2414` (`iconOrange` blended over `bgApp`), 1 px `iconOrange` border, radius 18, padding 14. Title Inter 14 / 700 `#ffd0ad`: "<name> is at 92%" / "<name> has reached its limit"; ✕ right in `#ffb27a`. Body 13 `#ffb27a`: "644 / 700 km · Time to get a new pair." plus an underlined "Retire" link (confirm alert). Tap the card → shoe page. These three oranges are inline in `dashboard.tsx`, not tokens.
 - **Pop-ups (native alerts):** 90 %: title "<name> is at 92%", text "644 / 700 km. Time to get a new pair.", OK. 100 %: "<name> has reached its limit", "702 / 700 km", buttons Close / Retire. One pop-up per level per shoe.
 
-## Health tab (RA-29, was the Insights tab)
+## Health tab (RA-29)
 
 Heading + dark card style from Figma "01 Data & insights"; Bar will redesign later. Mockup: `.superpowers/brainstorm/insights/insights-v2.html` (gitignored).
 
-- **Heading:** "Your body, over time." Inter 26 / 700, line 30; sub "From Apple Health · last 30 days" Inter 13 `textDim`. Outline "Edit" button top right (hidden when there is no Health data).
+- **Bar:** switch Health | Insights in the middle; Edit on the right on the Health side (hidden when there is no Health data). First line of the page: "From Apple Health · last 30 days" 13 `textDim`.
 - **Group header:** 9 × 9 dot (radius 3, group colour) + title Inter 17 / 600; optional note on the right, Inter 11 `textFaint`. Gap between groups 22.
 - **Card:** `bgSurface`, 1 px `borderDefault`, radius 16, padding 12/12/10, two per row (48.5 %, gap 10), min height 128; wide cards (HR notifications, VO2max, Sleep, Other workouts) full width. Label Inter 10 / 600 uppercase, tracking 0.6, `groupLabelColors`. Value JetBrains Mono 26 / 600 + unit Inter 12 `textMuted`. Meta Inter 11 `textFaint`, one line.
 - **Sparkline:** lines for rate-like metrics (resting HR, HRV, weight…), bars for totals (steps, stand hours); group colour, last bar full opacity, the rest 40 %. Height 30 (wide 40). Sleep card has a stage bar (awake / core / deep / REM in `sleepColors`) with a legend instead.
@@ -724,7 +724,7 @@ Full design: `docs/superpowers/specs/2026-12-15-achievements-design.md`, mockups
 
 ## Friends (RA-48)
 
-- **Runs tab:** title "Runs"; under it a switch Mine | Friends (`bgElevated`, radius 12, selected = lavender fill, ink text 13 / 600). Friends side: lime "Friends (3) ›" at the right of the title. Tab icon gets an 8 px lime dot while a request or new kudos waits.
+- **People tab, Friends side:** switch Friends | Trainees in the bar, `person.badge.plus` on the right. Above the feed: "Your friends (3) ›" and, when something waits, "1 request is waiting for you". The tab icon gets a badge while a request or new kudos waits.
 - **Feed card:** `bgSurface`, radius 18; initials circle 34 px (`accentMuted`) + full name 14 / 600 + date 11; distance · time · pace mono 13; "2 kudos" at the left, **Give kudos** (outline) / **Kudos given** (lime) at the right. New kudos: one row with a lime outline above the feed.
 - **Friends screen** (`app/friends/index`): back square 46 × 44, title 25, own username, exact-username box + lime Find, then WAITING FOR YOU / SENT / YOUR FRIENDS as cards.
 - **What {name} sees** (`app/friends/[id]`): one card of rows with the native iOS switch (lime when on); Send request / Approve button, or "Remove friend" in `danger`.
@@ -734,7 +734,7 @@ Full design: `docs/superpowers/specs/2026-12-15-achievements-design.md`, mockups
 
 ## Coach (RA-49)
 
-- **Runs tab:** the switch is Mine | Friends | Trainees (same style as Friends); Trainees appears once the user has an accepted trainee. The tab dot also lights for a waiting coach request.
+- **People tab:** the Trainees side is always there; empty it invites "Coach a runner". The tab badge also lights for a waiting coach request.
 - **Trainees side:** search box (`bgSurface`, radius 12, 14) above one card per trainee (`bgSurface`, radius 18, padding 14, 10 gap): initials circle + full name 14 / 600 + "Last run today · Intervals" 11 (or "No runs yet"); at the right km mono 14 / 500 and "3 runs this week" 11. A lime "● " before the km = a run not opened yet. Pull to refresh; a failed load says "Couldn't load your trainees. Check your connection and pull down to try again." (12, muted).
 - **Trainee page** (`app/trainee/[tid]`): back square 46 × 44; initials, full name, `@username`, "Your trainee since Dec 2026". Cards radius 18, padding 16: **Last 30 days** (lime, ink text: km mono 26 / 600, runs, average pace, main zone share), **This week** (km · runs, mono 18), **Last 8 weeks** (one bar per week, `accent`, the tallest lime, radius 4), then RUNS as `RunCard`s with a lime dot on runs not opened yet, and "Remove trainee" in `danger` at the bottom. No runs: "No runs from Dana yet."
 - **Friends screen:** a result gets **Add friend** and **Coach** buttons; "Coach request sent" / "Your trainee" as a hint. WAITING FOR YOU shows a coach card: "Dana wants to coach you. A coach sees all your runs: charts, splits, heart rate, notes, shoe. Never your Apple Health data." with Approve / Decline. SENT shows "Coach request" with Cancel. **YOUR COACH** / YOUR COACHES between Waiting and Friends: name, since, the same text, **Remove**.
