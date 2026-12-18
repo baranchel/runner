@@ -1,4 +1,4 @@
-# Chronodrom — Architecture
+# Soleprint — Architecture
 
 ## What We're Building
 

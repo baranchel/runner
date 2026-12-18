@@ -1,10 +1,12 @@
-# Chronodrom — Frontend Implementation Spec
+# Soleprint — Frontend Implementation Spec
 
 Mobile-first running tracker app. Single screen, 420 × 900 px at design time; stretch to device width on real devices.
 
 ---
 
 ## Design Tokens
+
+> **Design refresh (2026-12-18):** the colour, type and icon tables below describe the old dark theme. The current values are in `docs/superpowers/specs/2026-12-18-design-refresh-design.md` and `palette` in `src/utils/tokens.ts`. These tables are rewritten in phase 3.
 
 ### Colors
 Palette comes from the Strides Figma file (dark). Translucent lavender layers are
