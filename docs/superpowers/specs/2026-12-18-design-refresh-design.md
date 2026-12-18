@@ -103,7 +103,7 @@ Bar: use everything the iPhone has, in all places; a rebuild is fine; Liquid Gla
 - Tab bar, navigation bars, back / Cancel / Save buttons, menus, search field, segmented controls, sheets and date pickers are the real iOS ones. On iOS 26 and later they get Liquid Glass from the system; older versions show their normal look.
 - Glass is for controls that float over content (the Compare / Set type bar on Runs). Cards stay flat and white, so numbers stay readable.
 - On Runs, Health and People the switch sits in the middle of the navigation bar, in place of a large title. Home, More and pushed list pages have large titles.
-- On Runs, sort, All time, Select and Compare move into a menu in the bar, next to the Filters button.
+- On Runs, sort, All time, Select and Compare move into a menu on the right of the bar; the Filters button is on the left, so the switch stays in the middle.
 
 ## 5. Charts
 

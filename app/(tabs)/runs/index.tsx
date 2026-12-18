@@ -1,4 +1,4 @@
-// Runs tab: Runs | Progress. Runs = all runs with the native search bar, a Filters button and a … menu in the bar.
+// Runs tab: Runs | Progress. Runs = all runs with the native search bar, Filters on the left of the bar and a … menu on the right.
 // Progress = Targets + Achievements. Each side is built when first shown, then stays mounted, so each keeps its scroll position.
 import { Alert, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TouchableOpacity, View, type ViewProps } from 'react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -225,8 +225,9 @@ export default function Runs() {
           onCancelButtonPress={clearSearch}
         />
       )}
-      {/* children come and go with the side and the mode; an empty toolbar clears the bar */}
-      <Stack.Toolbar placement="right">
+      {/* Children come and go with the side and the mode; an empty toolbar clears the bar.
+          One button on each side keeps the switch in the middle: two on the right pushed it left, so it jumped while it was gliding. */}
+      <Stack.Toolbar placement="left">
         {view === 'runs' && (
           <Stack.Toolbar.Button
             icon="line.3.horizontal.decrease"
@@ -235,6 +236,8 @@ export default function Runs() {
             onPress={() => setSheet(true)}
           />
         )}
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
         {view === 'runs' && mode === 'none' && (
           <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More options">
             <Stack.Toolbar.MenuAction icon="checkmark.circle" onPress={() => enterMode('bulk')}>Select runs</Stack.Toolbar.MenuAction>

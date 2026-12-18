@@ -90,6 +90,7 @@ New run card, shoe alerts, main target, Last 30 days, This week, Recent runs.
 ### Runs
 - **Run row** (`RunCard`, used everywhere; Bar chose it on 2026-12-18): an 84 pt street map with the route in the type's colour; type pill and date; name; the sub-type on its own line when there is one; distance, time, pace and the best badge (30 pt, "+2" when there are more). No GPS: a runner symbol in place of the map. Selected: a check on the map + `runningTint`. A trainee's row has no map.
 - **Month header:** month and totals, "● Filtered" when filters are on, and the top two zones (the second only from 1 %).
+- **Bar:** Filters on the left, the … menu (or Done) on the right. Never two buttons on one side next to a switch: they push it out of the middle, and it jumps when the side changes.
 - **Search:** typed terms become removable chips. **Filters:** native sheet with groups for type, sub-type, distance and time.
 - **Compare bar:** floating glass, "date vs date", Compare and close.
 
