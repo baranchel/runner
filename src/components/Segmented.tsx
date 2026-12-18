@@ -1,8 +1,8 @@
-// The native iOS segmented control, with keys instead of indexes. For exactly one choice out of a few.
+// The native iOS segmented control, with keys instead of indexes. For exactly one choice out of a few; null = none yet.
 import SegmentedControl from '@expo/ui/community/segmented-control'
 
 export function Segmented<K extends string>({ options, value, onChange, width, enabled }: {
-  options: readonly { key: K; label: string }[]; value: K; onChange: (k: K) => void; width?: number; enabled?: boolean
+  options: readonly { key: K; label: string }[]; value: K | null; onChange: (k: K) => void; width?: number; enabled?: boolean
 }) {
   return (
     <SegmentedControl

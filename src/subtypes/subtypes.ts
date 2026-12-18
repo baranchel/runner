@@ -29,16 +29,36 @@ export const repsSub = (reps: number, amt: Amount, recoverySec?: number): SubTyp
 const fartlek = (reps: number, ...steps: [number, Effort][]): SubType =>
   ({ blocks: [{ reps, steps: steps.map(([sec, effort]) => ({ sec, effort })) }] })
 
-/** Built-in presets (code, not data). */
-export const PRESETS: SubType[] = [
-  repsSub(8, { km: 0.4 }, 90),
-  repsSub(6, { km: 0.8 }, 90),
-  repsSub(5, { km: 1 }, 120),
-  fartlek(6, [60, 'fast'], [60, 'easy']),
-  fartlek(4, [180, 'fast'], [120, 'steady'], [60, 'easy']),
-  fartlek(10, [30, 'fast'], [90, 'easy']),
-  singleSub({ km: 5 }), singleSub({ km: 10 }), singleSub({ km: 21.1 }), singleSub({ sec: 3600 }),
-]
+/** Built-in presets (code, not data), per run type (Bar, 2026-12-18). */
+export const PRESETS = {
+  Intervals: [
+    repsSub(10, { km: 0.2 }, 60),
+    repsSub(8, { km: 0.4 }, 90),
+    repsSub(6, { km: 0.8 }, 90),
+    repsSub(5, { km: 1 }, 120),
+    { blocks: [{ reps: 1, steps: [0.4, 0.8, 1.2, 0.8, 0.4].flatMap((km, i): SubStep[] =>
+      [...(i ? [{ sec: 90, effort: 'rest' as const }] : []), { km, effort: 'work' }]) }] },  // pyramid
+  ],
+  Fartlek: [
+    fartlek(6, [60, 'fast'], [60, 'easy']),
+    fartlek(4, [180, 'fast'], [120, 'steady'], [60, 'easy']),
+    fartlek(10, [30, 'fast'], [90, 'easy']),
+  ],
+  Race: [singleSub({ km: 5 }), singleSub({ km: 10 }), singleSub({ km: 21.1 }), singleSub({ km: 42.2 })],
+  Hills: [repsSub(8, { sec: 30 }, 90), repsSub(6, { sec: 60 }, 120), repsSub(5, { sec: 120 }, 180)],
+} satisfies Record<string, SubType[]>
+export type PresetGroup = keyof typeof PRESETS
+
+const PRESET_GROUP: Record<string, PresetGroup | null> = {
+  interval: 'Intervals', intervals: 'Intervals', fartlek: 'Fartlek', race: 'Race', hill: 'Hills', hills: 'Hills',
+  long: null, 'long run': null, tempo: null, easy: null, recovery: null,  // one distance or time: nothing to pick
+}
+/** The preset group the sheet opens on, by the run type's name: its own, null for Long / Tempo / Easy, Intervals for a
+ *  type the user named. The sheet can switch to any other group. */
+export function presetGroup(typeName: string | undefined): PresetGroup | null {
+  const name = typeName?.trim().toLowerCase() ?? ''
+  return Object.hasOwn(PRESET_GROUP, name) ? PRESET_GROUP[name] : 'Intervals'
+}
 
 // ─── Label + key ─────────────────────────────────────────────────────────────
 

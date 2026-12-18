@@ -8,15 +8,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon } from '../../../src/components/Icon'
 import { Segmented } from '../../../src/components/Segmented'
 import { useRunStore } from '../../../src/store/useRunStore'
+import { useTypeMap } from '../../../src/store/useRunTypeStore'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
 import {
-  EFFORTS, EFFORT_LABEL, NONE, PRESETS, hasTwins, inUse, key, labelRows, repsSub, reuse, roundKm, singleSub, subProblem, tabFor,
-  type Amount, type Tab,
+  EFFORTS, EFFORT_LABEL, NONE, PRESETS, hasTwins, inUse, key, labelRows, presetGroup, repsSub, reuse, roundKm, singleSub, subProblem, tabFor,
+  type Amount, type PresetGroup, type Tab,
 } from '../../../src/subtypes/subtypes'
 import type { Effort, PlannedDist, SubStep, SubType } from '../../../src/types'
 import { fmtMMSS, parseMMSS } from '../../../src/utils/format'
 import { font, palette, shape } from '../../../src/utils/tokens'
 import { kmToMi, miToKm, type DistUnit } from '../../../src/utils/units'
+
+const PRESET_TABS = (Object.keys(PRESETS) as PresetGroup[]).map(g => ({ key: g, label: g }))
 
 type Unit = 'm' | 'km' | 'mi' | 'time'
 type Step0 = { km?: number; sec?: number; planned?: PlannedDist }
@@ -93,6 +96,8 @@ export default function SubTypeSheet() {
   const runs = useRunStore(s => s.runs)
   const setSubType = useRunStore(s => s.setSubType)
   const eff = useEffectiveSubTypes()
+  const typeMap = useTypeMap()
+  const [otherGroup, setOtherGroup] = useState<PresetGroup | null>(null)  // null = the run type's own group
   const run = runs.find(r => r.id === id)
   const [forms, setForms] = useState(() => formsFrom(run ? eff[run.id] ?? null : null, run?.distanceKm ?? 1, u))
 
@@ -110,7 +115,8 @@ export default function SubTypeSheet() {
   const { tab, reps, single, builder } = forms
   const set = (patch: Partial<typeof forms>) => setForms(f => ({ ...f, ...patch }))
   const recent = inUse(runs, eff, run.typeId).slice(0, 6)
-  const presets = PRESETS.filter(p => !recent.some(r => key(r) === key(p)))
+  const group = otherGroup ?? presetGroup(typeMap[run.typeId]?.name)
+  const presets = group ? (PRESETS[group] as SubType[]).filter(p => !recent.some(r => key(r) === key(p))) : []
 
   const result: SubType | null = (() => {
     if (tab === 'single') { const a = parseAmt(single.amt); return a ? singleSub(a) : null }
@@ -136,7 +142,13 @@ export default function SubTypeSheet() {
 
       <ScrollView contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {recent.length > 0 && <Chips title="Recent" subs={recent} u={u} onPick={sub => setForms(formsFrom(reuse(sub), run.distanceKm, u))} />}
-        <Chips title="Presets" subs={presets} u={u} onPick={sub => setForms(formsFrom(sub, run.distanceKm, u))} />
+        {/* opens on the run type's own presets; the switch shows the others and never changes the run's type */}
+        <View style={{ gap: 8 }}>
+          <Text style={s.dim}>Presets</Text>
+          <Segmented options={PRESET_TABS} value={group} onChange={setOtherGroup} />
+          {presets.length > 0 && <Chips subs={presets} u={u} onPick={sub => setForms(formsFrom(sub, run.distanceKm, u))} />}
+          {group && presets.length === 0 && <Text style={s.dim}>You have used all of these: see Recent.</Text>}
+        </View>
 
         <Segmented<Tab>
           options={[{ key: 'reps', label: 'Reps' }, { key: 'single', label: 'Single' }, { key: 'builder', label: 'Builder' }]}
@@ -208,10 +220,10 @@ export default function SubTypeSheet() {
   )
 }
 
-function Chips({ title, subs, u, onPick }: { title: string; subs: SubType[]; u: DistUnit; onPick: (sub: SubType) => void }) {
+function Chips({ title, subs, u, onPick }: { title?: string; subs: SubType[]; u: DistUnit; onPick: (sub: SubType) => void }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={s.dim}>{title}</Text>
+      {title && <Text style={s.dim}>{title}</Text>}
       <View style={s.chips}>
         {subs.map(sub => (
           <TouchableOpacity key={key(sub)} style={s.chip} hitSlop={{ top: 6, bottom: 6 }} onPress={() => onPick(sub)}>

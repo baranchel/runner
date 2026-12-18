@@ -1,6 +1,6 @@
 // Run: node src/subtypes/subtypes.check.ts
 import type { Run, Segment, SubType } from '../types/index.ts'
-import { hasTwins, reuse, workoutKey,
+import { presetGroup, hasTwins, reuse, workoutKey,
   NONE, PRESETS, amount, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
   labelRows, singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual, withPlanned,
 } from './subtypes.ts'
@@ -154,7 +154,13 @@ eq(subProblem(def6), null, 'valid')
 eq(subProblem({ blocks: [{ reps: 0, steps: [f(1)] }] }) !== null, true, 'reps 0')
 eq(subProblem({ blocks: [{ reps: 1, steps: [] }] }) !== null, true, 'empty block')
 eq(subProblem({ blocks: [{ reps: 1, steps: [{ km: 1, sec: 60, effort: 'fast' }] }] }) !== null, true, 'both km and sec')
-eq(PRESETS.every(p => subProblem(p) === null && label(p) !== null), true, 'presets valid')
+const presets = Object.values(PRESETS).flat() as SubType[]
+eq(presets.every(p => subProblem(p) === null && label(p) !== null), true, 'presets valid')
+eq(new Set(presets.map(key)).size, presets.length, 'no preset twice')
+eq([label(PRESETS.Intervals[4]), label(PRESETS.Hills[0])], ['400–800–1200–800–400 m / 1:30 min', '8 × 30 sec / 1:30 min'], 'pyramid and hill names')
+eq(['Interval', 'Fartlek', ' race ', 'Hills'].map(presetGroup), ['Intervals', 'Fartlek', 'Race', 'Hills'], 'a type opens on its own presets')
+eq(['Long', 'Tempo', 'Easy'].map(presetGroup), [null, null, null], 'Long / Tempo / Easy: no group open')
+eq(['Track Tuesday', undefined, 'constructor'].map(presetGroup), ['Intervals', 'Intervals', 'Intervals'], 'a type the user named: Intervals')
 
 // ─── target vs actual ───
 const g = (paceSec: number) => ({ km: 0.8, paceSec, effort: 'fast' as const, block: [0, 0, 2, 2] as [number, number, number, number] })
