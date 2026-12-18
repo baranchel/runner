@@ -50,10 +50,11 @@ Spec `docs/superpowers/specs/2026-12-18-design-refresh-design.md` (approved), Ph
 ### Live map on the run screen — `feature/live-map` (2026-12-18)
 
 Spec `docs/superpowers/specs/2026-12-18-live-map-design.md` (approved), plan `docs/superpowers/plans/2026-12-18-live-map.md`, design in `architecture.md` → Routes.
-- **Decisions (Bar):** it looks like Apple Maps with the route drawn on it; map card near the top of the run screen, above Distance; tap = live map in full screen; place name = city and country, the area when several cities were crossed. Later: km markers, route coloured by pace, satellite view, place names in run rows or Search.
+- **Decisions (Bar):** it looks like Apple Maps with the route drawn on it; map card near the top of the run screen, above Distance; tap = live map in full screen; place name = city and country, the area when several cities were crossed. Later: place names in run rows or Search.
+- **Map features (Bar, 2026-12-18):** spec `docs/superpowers/specs/2026-12-18-map-features-design.md`, plan `docs/superpowers/plans/2026-12-18-map-features.md`. Km markers, pace colours, fastest km, satellite, tap for details, replay; each can be switched, pace and fastest km block each other, taps pause during a replay; start green, end red. Dropped: heart rate colours, interval steps on the map. Own tickets under RA-25, titles only so far: RA-60 replay speed, RA-61 share a replay as a video, RA-62 share a picture of a run (Bar describes it later). Open question for RA-61 / RA-62: hide the start and end of a shared route?
 - **State:** code done; `npx tsc --noEmit`, the self-checks and the iOS bundle pass. The Swift code can't be compiled on Windows: the EAS build is its first real check.
 - **Bar must do:** `eas build --profile preview --platform ios` (version **1.4.0**). From then on `eas update` only reaches phones with 1.4.0, so friends need the new build too. No Supabase migration.
-- **Phone check:** plan Task 7 Step 2.
+- **Phone check:** Task 7 Step 2 of both plans. First: pace colours and markers against the Splits table on a steady run, an interval run and one with a pause (not tested on real data yet).
 - **Privacy:** 5 route points per run go to Apple for the place name: check the privacy policy and App Store labels at the release (RA-33). Routes and places are never shared; the Friends "Map" switch is on by default, so ask every user again before any route is shared.
 
 ### Open tasks (2026-12-15) — Bar picks the next one
