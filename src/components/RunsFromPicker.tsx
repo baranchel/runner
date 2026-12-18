@@ -2,7 +2,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { isoDate } from '../utils/profile'
-import { colors, fonts } from '../utils/tokens'
+import { colors, fonts, palette } from '../utils/tokens'
 
 export function RunsFromPicker({ value, onChange, disabled }: {
   value: string | null   // 'YYYY-MM-DD'; null = all runs
@@ -31,9 +31,9 @@ export function RunsFromPicker({ value, onChange, disabled }: {
 
 const s = StyleSheet.create({
   box:    { gap: 8 },
-  seg:    { flexDirection: 'row', backgroundColor: colors.bgElevated, borderRadius: 10, padding: 2 },
+  seg:    { flexDirection: 'row', backgroundColor: palette.fill, borderRadius: 10, padding: 2 },
   btn:    { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 8 },
   on:     { backgroundColor: colors.accent },
   text:   { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-  textOn: { color: colors.ink },
+  textOn: { color: colors.onAccent },
 })

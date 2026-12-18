@@ -91,7 +91,7 @@ const s = StyleSheet.create({
   group:    { marginTop: 14 },
   card:     { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 16,
               paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, marginBottom: 10 },
-  hero:     { backgroundColor: colors.lime, borderColor: colors.lime, paddingTop: 16, paddingBottom: 14 },
+  hero:     { backgroundColor: colors.highlight, borderColor: colors.highlight, paddingTop: 16, paddingBottom: 14 },
   accent:   { borderColor: colors.lime },
   eyebrow:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', letterSpacing: 0.6 },
   headline: { fontFamily: fonts.body, fontSize: 15, lineHeight: 20, fontWeight: '600', marginTop: 5 },

@@ -69,7 +69,7 @@ const s = StyleSheet.create({
              borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
   box:     { width: 20, height: 20, borderRadius: 5, borderWidth: 1, borderColor: colors.borderFocus, alignItems: 'center', justifyContent: 'center' },
   boxOn:   { backgroundColor: colors.accent, borderColor: colors.accent },
-  tick:    { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  tick:    { color: colors.onAccent, fontSize: 13, fontWeight: '700' },
   dot:     { width: 10, height: 10, borderRadius: 5 },
   rowText: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
   now:     { maxWidth: 150, fontFamily: fonts.body, fontSize: 11, color: colors.textGhost },

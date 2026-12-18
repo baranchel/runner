@@ -22,7 +22,7 @@ function Pills<T extends string>({ items, value, onPick }: { items: readonly (re
     <View style={s.pills}>
       {items.map(([label, v]) => (
         <TouchableOpacity key={v} style={[s.pill, v === value && s.pillOn]} onPress={() => onPick(v)} accessibilityState={{ selected: v === value }}>
-          <Text style={[s.pillText, v === value && { color: colors.ink }]}>{label}</Text>
+          <Text style={[s.pillText, v === value && { color: colors.onAccent }]}>{label}</Text>
         </TouchableOpacity>
       ))}
     </View>

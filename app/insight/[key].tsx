@@ -14,7 +14,7 @@ import { useInsightsStore } from '../../src/store/useInsightsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDate, fmtHMM } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { colors, fonts, groupColors } from '../../src/utils/tokens'
+import { colors, fonts, groupColors, palette } from '../../src/utils/tokens'
 
 export default function InsightDetail() {
   const { key } = useLocalSearchParams<{ key: string }>()
@@ -131,9 +131,9 @@ const s = StyleSheet.create({
   big:      { fontFamily: fonts.mono, fontSize: 44, fontWeight: '600', color: colors.textPrimary },
   bigUnit:  { fontFamily: fonts.body, fontSize: 15, fontWeight: '500', color: colors.textMuted },
   meta:     { fontFamily: fonts.body, fontSize: 12, color: colors.textFaint, marginTop: 4 },
-  seg:      { flexDirection: 'row', backgroundColor: colors.bgSurface, borderRadius: 12, padding: 3, marginTop: 16, marginBottom: 12 },
+  seg:      { flexDirection: 'row', backgroundColor: palette.fill, borderRadius: 12, padding: 3, marginTop: 16, marginBottom: 12 },
   segItem:  { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 9 },
-  segOn:    { backgroundColor: colors.bgElevated },
+  segOn:    { backgroundColor: palette.card },
   segText:  { fontFamily: fonts.body, fontSize: 12, color: colors.textMuted },
   segTextOn:{ color: colors.textPrimary, fontWeight: '600' },
   chartBox: { backgroundColor: colors.bgChart, borderRadius: 16, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 8 },

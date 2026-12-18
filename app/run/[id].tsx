@@ -136,13 +136,13 @@ function StatCard({ icon, label, value, sub, why }: StatCardProps) {
 }
 
 // RA-43: why a run has no cadence / stride (shown when the card is tapped)
-const HEALTH_ACCESS = 'iPhone Settings → Health → Data Access & Devices → Chronodrom'
+const HEALTH_ACCESS = 'iPhone Settings → Health → Data Access & Devices → Soleprint'
 const NO_CADENCE: [string, string] = ['No cadence data',
   'Cadence comes from the steps recorded during the run. It is missing when the app that recorded the run did not save steps ' +
-  `to Apple Health, or when Chronodrom is not allowed to read Steps (${HEALTH_ACCESS}).`]
+  `to Apple Health, or when Soleprint is not allowed to read Steps (${HEALTH_ACCESS}).`]
 const NO_STRIDE: [string, string] = ['No stride data',
   'Stride length is measured by Apple Watch Series 6 or newer (or SE 2nd generation) with watchOS 9 or later, only on runs ' +
-  `recorded with the Watch. It is also missing when Chronodrom is not allowed to read Running Stride Length (${HEALTH_ACCESS}).`]
+  `recorded with the Watch. It is also missing when Soleprint is not allowed to read Running Stride Length (${HEALTH_ACCESS}).`]
 
 function StatGrid({ run, unit }: { run: Run; unit: DistUnit }) {
   const { temp } = useUnits()
@@ -702,7 +702,7 @@ const s = StyleSheet.create({
   statNone:  { fontFamily: fonts.body, fontSize: 15, fontWeight: '600', color: colors.textMuted },
   statHint:  { fontFamily: fonts.body, fontSize: 10, color: colors.textGhost, marginTop: -2 },
 
-  lime:     { backgroundColor: colors.lime, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
+  lime:     { backgroundColor: colors.highlight, borderRadius: 17, paddingVertical: 15, paddingHorizontal: 17 },
   limeText: { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
   factRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   wonCard:   { backgroundColor: colors.bgSurface, borderRadius: 18, paddingHorizontal: 14 },
@@ -723,7 +723,7 @@ const s = StyleSheet.create({
 
 // lavender hero, ink on lavender (Dashboard week-card language)
 const hero = StyleSheet.create({
-  card:      { backgroundColor: colors.accent, borderRadius: 26, padding: 22 },
+  card:      { backgroundColor: colors.highlight, borderRadius: 26, padding: 22 },
   labelRow:  { flexDirection: 'row', alignItems: 'center', gap: 6 },
   icon:      { width: 13, height: 13, tintColor: colors.ink },
   label:     { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink, letterSpacing: 0.3 },

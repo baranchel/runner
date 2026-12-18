@@ -10,7 +10,7 @@ import { syncNow } from '../../src/db/sync'
 import { needsHealthPrompt } from '../../src/healthkit/permissions'
 import { useProfileStore, useUnits } from '../../src/store/useProfileStore'
 import { useTargets } from '../../src/store/useTargetStore'
-import { colors, fonts } from '../../src/utils/tokens'
+import { colors, fonts, palette } from '../../src/utils/tokens'
 
 export default function More() {
   const router = useRouter()
@@ -65,7 +65,7 @@ export default function More() {
   }
 
   const healthHelp = () => Alert.alert('Apple Health',
-    'Runs missing? Open the iPhone Settings app → Health → Data Access & Devices → Chronodrom, and turn on all categories. ' +
+    'Runs missing? Open the iPhone Settings app → Health → Data Access & Devices → Soleprint, and turn on all categories. ' +
     'New runs are imported when you open the app or pull down on Runs.')
 
   return (
@@ -165,14 +165,14 @@ const s = StyleSheet.create({
   title:    { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
 
   // Profile card (lavender) — achievements + goals get added here later
-  profile:        { backgroundColor: colors.accent, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar:         { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  avatarText:     { fontFamily: fonts.body, fontSize: 16, fontWeight: '700', color: colors.accent },
+  profile:        { backgroundColor: colors.highlight, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar:         { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center' },
+  avatarText:     { fontFamily: fonts.body, fontSize: 16, fontWeight: '700', color: palette.ink },
   profileName:    { fontFamily: fonts.body, fontSize: 15, fontWeight: '700', color: colors.ink },
   profileSub:     { fontFamily: fonts.body, fontSize: 11, color: colors.ink, opacity: 0.75, marginTop: 2 },
   profileChevron: { fontSize: 20, color: colors.ink },
 
-  groupLabel: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textGhost, marginBottom: 6, marginLeft: 4 },
+  groupLabel: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textSecondary, marginBottom: 6, marginLeft: 4 },
   group:      { backgroundColor: colors.bgSurface, borderRadius: 14, overflow: 'hidden' },
   row:        { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14,
                 borderTopWidth: 1, borderTopColor: colors.borderSubtle, marginTop: -1 },

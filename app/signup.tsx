@@ -4,7 +4,7 @@ import {
   StyleSheet, KeyboardAvoidingView, Platform, Image, Modal,
 } from 'react-native'
 import { router } from 'expo-router'
-import { colors } from '../src/utils/tokens'
+import { colors, palette } from '../src/utils/tokens'
 import { PRIVACY_POLICY } from '../src/legal/privacyPolicy'
 import { TERMS_OF_SERVICE } from '../src/legal/termsOfService'
 import { PASSWORD_RULES, passwordValid } from '../src/utils/password'
@@ -13,7 +13,7 @@ import { signUp, resendConfirmation, signInWithGoogle, signInWithApple } from '.
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const MET   = '#4ade80'
+const MET   = palette.success
 const UNMET = colors.danger
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -101,8 +101,8 @@ export default function SignupScreen() {
 
         {/* Logo */}
         <View style={s.logoBlock}>
-          <Image source={require('../assets/icon.png')} style={s.iconImg} tintColor={colors.accent} resizeMode="contain" />
-          <Text style={s.wordmark}>Chronodrom</Text>
+          <Image source={require('../assets/runner.png')} style={s.iconImg} tintColor={colors.accent} resizeMode="contain" />
+          <Text style={s.wordmark}>Soleprint</Text>
           <Text style={s.tagline}>Every run matters.</Text>
         </View>
 

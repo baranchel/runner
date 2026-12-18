@@ -73,7 +73,7 @@ export default function FriendSharing() {
                 {x === 'map' && <Text style={s.hint}>Maps are coming later. We'll ask you again before showing any route.</Text>}
               </View>
               <Switch value={shares.includes(x)} onValueChange={() => flip(x)} disabled={busy} accessibilityLabel={SHARE_LABEL[x]}
-                trackColor={{ true: colors.lime, false: colors.bgElevated }} thumbColor={shares.includes(x) ? colors.ink : colors.textPrimary} />
+                trackColor={{ true: colors.lime, false: colors.borderFocus }} ios_backgroundColor={colors.borderFocus} />
             </View>
           ))}
         </View>

@@ -14,7 +14,7 @@ const ICONS = {
   insights:  require('../../assets/tab-insights.png'),
   health:    require('../../assets/tab-health.png'),
   dashboard: require('../../assets/tab-dashboard.png'),
-  runs:      require('../../assets/icon.png'),  // the runner (also the app icon; copy it to its own file if that changes)
+  runs:      require('../../assets/runner.png'),  // the runner silhouette (the app icon is assets/icon.png)
   more:      require('../../assets/tab-more.png'),
 };
 
@@ -35,7 +35,7 @@ function HomeIcon({ focused, color }: { focused: boolean; color: ColorValue }) {
   if (!focused) return <Image source={ICONS.dashboard} style={{ width: 22, height: 22, tintColor: color, transform: [{ translateX: 22 * HOME_NUDGE }] }} />;
   return (
     <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-      <Image source={ICONS.dashboard} style={{ width: 18, height: 18, tintColor: colors.ink, transform: [{ translateX: 18 * HOME_NUDGE }] }} />
+      <Image source={ICONS.dashboard} style={{ width: 18, height: 18, tintColor: colors.onAccent, transform: [{ translateX: 18 * HOME_NUDGE }] }} />
     </View>
   );
 }
@@ -75,7 +75,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarStyle: { backgroundColor: colors.bgCard, borderTopColor: colors.borderSubtle },
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textGhost,
+        tabBarInactiveTintColor: colors.textFaint,
         tabBarLabelStyle: { fontFamily: fonts.body, fontSize: 11.5, fontWeight: '600' },
       }}
     >

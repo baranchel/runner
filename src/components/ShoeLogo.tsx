@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { logoUrl } from '../api/shoes'
 import { initials, type ColorKey } from '../shoes/shoes'
-import { colors, fonts, shoeColors } from '../utils/tokens'
+import { colors, fonts, palette, shoeColors } from '../utils/tokens'
 
 export function ShoeLogo({ brand, color, size = 38 }: { brand: string; color?: ColorKey | null; size?: number }) {
   const [failedFor, setFailedFor] = useState<string | null>(null)
@@ -29,8 +29,8 @@ export function ColorDot({ color, size = 12, style }: { color: ColorKey; size?: 
   if (color === 'multi') {
     return (
       <View style={[dot, s.dotBorder, { flexDirection: 'row', overflow: 'hidden' }, style]}>
-        <View style={{ flex: 1, backgroundColor: colors.accent }} />
-        <View style={{ flex: 1, backgroundColor: colors.lime }} />
+        <View style={{ flex: 1, backgroundColor: shoeColors.blue }} />
+        <View style={{ flex: 1, backgroundColor: palette.running }} />
       </View>
     )
   }

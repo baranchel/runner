@@ -214,7 +214,7 @@ const s = StyleSheet.create({
   backIcon: { fontFamily: fonts.body, fontSize: 28, lineHeight: 30, color: colors.textPrimary, marginTop: -3 },
   title:    { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
   hint:     { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textDim },
-  label:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textGhost, marginTop: 10 },
+  label:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textSecondary, marginTop: 10 },
   search:   { flexDirection: 'row', gap: 10 },
   input:    { flex: 1, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 12,
               paddingVertical: 11, paddingHorizontal: 14, color: colors.textPrimary, fontFamily: fonts.body, fontSize: 14 },

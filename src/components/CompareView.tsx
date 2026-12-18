@@ -228,7 +228,7 @@ const s = StyleSheet.create({
   slotEmpty: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, marginTop: 8 },
   hint:      { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, textAlign: 'center' },
 
-  chartCard:  { backgroundColor: colors.accent, borderRadius: 26, padding: 20, gap: 10 },
+  chartCard:  { backgroundColor: colors.highlight, borderRadius: 26, padding: 20, gap: 10 },
   chartTitle: { fontFamily: fonts.body, fontSize: 17, fontWeight: '600', color: colors.ink },
   legend:     { flexDirection: 'row', alignItems: 'center', gap: 18 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -251,7 +251,7 @@ const s = StyleSheet.create({
   tValB:      { fontFamily: fonts.mono, fontSize: 12, fontWeight: '500', color: colors.textSecondary },
   tBetter:    { color: colors.lime, fontWeight: '700' },
 
-  takeaway:     { backgroundColor: colors.lime, borderRadius: 17, paddingVertical: 16, paddingHorizontal: 17 },
+  takeaway:     { backgroundColor: colors.highlight, borderRadius: 17, paddingVertical: 16, paddingHorizontal: 17 },
   takeawayText: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
 
   modal:       { flex: 1, backgroundColor: colors.bgApp },

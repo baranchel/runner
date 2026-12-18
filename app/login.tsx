@@ -52,8 +52,8 @@ export default function LoginScreen() {
 
         {/* Logo */}
         <View style={s.logoBlock}>
-          <Image source={require('../assets/icon.png')} style={s.iconImg} tintColor={colors.accent} resizeMode="contain" />
-          <Text style={s.wordmark}>Chronodrom</Text>
+          <Image source={require('../assets/runner.png')} style={s.iconImg} tintColor={colors.accent} resizeMode="contain" />
+          <Text style={s.wordmark}>Soleprint</Text>
           <Text style={s.tagline}>Every run matters.</Text>
         </View>
 

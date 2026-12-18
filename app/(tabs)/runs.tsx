@@ -22,7 +22,7 @@ import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { key, label } from '../../src/subtypes/subtypes'
 import type { Run } from '../../src/types'
 import { fmtDate } from '../../src/utils/format'
-import { buttons, colors, fonts } from '../../src/utils/tokens'
+import { buttons, colors, fonts, palette } from '../../src/utils/tokens'
 
 const SIDE_LABEL = { mine: 'Mine', friends: 'Friends', trainees: 'Trainees' } as const
 
@@ -268,7 +268,7 @@ export default function Runs() {
           >
             <Image
               source={require('../../assets/compare.png')}
-              style={[s.compareIcon, { tintColor: mode === 'compare' ? colors.ink : colors.textPrimary }]}
+              style={[s.compareIcon, { tintColor: mode === 'compare' ? colors.onAccent : colors.textPrimary }]}
             />
           </TouchableOpacity>
         </View>
@@ -287,7 +287,7 @@ export default function Runs() {
           <FilterPill label={sortLabel} onPress={() => pick('Sort by', SORTS.map(x => x.label), i => setSort(SORTS[i].key))} />
           <View style={s.toggle}>
             <Text style={s.toggleText}>All time</Text>
-            <Switch value={allTime} onValueChange={setAllTime} trackColor={{ true: colors.lime, false: colors.bgElevated }} thumbColor={allTime ? colors.ink : colors.textPrimary} />
+            <Switch value={allTime} onValueChange={setAllTime} trackColor={{ true: colors.lime, false: colors.borderFocus }} ios_backgroundColor={colors.borderFocus} />
           </View>
         </View>
         {chipList.length > 0 && (
@@ -380,11 +380,11 @@ const s = StyleSheet.create({
   top:         { paddingHorizontal: 24, paddingTop: 14, gap: 16, paddingBottom: 6 },
   title:       { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
 
-  sides:       { flexDirection: 'row', backgroundColor: colors.bgElevated, borderRadius: 12, padding: 3 },
+  sides:       { flexDirection: 'row', backgroundColor: palette.fill, borderRadius: 12, padding: 3 },
   side:        { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
   sideOn:      { backgroundColor: colors.accent },
   sideText:    { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-  sideTextOn:  { color: colors.ink },
+  sideTextOn:  { color: colors.onAccent },
   titleRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   selectText:  { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.lime },
   searchRow:   { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
@@ -395,11 +395,11 @@ const s = StyleSheet.create({
   pillText:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textPrimary },
   clear:       { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary, paddingHorizontal: 4 },
   chips:       { gap: 8 },
-  chip:        { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: colors.bgElevated },
+  chip:        { borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: palette.card },
   chipOn:      buttons.outline,
   chipText:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.textSecondary },
   chipTextOn:  { color: colors.lime },
-  compareBtn:  { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' },
+  compareBtn:  { width: 46, height: 44, borderRadius: 15, backgroundColor: palette.card, alignItems: 'center', justifyContent: 'center' },
   compareBtnOn: { backgroundColor: colors.lime },
   compareIcon: { width: 20, height: 20 },
 
@@ -412,7 +412,7 @@ const s = StyleSheet.create({
   emptyText:   { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
 
   bar:        { position: 'absolute', left: 24, right: 24, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12,
-                backgroundColor: colors.bgElevated, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14,
+                backgroundColor: palette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14,
                 shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
   barText:    { flex: 1, fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
   barBtn:     buttons.primary,

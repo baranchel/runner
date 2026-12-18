@@ -111,7 +111,7 @@ const s = StyleSheet.create({
   check:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   box:      { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   boxOn:    { backgroundColor: colors.accent, borderColor: colors.accent },
-  tick:     { fontSize: 13, fontWeight: '700', color: colors.ink },
+  tick:     { fontSize: 13, fontWeight: '700', color: colors.onAccent },
   checkText:{ flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
   rangeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   to:       { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary },

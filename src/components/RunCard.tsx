@@ -72,5 +72,5 @@ const s = StyleSheet.create({
   cardChecked: { borderWidth: 1.5, borderColor: colors.lime },
   check:     { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.borderFocus, alignItems: 'center', justifyContent: 'center' },
   checkOn:   { backgroundColor: colors.lime, borderColor: colors.lime },
-  checkMark: { fontFamily: fonts.body, fontSize: 13, fontWeight: '700', color: colors.ink },
+  checkMark: { fontFamily: fonts.body, fontSize: 13, fontWeight: '700', color: colors.onAccent },
 })

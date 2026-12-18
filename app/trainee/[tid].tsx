@@ -12,7 +12,7 @@ import { useAuthStore } from '../../src/store/useAuthStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDistance, fmtPace } from '../../src/utils/format'
-import { colors, fonts } from '../../src/utils/tokens'
+import { colors, fonts, palette } from '../../src/utils/tokens'
 
 const BAR_H = 56
 
@@ -82,7 +82,7 @@ export default function TraineePage() {
             <View style={s.bars}>
               {sum.weeks.map(w => (
                 <View key={w.from} style={s.barCol}>
-                  {w.km > 0 && <View style={[s.bar, { height: BAR_H * w.km / maxWeek }, w.km === maxWeek && { backgroundColor: colors.lime }]} />}
+                  {w.km > 0 && <View style={[s.bar, { height: BAR_H * w.km / maxWeek }, w.km === maxWeek && { backgroundColor: palette.running }]} />}
                 </View>
               ))}
             </View>
@@ -128,17 +128,17 @@ const s = StyleSheet.create({
   back:     { width: 46, height: 44, borderRadius: 15, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
   backIcon: { fontFamily: fonts.body, fontSize: 28, lineHeight: 30, color: colors.textPrimary, marginTop: -3 },
   note:     { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted },
-  lime:        { backgroundColor: colors.lime, borderRadius: 18, padding: 16, gap: 4 },
+  lime:        { backgroundColor: colors.highlight, borderRadius: 18, padding: 16, gap: 4 },
   limeEyebrow: { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.ink },
   limeValue:   { fontFamily: fonts.mono, fontSize: 26, fontWeight: '600', color: colors.ink },
   limeText:    { fontFamily: fonts.body, fontSize: 13, color: colors.ink },
   card:     { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 16, gap: 6 },
-  eyebrow:  { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textGhost },
+  eyebrow:  { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textSecondary },
   value:    { fontFamily: fonts.mono, fontSize: 18, fontWeight: '500', color: colors.textPrimary },
   bars:     { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: BAR_H, marginTop: 4 },
   barCol:   { flex: 1, height: BAR_H, justifyContent: 'flex-end' },
-  bar:      { backgroundColor: colors.accent, borderRadius: 4 },
-  label:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textGhost, marginTop: 10 },
+  bar:      { backgroundColor: palette.runningPale, borderRadius: 4 },
+  label:    { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textSecondary, marginTop: 10 },
   remove:     { alignItems: 'center', paddingVertical: 20 },
   removeText: { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.danger },
 })

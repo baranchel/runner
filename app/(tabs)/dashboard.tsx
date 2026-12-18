@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { Icon, type IconName } from '../../src/components/Icon'
 import { RunCard } from '../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../src/components/RunPickerList'
 import { TargetHero, TargetRow } from '../../src/components/TargetCard'
@@ -143,11 +144,7 @@ function fmtPaceDelta(currentSec: number, previousSec: number, unit: 'km' | 'mi'
   return `${m}:${String(sec).padStart(2, '0')}${unit === 'mi' ? '/mi' : '/km'}`
 }
 
-const ARROW = {
-  up:   require('../../assets/up-arrow.png'),
-  down: require('../../assets/down-arrow.png'),
-  flat: require('../../assets/straight-arrow.png'),
-}
+const ARROW: Record<DeltaDir, IconName> = { up: 'arrow.up', down: 'arrow.down', flat: 'arrow.right' }
 
 interface Stat { label: string; value: string; dir: DeltaDir; delta: string }
 
@@ -157,7 +154,7 @@ function StatCell({ label, value, dir, delta }: Stat) {
       <Text style={s.cellLabel}>{label}</Text>
       <Text style={s.cellValue}>{value}</Text>
       <View style={s.deltaRow}>
-        <Image source={ARROW[dir]} style={s.deltaIcon} />
+        <Icon name={ARROW[dir]} size={11} color={colors.ink} weight="semibold" />
         {dir !== 'flat' && <Text style={s.deltaText}>{delta}</Text>}
       </View>
     </View>
@@ -497,14 +494,14 @@ const s = StyleSheet.create({
   newRunReason:   { fontFamily: fonts.body, fontSize: 11, color: colors.textSecondary },
   newRunActions:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 },
   newRunBtn:       { backgroundColor: colors.lime, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
-  newRunBtnText:   { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink },
+  newRunBtnText:   { fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.onAccent },
   newRunLink:      { fontFamily: fonts.body, fontSize: 11, fontWeight: '700', color: colors.lime, textDecorationLine: 'underline' },
 
   safe:    { flex: 1, backgroundColor: colors.bgApp },
   content: { paddingHorizontal: 24, paddingVertical: spacing.screenH, gap: 22 },
 
   // Week card (lavender)
-  weekCard:   { backgroundColor: colors.accent, borderRadius: 26, padding: 22 },
+  weekCard:   { backgroundColor: colors.highlight, borderRadius: 26, padding: 22 },
   weekTitle:  { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.ink },
   weekRange:  { fontFamily: fonts.body, fontSize: 11, fontWeight: '500', color: colors.ink, opacity: 0.7, marginTop: 6 },
   heroRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 8 },
@@ -512,36 +509,35 @@ const s = StyleSheet.create({
   heroValue:  { fontFamily: fonts.mono, fontSize: 56, fontWeight: '600', color: colors.ink },
   heroUnit:   { fontFamily: fonts.body, fontSize: 17, fontWeight: '500', color: colors.ink },
   growth:     { alignItems: 'center', marginTop: 15, gap: 8 },
-  growthPill: { backgroundColor: colors.lime, borderRadius: 14, paddingHorizontal: 17, paddingVertical: 7, minWidth: 98 },
+  growthPill: { backgroundColor: colors.highlight, borderRadius: 14, paddingHorizontal: 17, paddingVertical: 7, minWidth: 98 },
   growthText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: '600', color: colors.ink },
   growthLabel:{ fontFamily: fonts.body, fontSize: 10, color: colors.ink, opacity: 0.75 },
 
   bars:      { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, paddingHorizontal: 4 },
   barCol:    { alignItems: 'center', gap: 8 },
-  track:     { width: 28, height: TRACK_H, borderRadius: 7, backgroundColor: 'rgba(29,23,44,0.06)', justifyContent: 'flex-end', overflow: 'hidden' },
-  bar:       { width: 28, borderRadius: 7, backgroundColor: 'rgba(29,23,44,0.6)' },
-  barLabel:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '500', color: 'rgba(29,23,44,0.65)' },
+  track:     { width: 28, height: TRACK_H, borderRadius: 7, backgroundColor: 'rgba(28,28,30,0.06)', justifyContent: 'flex-end', overflow: 'hidden' },
+  bar:       { width: 28, borderRadius: 7, backgroundColor: 'rgba(28,28,30,0.6)' },
+  barLabel:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '500', color: 'rgba(28,28,30,0.65)' },
 
-  weekDivider: { height: 1, backgroundColor: 'rgba(29,23,44,0.14)', marginTop: 13 },
+  weekDivider: { height: 1, backgroundColor: 'rgba(28,28,30,0.14)', marginTop: 13 },
   weekFooter:  { flexDirection: 'row', justifyContent: 'space-between', marginTop: 13 },
   footerStrong:{ fontFamily: fonts.body, fontSize: 11, fontWeight: '600', color: colors.ink },
   footerText:  { fontFamily: fonts.mono, fontSize: 11, fontWeight: '500', color: colors.ink },
 
   // 30-day card (lime)
-  limeCard:    { backgroundColor: colors.lime, borderRadius: 22, padding: 18 },
+  limeCard:    { backgroundColor: colors.highlight, borderRadius: 22, padding: 18 },
   limeEyebrow: { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', color: colors.ink },
   limeHero:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 8 },
   limeValue:   { fontFamily: fonts.mono, fontSize: 26, fontWeight: '600', color: colors.ink },
   limeSub:     { fontFamily: fonts.body, fontSize: 11, fontWeight: '500', color: colors.ink, marginTop: 4 },
   limeRight:   { alignItems: 'flex-start' },
   limePct:     { fontFamily: fonts.mono, fontSize: 25, fontWeight: '600', color: colors.ink },
-  limeDivider: { height: 1, backgroundColor: 'rgba(29,23,44,0.14)', marginVertical: 14 },
+  limeDivider: { height: 1, backgroundColor: 'rgba(28,28,30,0.14)', marginVertical: 14 },
   grid:        { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   cell:        { width: '33.33%' },
   cellLabel:   { fontFamily: fonts.body, fontSize: 10, fontWeight: '500', color: colors.ink, opacity: 0.7 },
   cellValue:   { fontFamily: fonts.mono, fontSize: 16, fontWeight: '600', color: colors.ink, marginTop: 3 },
   deltaRow:    { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3 },
-  deltaIcon:   { width: 11, height: 11, tintColor: colors.ink },
   deltaText:   { fontFamily: fonts.body, fontSize: 10, color: colors.ink },
   zonesHead:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   inkPill:     { borderWidth: 1, borderColor: colors.ink, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 4 },
@@ -549,7 +545,7 @@ const s = StyleSheet.create({
   zoneRows:    { gap: 6 },
   zoneRow:     { flexDirection: 'row', alignItems: 'center', gap: 8 },
   zoneNum:     { width: 12, fontFamily: fonts.mono, fontSize: 13, fontWeight: '700', color: colors.ink },
-  zoneTrack:   { flex: 1, height: 14, borderRadius: 5, backgroundColor: 'rgba(29,23,44,0.10)', overflow: 'hidden' },
+  zoneTrack:   { flex: 1, height: 14, borderRadius: 5, backgroundColor: 'rgba(28,28,30,0.10)', overflow: 'hidden' },
   zoneFill:    { height: 14, borderRadius: 5 },
   zonePct:     { width: 36, textAlign: 'right', fontFamily: fonts.mono, fontSize: 11, fontWeight: '600', color: colors.ink },
   zonesEmpty:  { fontFamily: fonts.body, fontSize: 12, color: colors.ink, opacity: 0.7 },

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { colors } from '../src/utils/tokens'
+import { colors, palette } from '../src/utils/tokens'
 import { exchangeAuthCode, updatePassword } from '../src/api/auth'
 import { PASSWORD_RULES, passwordValid } from '../src/utils/password'
 
@@ -60,7 +60,7 @@ export default function ResetPassword() {
         value={confirm} onChangeText={setConfirm} secureTextEntry contextMenuHidden
         returnKeyType="done" onSubmitEditing={submit} />
       {PASSWORD_RULES.map(({ label, test }) => (
-        <Text key={label} style={{ fontSize: 12, color: test(password) ? '#4ade80' : colors.textMuted }}>• {label}</Text>
+        <Text key={label} style={{ fontSize: 12, color: test(password) ? palette.success : colors.textMuted }}>• {label}</Text>
       ))}
       {confirm.length > 0 && confirm !== password && <Text style={s.error}>Passwords don't match</Text>}
       {error && <Text style={s.error}>{error}</Text>}

@@ -18,7 +18,7 @@ export function TargetHero({ s: x, unit, onPress }: { s: Standing; unit: DistUni
       </View>
       {!total && <Text style={s.name}>{titleOf(x, unit)}</Text>}
       <Text style={total ? s.big : s.mid}>{p.big}</Text>
-      {p.pct != null && <ProgressBar value={p.pct} goal={100} color={colors.ink} height={8} track="rgba(29,23,44,0.14)" />}
+      {p.pct != null && <ProgressBar value={p.pct} goal={100} color={colors.ink} height={8} track="rgba(28,28,30,0.14)" />}
       {!!foot && <Text style={s.small}>{foot}</Text>}
     </TouchableOpacity>
   )
@@ -39,7 +39,7 @@ export function TargetRow({ s: x, unit }: { s: Standing; unit: DistUnit }) {
 
 const s = StyleSheet.create({
   between:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  hero:     { backgroundColor: colors.lime, borderRadius: 22, padding: 18, gap: 8 },
+  hero:     { backgroundColor: colors.highlight, borderRadius: 22, padding: 18, gap: 8 },
   eyebrow:  { fontFamily: fonts.body, fontSize: 10, fontWeight: '600', color: colors.ink },
   name:     { fontFamily: fonts.body, fontSize: 19, fontWeight: '700', color: colors.ink },
   big:      { fontFamily: fonts.mono, fontSize: 26, fontWeight: '600', color: colors.ink },

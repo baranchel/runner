@@ -85,7 +85,7 @@ const s = StyleSheet.create({
   segBtn:    { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
   segOn:     { backgroundColor: colors.accent },
   segText:   { fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-  segTextOn: { color: colors.ink },
+  segTextOn: { color: colors.onAccent },
   section:   { fontFamily: fonts.body, fontSize: 16, fontWeight: '600', color: colors.textPrimary, marginTop: 10 },
   note:      { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost, marginLeft: 4 },
 })
