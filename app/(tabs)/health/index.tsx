@@ -1,35 +1,41 @@
 // Health tab (was the RA-29 Insights tab): Apple Health metrics as grouped trend cards. Layout from the Figma
-// "01 Data & insights" heading + dark card style; one colour per group; lime marks the most important card on a screen (none here).
-import { useCallback, useEffect, useRef } from 'react'
+// "01 Data & insights" heading + dark card style; one colour per group. The Insights side is the RA-45 feed.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { Sparkline } from '../../src/components/Chart'
-import { GROUPS, type Metric } from '../../src/insights/metrics'
-import { addDays, cardText, hasData, isHidden, orderedMetrics, shownData, type MetricData } from '../../src/insights/summary'
-import type { WeekStart } from '../../src/utils/units'
-import { useInsightsStore } from '../../src/store/useInsightsStore'
-import { useProfileStore, useUnits } from '../../src/store/useProfileStore'
-import { fmtHMM } from '../../src/utils/format'
-import { isoDate } from '../../src/utils/profile'
-import { buttons, colors, fonts, groupColors, groupLabelColors, sleepColors } from '../../src/utils/tokens'
+import { Stack, useFocusEffect, useRouter } from 'expo-router'
+import { InsightsFeed } from '../../../src/components/InsightsFeed'
+import { Segmented } from '../../../src/components/Segmented'
+import { Side } from '../../../src/components/Side'
+import { Sparkline } from '../../../src/components/Chart'
+import { GROUPS, type Metric } from '../../../src/insights/metrics'
+import { addDays, cardText, hasData, isHidden, orderedMetrics, shownData, type MetricData } from '../../../src/insights/summary'
+import type { WeekStart } from '../../../src/utils/units'
+import { useInsightsStore } from '../../../src/store/useInsightsStore'
+import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
+import { fmtHMM } from '../../../src/utils/format'
+import { isoDate } from '../../../src/utils/profile'
+import { buttons, colors, fonts, groupColors, groupLabelColors, sleepColors } from '../../../src/utils/tokens'
 
+const VIEWS = [{ key: 'health', label: 'Health' }, { key: 'insights', label: 'Insights' }] as const
 const WIDE = new Set(['hrEvents', 'vo2max', 'sleep', 'otherWorkouts'])
 
 export default function Health() {
   const router = useRouter()
+  const [view, setView] = useState<'health' | 'insights'>('health')  // the tab keeps its side while the app is open
   const data = useInsightsStore(s => s.data)
   const loading = useInsightsStore(s => s.loading)
   const loadedAt = useInsightsStore(s => s.loadedAt)
   const load = useInsightsStore(s => s.load)
   const layout = useProfileStore(s => s.profile?.insights_layout ?? null)
 
-  useFocusEffect(useCallback(() => { load() }, [load]))
-  useEffect(() => {
+  // only while this tab is in front: all tabs are mounted from the start
+  useFocusEffect(useCallback(() => {
+    load()
     const sub = AppState.addEventListener('change', st => { if (st === 'active') load() })
     return () => sub.remove()
-  }, [load])
+  }, [load]))
 
+  const bar = useMemo(() => ({ headerTitle: () => <Segmented options={VIEWS} value={view} onChange={setView} width={220} /> }), [view])  // same object between renders, so the bar isn't re-set every time
   const now = new Date()
   const { weekStart } = useUnits()
   // the store buckets weeks with the week start it was loaded under: re-read when Preferences changes it (not on mount)
@@ -39,56 +45,55 @@ export default function Health() {
   const noHealth = loadedAt > 0 && !Object.values(data).some(hasData)
 
   return (
-    <SafeAreaView style={s.safe} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={s.content}
-        refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={colors.textSecondary} />}
-      >
-        <View style={s.head}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.title}>Your body,{'\n'}over time.</Text>
-            <Text style={s.sub}>From Apple Health · last 30 days</Text>
-          </View>
-          {loadedAt > 0 && !noHealth && (
-            <TouchableOpacity style={buttons.outline} onPress={() => router.push('/insights-edit')} activeOpacity={0.7}>
-              <Text style={buttons.outlineText}>Edit</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+    <>
+      <Stack.Screen options={bar} />
+      <Stack.Toolbar placement="right">
+        {view === 'health' && loadedAt > 0 && !noHealth && <Stack.Toolbar.Button onPress={() => router.push('/insights-edit')}>Edit</Stack.Toolbar.Button>}
+      </Stack.Toolbar>
+      <Side on={view === 'health'}>
+        <ScrollView
+          style={s.safe}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={s.content}
+          refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={colors.textSecondary} />}
+        >
+          <Text style={s.sub}>From Apple Health · last 30 days</Text>
 
-        {loadedAt === 0 && <ActivityIndicator color={colors.textSecondary} style={{ marginVertical: 60 }} />}
+          {loadedAt === 0 && <ActivityIndicator color={colors.textSecondary} style={{ marginVertical: 60 }} />}
 
-        {noHealth && (
-          <View style={s.empty}>
-            <Text style={s.emptyText}>Allow Apple Health access to see your data here.</Text>
-            <TouchableOpacity style={buttons.outline} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
-              <Text style={buttons.outlineText}>Open Settings</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {GROUPS.map(g => {
-          const ms = shown.filter(m => m.group === g.key)
-          if (!ms.length) return null
-          return (
-            <View key={g.key} style={s.group}>
-              <View style={s.gh}>
-                <View style={s.ghLeft}>
-                  <View style={[s.gdot, { backgroundColor: groupColors[g.key] }]} />
-                  <Text style={s.gtitle}>{g.title}</Text>
-                </View>
-                {g.note && <Text style={s.gnote}>{g.note}</Text>}
-              </View>
-              <View style={s.grid}>
-                {ms.map(m => (
-                  <Card key={m.key} m={m} d={data[m.key]} now={now} ws={weekStart} onPress={() => router.push(`/insight/${m.key}`)} />
-                ))}
-              </View>
+          {noHealth && (
+            <View style={s.empty}>
+              <Text style={s.emptyText}>Allow Apple Health access to see your data here.</Text>
+              <TouchableOpacity style={buttons.outline} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
+                <Text style={buttons.outlineText}>Open Settings</Text>
+              </TouchableOpacity>
             </View>
-          )
-        })}
-      </ScrollView>
-    </SafeAreaView>
+          )}
+
+          {GROUPS.map(g => {
+            const ms = shown.filter(m => m.group === g.key)
+            if (!ms.length) return null
+            return (
+              <View key={g.key} style={s.group}>
+                <View style={s.gh}>
+                  <View style={s.ghLeft}>
+                    <View style={[s.gdot, { backgroundColor: groupColors[g.key] }]} />
+                    <Text style={s.gtitle}>{g.title}</Text>
+                  </View>
+                  {g.note && <Text style={s.gnote}>{g.note}</Text>}
+                </View>
+                <View style={s.grid}>
+                  {ms.map(m => (
+                    <Card key={m.key} m={m} d={data[m.key]} now={now} ws={weekStart} onPress={() => router.push(`/insight/${m.key}`)} />
+                  ))}
+                </View>
+              </View>
+            )
+          })}
+        </ScrollView>
+      </Side>
+      <Side on={view === 'insights'}><InsightsFeed /></Side>
+    </>
   )
 }
 
@@ -133,9 +138,7 @@ function Card({ m: m0, d: d0, now, ws, onPress }: { m: Metric; d: MetricData; no
 const s = StyleSheet.create({
   safe:    { flex: 1, backgroundColor: colors.bgApp },
   content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 32 },
-  head:    { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 22 },
-  title:   { fontFamily: fonts.body, fontSize: 26, lineHeight: 30, fontWeight: '700', color: colors.textPrimary },
-  sub:     { fontFamily: fonts.body, fontSize: 13, color: colors.textDim, marginTop: 4 },
+  sub:     { fontFamily: fonts.body, fontSize: 13, color: colors.textDim, marginBottom: 22 },
   empty:   { alignItems: 'center', gap: 14, paddingVertical: 60 },
   emptyText: { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
   group:   { marginBottom: 22 },

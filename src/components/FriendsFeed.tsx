@@ -1,8 +1,10 @@
-// RA-48: the Friends side of the Runs tab. Data from useFriendsStore (memory only).
-import { useEffect, useState } from 'react'
+// RA-48: the Friends side of the People tab. Data from useFriendsStore (memory only).
+import { useCallback, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { FEED_PAGE } from '../api/friends'
 import { feedKey, names, type FeedItem } from '../friends/friends'
+import { useCoachStore } from '../store/useCoachStore'
 import { useFriendsStore } from '../store/useFriendsStore'
 import { useUnits } from '../store/useProfileStore'
 import { fmtDate, fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
@@ -28,7 +30,14 @@ export function FriendsFeed() {
   const { home, feed, failed, refresh, loadMore, giveKudos, openedKudos } = useFriendsStore()
   const [refreshing, setRefreshing] = useState(false)
 
-  useEffect(() => { refresh() }, [])
+  const coachRequests = useCoachStore(s => s.home?.received.length ?? 0)
+  const requests = (home?.received.length ?? 0) + coachRequests  // friend + coach requests
+  // the tab stays mounted, so reload when it comes back; past the first page only the header, or the list would jump back to 30 runs
+  useFocusEffect(useCallback(() => {
+    const st = useFriendsStore.getState()
+    if ((st.feed?.length ?? 0) > FEED_PAGE) st.loadHome()
+    else st.refresh()
+  }, []))
 
   const pull = async () => { setRefreshing(true); await refresh(); setRefreshing(false) }
   const kudos = async (x: FeedItem) => {
@@ -41,6 +50,7 @@ export function FriendsFeed() {
     <FlatList
       data={feed ?? []}
       keyExtractor={feedKey}
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={s.list}
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.textSecondary} />}
@@ -48,6 +58,18 @@ export function FriendsFeed() {
       onEndReachedThreshold={0.5}
       ListHeaderComponent={
         <View style={s.head}>
+          {home != null && (
+            <TouchableOpacity style={s.link} activeOpacity={0.7} onPress={() => router.push('/friends')} accessibilityRole="button">
+              <Text style={s.linkText}>Your friends ({home.friends.length})</Text>
+              <Text style={s.linkText}>›</Text>
+            </TouchableOpacity>
+          )}
+          {requests > 0 && (
+            <TouchableOpacity style={s.news} activeOpacity={0.7} onPress={() => router.push('/friends')}>
+              <Text style={s.newsText}>{requests === 1 ? '1 request is waiting for you' : `${requests} requests are waiting for you`}</Text>
+              <Text style={s.newsText}>›</Text>
+            </TouchableOpacity>
+          )}
           {failed && <Text style={s.note}>Couldn't load new runs. Check your connection and pull down to try again.</Text>}
           {news.length > 0 && (
             <TouchableOpacity style={s.news} activeOpacity={0.7}
@@ -89,6 +111,8 @@ const s = StyleSheet.create({
   list:  { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
   head:  { gap: 10, marginBottom: 10 },
   note:  { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.textMuted },
+  link:  { flexDirection: 'row', justifyContent: 'space-between', gap: 12, backgroundColor: colors.bgSurface, borderRadius: 16, padding: 14 },
+  linkText:   { fontFamily: fonts.body, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
   news:  { flexDirection: 'row', justifyContent: 'space-between', gap: 12, borderWidth: 1, borderColor: colors.lime, borderRadius: 16, padding: 14 },
   newsText:   { flexShrink: 1, fontFamily: fonts.body, fontSize: 13, fontWeight: '600', color: colors.lime },
   card:       { backgroundColor: colors.bgSurface, borderRadius: 18, padding: 14, gap: 12 },

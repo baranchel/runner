@@ -2,22 +2,17 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type ImageSourcePropType } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { useAchievements } from '../../src/achievements/useAchievements'
-import { signOut, deleteAccount } from '../../src/api/auth'
-import { clearAll, pendingCount } from '../../src/db/queries'
-import { syncNow } from '../../src/db/sync'
-import { needsHealthPrompt } from '../../src/healthkit/permissions'
-import { useProfileStore, useUnits } from '../../src/store/useProfileStore'
-import { useTargets } from '../../src/store/useTargetStore'
-import { colors, fonts, palette } from '../../src/utils/tokens'
+import { signOut, deleteAccount } from '../../../src/api/auth'
+import { clearAll, pendingCount } from '../../../src/db/queries'
+import { syncNow } from '../../../src/db/sync'
+import { needsHealthPrompt } from '../../../src/healthkit/permissions'
+import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
+import { colors, fonts, palette } from '../../../src/utils/tokens'
 
 export default function More() {
   const router = useRouter()
   const profile = useProfileStore(s => s.profile)
   const units = useUnits()
-  const { earnedCount, list } = useAchievements()
-  const running = useTargets().filter(t => t.state === 'running').length
   const name = [profile?.first_name, profile?.last_name].map(n => n?.trim()).filter(Boolean).join(' ')
   const initials = [profile?.first_name, profile?.last_name].map(n => n?.trim()[0] ?? '').join('').toUpperCase()
 
@@ -69,69 +64,59 @@ export default function More() {
     'New runs are imported when you open the app or pull down on Runs.')
 
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.title}>More</Text>
+    // the large title "More" comes from the tab's stack (_layout.tsx)
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
+      <TouchableOpacity style={s.profile} activeOpacity={0.85}
+        onPress={() => router.push({ pathname: '/personal-info', params: { mode: 'edit' } })}>
+        <View style={s.avatar}><Text style={s.avatarText}>{initials || '?'}</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.profileName} numberOfLines={1}>{name || 'Your profile'}</Text>
+          <Text style={s.profileSub} numberOfLines={1}>{profile?.username ? `@${profile.username} · ` : ''}Personal info</Text>
+        </View>
+        <Text style={s.profileChevron}>›</Text>
+      </TouchableOpacity>
 
-        <TouchableOpacity style={s.profile} activeOpacity={0.85}
-          onPress={() => router.push({ pathname: '/personal-info', params: { mode: 'edit' } })}>
-          <View style={s.avatar}><Text style={s.avatarText}>{initials || '?'}</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.profileName} numberOfLines={1}>{name || 'Your profile'}</Text>
-            <Text style={s.profileSub} numberOfLines={1}>{profile?.username ? `@${profile.username} · ` : ''}Personal info</Text>
-          </View>
-          <Text style={s.profileChevron}>›</Text>
-        </TouchableOpacity>
+      <Group label="Training">
+        <Row label="Heart-rate zones" icon={require('../../../assets/heart-rate.png')}
+          onPress={() => router.push({ pathname: '/hr-zones', params: { mode: 'edit' } })} />
+      </Group>
 
-        <Group label="Progress">
-          <Row label="Achievements" icon={require('../../assets/badges/trophy.png')} value={`${earnedCount} of ${list.length}`}
-            onPress={() => router.push('/achievements')} />
-          <Row label="Targets" icon={require('../../assets/medal.png')} keepColors value={running ? `${running} running` : 'None'}
-            onPress={() => router.push('/targets')} />
-        </Group>
+      <Group label="Gear">
+        <Row label="My shoes" icon={require('../../../assets/shoe.png')} onPress={() => router.push('/shoes')} />
+      </Group>
 
-        <Group label="Training">
-          <Row label="Heart-rate zones" icon={require('../../assets/heart-rate.png')}
-            onPress={() => router.push({ pathname: '/hr-zones', params: { mode: 'edit' } })} />
-        </Group>
+      <Group label="Connections">
+        <Row label="Apple Health" icon={require('../../../assets/apple-health.png')} keepColors value={canConnect ? 'Connect' : 'Connected'}
+          onPress={canConnect ? () => router.push({ pathname: '/health-access', params: { mode: 'edit' } }) : healthHelp} />
+      </Group>
 
-        <Group label="Gear">
-          <Row label="My shoes" icon={require('../../assets/shoe.png')} onPress={() => router.push('/shoes')} />
-        </Group>
+      <Group label="App">
+        <Row label="Preferences" value={`${units.dist} · ${units.temp === 'f' ? '°F' : '°C'}`} onPress={() => router.push('/preferences')} />
+      </Group>
 
-        <Group label="Connections">
-          <Row label="Apple Health" icon={require('../../assets/apple-health.png')} keepColors value={canConnect ? 'Connect' : 'Connected'}
-            onPress={canConnect ? () => router.push('/health-access') : healthHelp} />
-        </Group>
+      <Group label="Account">
+        <Row label={loggingOut ? 'Syncing…' : 'Log out'} icon={require('../../../assets/logout.png')} onPress={logOut} chevron={false} />
+        <Row label="Delete account" icon={require('../../../assets/delete.png')} danger onPress={() => setConfirming(true)} chevron={false} />
+      </Group>
 
-        <Group label="App">
-          <Row label="Preferences" value={`${units.dist} · ${units.temp === 'f' ? '°F' : '°C'}`} onPress={() => router.push('/preferences')} />
-        </Group>
+      {confirming && (
+        <View style={s.dangerBox}>
+          <Text style={s.body}>This permanently deletes your account and all your data. This can't be undone.</Text>
+          <Text style={s.body}>Type DELETE to confirm.</Text>
+          <TextInput style={s.input} value={typed} onChangeText={setTyped}
+            autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={colors.textGhost} />
+          <TouchableOpacity style={[s.dangerBtn, typed !== 'DELETE' && { opacity: 0.5 }]}
+            onPress={remove} disabled={typed !== 'DELETE' || busy} activeOpacity={0.82}>
+            <Text style={s.dangerBtnText}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { setConfirming(false); setTyped('') }} activeOpacity={0.7}>
+            <Text style={s.cancel}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
-        <Group label="Account">
-          <Row label={loggingOut ? 'Syncing…' : 'Log out'} icon={require('../../assets/logout.png')} onPress={logOut} chevron={false} />
-          <Row label="Delete account" icon={require('../../assets/delete.png')} danger onPress={() => setConfirming(true)} chevron={false} />
-        </Group>
-
-        {confirming && (
-          <View style={s.dangerBox}>
-            <Text style={s.body}>This permanently deletes your account and all your data. This can't be undone.</Text>
-            <Text style={s.body}>Type DELETE to confirm.</Text>
-            <TextInput style={s.input} value={typed} onChangeText={setTyped}
-              autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={colors.textGhost} />
-            <TouchableOpacity style={[s.dangerBtn, typed !== 'DELETE' && { opacity: 0.5 }]}
-              onPress={remove} disabled={typed !== 'DELETE' || busy} activeOpacity={0.82}>
-              <Text style={s.dangerBtnText}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => { setConfirming(false); setTyped('') }} activeOpacity={0.7}>
-              <Text style={s.cancel}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {error && <Text style={s.error}>{error}</Text>}
-      </ScrollView>
-    </SafeAreaView>
+      {error && <Text style={s.error}>{error}</Text>}
+    </ScrollView>
   )
 }
 
@@ -161,8 +146,7 @@ function Row({ label, icon, keepColors, value, danger, chevron = true, onPress }
 
 const s = StyleSheet.create({
   safe:     { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 18 },
-  title:    { fontFamily: fonts.body, fontSize: 25, fontWeight: '600', color: colors.textPrimary },
+  content:  { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, gap: 18 },
 
   // Profile card (lavender) — achievements + goals get added here later
   profile:        { backgroundColor: colors.highlight, borderRadius: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },

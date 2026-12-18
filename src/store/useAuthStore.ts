@@ -30,8 +30,8 @@ onPulled(loadStores)
 // importNewRuns() syncs first, then imports from HealthKit (just a sync when Health isn't connected).
 const syncThenImport = () => {
   importNewRuns()
-  useFriendsStore.getState().loadHome()  // RA-48: requests and kudos for the dot on the Runs tab
-  useCoachStore.getState().loadHome()    // RA-49: coach requests (the dot) and whether I coach anyone
+  useFriendsStore.getState().loadHome()  // RA-48: requests and kudos for the badge on the People tab
+  useCoachStore.getState().loadHome()    // RA-49: coach requests (the badge) and whether I coach anyone
 }
 const syncSoon = () => setTimeout(syncThenImport, 0)
 

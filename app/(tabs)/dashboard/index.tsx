@@ -1,27 +1,26 @@
 import { useMemo, useRef, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { Icon, type IconName } from '../../src/components/Icon'
-import { RunCard } from '../../src/components/RunCard'
-import { matchesType, pickRunType, pickType, typeLabel } from '../../src/components/RunPickerList'
-import { TargetHero, TargetRow } from '../../src/components/TargetCard'
-import { useUnits, useZoneStarts } from '../../src/store/useProfileStore'
-import { useRunStore } from '../../src/store/useRunStore'
-import { useRunTypeStore } from '../../src/store/useRunTypeStore'
-import { suggestType } from '../../src/autotype/suggest'
-import { cardLevel, displayName, shoeDistance, shoeKmText } from '../../src/shoes/shoes'
-import { useShoeStore } from '../../src/store/useShoeStore'
-import { useTargets } from '../../src/store/useTargetStore'
-import { onDashboard } from '../../src/targets/targets'
-import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
-import { blockLabels, defaultFor, detect, isFartlek, label, subProblem } from '../../src/subtypes/subtypes'
-import type { Run } from '../../src/types'
-import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../src/utils/format'
-import { getPeriodStats, inLast30Days } from '../../src/utils/stats'
-import { daysIntoWeek, type DistUnit, type WeekStart } from '../../src/utils/units'
-import { colors, fonts, spacing, buttons, runTypeColor, zoneColor } from '../../src/utils/tokens'
-import { sumZoneTimes, zonePcts } from '../../src/utils/zones'
+import { Icon, type IconName } from '../../../src/components/Icon'
+import { RunCard } from '../../../src/components/RunCard'
+import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
+import { TargetHero, TargetRow } from '../../../src/components/TargetCard'
+import { useUnits, useZoneStarts } from '../../../src/store/useProfileStore'
+import { useRunStore } from '../../../src/store/useRunStore'
+import { useRunTypeStore } from '../../../src/store/useRunTypeStore'
+import { suggestType } from '../../../src/autotype/suggest'
+import { cardLevel, displayName, shoeDistance, shoeKmText } from '../../../src/shoes/shoes'
+import { useShoeStore } from '../../../src/store/useShoeStore'
+import { useTargets } from '../../../src/store/useTargetStore'
+import { onDashboard } from '../../../src/targets/targets'
+import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
+import { blockLabels, defaultFor, detect, isFartlek, label, subProblem } from '../../../src/subtypes/subtypes'
+import type { Run } from '../../../src/types'
+import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../../src/utils/format'
+import { getPeriodStats, inLast30Days } from '../../../src/utils/stats'
+import { daysIntoWeek, type DistUnit, type WeekStart } from '../../../src/utils/units'
+import { colors, fonts, spacing, buttons, runTypeColor, zoneColor } from '../../../src/utils/tokens'
+import { sumZoneTimes, zonePcts } from '../../../src/utils/zones'
 
 // ─── Module-level constants ───────────────────────────────────────────────────
 
@@ -451,16 +450,15 @@ function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
 export default function Dashboard() {
   const router = useRouter()
   return (
-    <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={s.content}>
-        <TargetCards router={router} />
-        <NewRunCard router={router} />
-        <ShoeAlertCards router={router} />
-        <ThirtyDayCard />
-        <WeekCard />
-        <RecentRuns router={router} />
-      </ScrollView>
-    </SafeAreaView>
+    // the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
+      <TargetCards router={router} />
+      <NewRunCard router={router} />
+      <ShoeAlertCards router={router} />
+      <ThirtyDayCard />
+      <WeekCard />
+      <RecentRuns router={router} />
+    </ScrollView>
   )
 }
 

@@ -1,33 +1,26 @@
-// Insights tab (RA-45): one feed of calculated insights, worded on the phone (daily edition).
+// Insights side of the Health tab (RA-45): one feed of calculated insights, worded on the phone (daily edition).
+// The Health tab loads the Apple Health data for both sides.
 // Layout A: one lime hero card; the first card of the running and the health group gets a lime outline when notable.
 // Spec: docs/superpowers/specs/2026-11-28-smart-insights-design.md
-import { useCallback, useEffect } from 'react'
-import { ActivityIndicator, AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { Sparkline } from '../../src/components/Chart'
-import type { Worded } from '../../src/insights/phrases'
-import type { Finding } from '../../src/insights/rules'
-import { hasData } from '../../src/insights/summary'
-import { insightHref, useFeed } from '../../src/insights/useFeed'
-import { useInsightsStore } from '../../src/store/useInsightsStore'
-import { colors, fonts } from '../../src/utils/tokens'
+import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { Sparkline } from './Chart'
+import type { Worded } from '../insights/phrases'
+import type { Finding } from '../insights/rules'
+import { hasData } from '../insights/summary'
+import { insightHref, useFeed } from '../insights/useFeed'
+import { useInsightsStore } from '../store/useInsightsStore'
+import { colors, fonts } from '../utils/tokens'
 
 type Variant = 'hero' | 'accent' | 'plain'
 
-export default function Insights() {
+export function InsightsFeed() {
   const router = useRouter()
   const { feed, words } = useFeed()
   const data = useInsightsStore(s => s.data)
   const loading = useInsightsStore(s => s.loading)
   const loadedAt = useInsightsStore(s => s.loadedAt)
   const load = useInsightsStore(s => s.load)
-
-  useFocusEffect(useCallback(() => { load() }, [load]))
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', st => { if (st === 'active') load() })
-    return () => sub.remove()
-  }, [load])
 
   const noHealth = loadedAt > 0 && !Object.values(data).some(hasData)
   const variant = (f: Finding): Variant => (feed.accent.includes(f.key) ? 'accent' : 'plain')
@@ -36,29 +29,28 @@ export default function Insights() {
   )
 
   return (
-    <SafeAreaView style={s.safe} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={s.content}
-        refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={colors.textSecondary} />}
-      >
-        <Text style={s.title}>Insights</Text>
-        <Text style={s.sub}>What your data says this week</Text>
+    <ScrollView
+      style={s.safe}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={s.content}
+      refreshControl={<RefreshControl refreshing={loading && loadedAt > 0} onRefresh={() => load(true)} tintColor={colors.textSecondary} />}
+    >
+      <Text style={s.sub}>What your data says this week</Text>
 
-        {!feed.hero && loadedAt > 0 && (
-          <Text style={s.empty}>Insights appear once you have a few weeks of runs and Apple Health data.</Text>
-        )}
-        {feed.hero && card(feed.hero, 'hero')}
-        {feed.running.length > 0 && <View style={s.group}>{feed.running.map(f => card(f, variant(f)))}</View>}
-        {feed.health.length > 0 && <View style={s.group}>{feed.health.map(f => card(f, variant(f)))}</View>}
+      {!feed.hero && loadedAt > 0 && (
+        <Text style={s.empty}>Insights appear once you have a few weeks of runs and Apple Health data.</Text>
+      )}
+      {feed.hero && card(feed.hero, 'hero')}
+      {feed.running.length > 0 && <View style={s.group}>{feed.running.map(f => card(f, variant(f)))}</View>}
+      {feed.health.length > 0 && <View style={s.group}>{feed.health.map(f => card(f, variant(f)))}</View>}
 
-        {noHealth && (
-          <TouchableOpacity style={s.allow} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
-            <Text style={s.allowText}>Allow Apple Health to see health insights ›</Text>
-          </TouchableOpacity>
-        )}
-        {loadedAt === 0 && <ActivityIndicator color={colors.textSecondary} style={{ marginVertical: 30 }} />}
-      </ScrollView>
-    </SafeAreaView>
+      {noHealth && (
+        <TouchableOpacity style={s.allow} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
+          <Text style={s.allowText}>Allow Apple Health to see health insights ›</Text>
+        </TouchableOpacity>
+      )}
+      {loadedAt === 0 && <ActivityIndicator color={colors.textSecondary} style={{ marginVertical: 30 }} />}
+    </ScrollView>
   )
 }
 
@@ -85,7 +77,6 @@ function InsightCard({ f, w, variant, onPress }: { f: Finding; w: Worded; varian
 const s = StyleSheet.create({
   safe:     { flex: 1, backgroundColor: colors.bgApp },
   content:  { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 32 },
-  title:    { fontFamily: fonts.body, fontSize: 26, lineHeight: 30, fontWeight: '700', color: colors.textPrimary },
   sub:      { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary, marginTop: 4, marginBottom: 18 },
   empty:    { fontFamily: fonts.body, fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginVertical: 60, paddingHorizontal: 20 },
   group:    { marginTop: 14 },
