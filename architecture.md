@@ -130,7 +130,7 @@ src/
   shoes/                       ← RA-8 pure: shoes.ts (distance, percent / level, stats, colours, default fill, past-runs maths, `shoeProblem`; `node src/shoes/shoes.check.ts`); alerts.ts (`checkShoeAlerts`, `editShoe` — uses Alert + stores, not pure)
   db/                          ← schema.ts (SQLite tables), queries.ts (reads/writes + outbox), merge.ts (pure, `node src/db/sync.check.ts`), sync.ts (syncNow)
   friends/                     ← RA-48 pure: friends.ts (username rule, sharing groups, names, feed pages; `node src/friends/friends.check.ts`)
-  coach/                       ← RA-49 pure: coach.ts (server answer → runs, search / order, lime dots, page numbers, words; `node src/coach/coach.check.ts`)
+  coach/                       ← RA-49 pure: coach.ts (server answer → runs, search / order, new-run dots, page numbers, words; `node src/coach/coach.check.ts`)
   run/                         ← RA-49: RunSource.tsx (where the run screens read runs from: own or a trainee's)
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
@@ -150,6 +150,12 @@ src/
 - **All tabs are mounted from the start**, so work tied to a tab goes in `useFocusEffect`, not `useEffect`.
 - **Going back to a tab from a pushed page:** `router.dismissTo`, not `navigate`, which would push a second set of tabs.
 - **Edit mode** of `personal-info`, `hr-zones`, `health-access` (`?mode=edit`) has a header; onboarding has none (`editBar` in `app/_layout.tsx`).
+
+### Styles (design refresh phase 3, 2026-12-18)
+
+- `src/utils/tokens.ts` is the only place with colours and text sizes: `palette` (roles), `font` (type scale), `shape` (page, card, field, divider), `buttons`, `runColors` / `runText`, zones, groups, badges. `Chart.tsx` keeps its pace blues.
+- `src/components/ui.tsx` holds the shared list parts: `Section`, `Group`, `Row`, `Chevron`, `Check`. `groupIcons.ts` = the symbol per Health group.
+- `runTypeColor(hue)` computes `oklch(0.66 0.17 hue)` as hex, so any hue works (a lookup table used to give five of the seven types the same grey).
 
 ### Data Model
 
@@ -263,7 +269,7 @@ The Run Detail **Edit** button fixes bad HealthKit readings (name, distance, tim
 - **Set the type:** every change goes through `useRunStore.setType(ids, typeId)` → `writeChange('runs', 'update', { id, type_id, needs_type: false })` per run → `load()` → `syncNow()` (offline-safe, never renames). One function for one run or many.
 - **Picker:** `pickRunType(title, current, onPick)` in `src/components/RunPickerList.tsx`, the native `ActionSheetIOS` (same `pick()` as the All runs filters): Unclassified + the user's types, `✓` on `current` (`undefined` = no ✓, bulk). RA-15's **Change** button reuses it.
 - **Where:** Run Detail type pill (type colour, "Unclassified ▾" grey); Dashboard New run card; All runs **Select** mode (no limit, separate from Compare's 2-run mode) with Select all / Deselect all and **Set type** on the selected runs the current filter shows. The type filter has an **Unclassified** option (`UNCLASSIFIED` sentinel; `null` = all types).
-- **New runs must be answered:** `runs.needs_type` (bool, default false). The import sets it when the run started after the Supabase account was created (`needsType(startedAt, session.user.created_at)` in `src/healthkit/mapWorkout.ts`), so pre-signup history never asks and a run made while logged out still asks after the next login. While any run has it, a lime card tops the Dashboard (oldest first, "1 of N", **Choose type**; 2+ → **Set all N ›** opens All runs in Select mode with those runs checked, via the `bulk` route param). Any `setType` clears it.
+- **New runs must be answered:** `runs.needs_type` (bool, default false). The import sets it when the run started after the Supabase account was created (`needsType(startedAt, session.user.created_at)` in `src/healthkit/mapWorkout.ts`), so pre-signup history never asks and a run made while logged out still asks after the next login. While any run has it, a card tops the Dashboard (oldest first, "1 of N", **Choose type**; 2+ → **Set all N ›** opens All runs in Select mode with those runs checked, via the `bulk` route param). Any `setType` clears it.
 
 ### Run sub-types (RA-42)
 
@@ -336,7 +342,7 @@ The Health tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runnin
 
 ## Smart Insights (RA-45)
 
-- **Flow:** runs (SQLite) + Health (`useInsightsStore`, 91 days + 365 days of steps) → `src/facts/` → `src/insights/rules.ts` (13 rules → Findings, `null` = too little data) → `rank.ts` (2 linked cards, hero, groups, lime outlines) → `phrases.ts` (daily edition) → `useFeed()`. Computed in memory; nothing stored.
+- **Flow:** runs (SQLite) + Health (`useInsightsStore`, 91 days + 365 days of steps) → `src/facts/` → `src/insights/rules.ts` (13 rules → Findings, `null` = too little data) → `rank.ts` (2 linked cards, hero, groups, group leaders) → `phrases.ts` (daily edition) → `useFeed()`. Computed in memory; nothing stored.
 - **Quiet rules:** the streak card is hidden when the usual week (median of the last 8 full weeks) is 0 runs and there is no streak. The steps record needs a change of at least 10% and says "since you started tracking" unless a full year of steps exists.
 - **Wording (option A):** slot sentences + whole sentences from a fixed table, shuffled by hash(date + insight); openings unique per feed; guideline lines fixed (R2, H3). `BANNED` whole words are rejected by the check.
 - **Later (B):** an LLM (paid cloud or free on-device, e.g. llama.cpp) may replace `word()` only, fed the same Findings, guidelines in its prompt, output checked against `BANNED`, falling back to option A.
@@ -349,7 +355,7 @@ The Health tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runnin
 - **Facts** (score ≥ 1 = notable): pacing split (2nd vs 1st half by distance, |Δ| ÷ 10 s/km), HR drift (last vs first third of `hrCurve` after a 10 % warm-up, only at a pace within 5 %, % ÷ 5), longest / quickest (±15 % distance) / warmest–coldest "since…" vs earlier runs (record = 2, else days ÷ 90 capped at 2, under 30 days = nothing; a tie is no record), interval reps (fixed 1.5), fastest km (0.5, last resort).
 - **Interval run** = ≥ 3 work steps (`kindOf`, not "Open") and a recovery step; split and drift are skipped on it.
 - **Earlier runs** = started before this one (`startedAt ?? date`), so an old run shows what was true then. The other run's type is named when it differs ("(a Long run)").
-- **Ranking:** best score first, up to 3 with score ≥ 1; none notable → the single best, fastest km only as last resort. The first fact is the lime card, the rest plain rows.
+- **Ranking:** best score first, up to 3 with score ≥ 1; none notable → the single best, fastest km only as last resort. The first fact is a card, the rest plain rows.
 - **Wording:** only from the `PHRASES` table; variant = `hash(run.id + key)`, so a run always reads the same; every template is checked against `BANNED`.
 - **Taps:** split / fastest km → Splits, reps → Segments, drift → scrolls to the HR chart, "since…" facts → the other run.
 
