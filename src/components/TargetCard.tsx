@@ -1,16 +1,27 @@
 // RA-23: the main target (Dashboard only, never a reached one) and a small row (Dashboard + Targets screen).
+import { useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import type { Standing } from '../targets/targets'
 import { eyebrow, leftText, progressOf, titleOf } from '../targets/words'
 import { font, palette, shape } from '../utils/tokens'
 import type { DistUnit } from '../utils/units'
 import { Icon } from './Icon'
-import { ProgressBar } from './ProgressBar'
+import { MAX_SCALE, RollingNumber } from './Rolling'
+import { TrackOval } from './TrackOval'
 
-export function TargetHero({ s: x, unit, onPress }: { s: Standing; unit: DistUnit; onPress: () => void }) {
+const OVAL_H = 124
+
+export function TargetHero({ s: x, unit, roll, onPress }: { s: Standing; unit: DistUnit; roll: number; onPress: () => void }) {
+  const [w, setW] = useState(0)
   const p = progressOf(x, unit)
   const total = x.target.kind !== 'run'   // "68 / 100 km" says it all; a one-run target needs its name
   const foot = [p.pct != null ? `${p.pct}%` : '', p.rest].filter(Boolean).join(' · ')
+  const inside = (
+    <>
+      <RollingNumber text={p.big} roll={roll} style={total && p.pct != null ? font.number : font.stat} />
+      {!!foot && <Text style={[font.caption, s.center]} maxFontSizeMultiplier={MAX_SCALE}>{foot}</Text>}
+    </>
+  )
   return (
     <TouchableOpacity style={s.hero} activeOpacity={0.85} onPress={onPress}>
       <View style={s.between}>
@@ -21,9 +32,12 @@ export function TargetHero({ s: x, unit, onPress }: { s: Standing; unit: DistUni
         <Text style={font.caption}>{leftText(x)}</Text>
       </View>
       {!total && <Text style={font.section}>{titleOf(x, unit)}</Text>}
-      <Text style={total ? font.hero : font.stat}>{p.big}</Text>
-      {p.pct != null && <ProgressBar value={p.pct} goal={100} color={palette.running} height={8} track={palette.runningTint} />}
-      {!!foot && <Text style={font.caption}>{foot}</Text>}
+      {/* a timed distance has no share of the target, so no oval */}
+      {p.pct == null ? inside : (
+        <View style={s.oval} onLayout={e => setW(e.nativeEvent.layout.width)}>
+          {w > 0 && <TrackOval pct={p.pct} width={w} height={OVAL_H} stroke={16} roll={roll}>{inside}</TrackOval>}
+        </View>
+      )}
     </TouchableOpacity>
   )
 }
@@ -31,12 +45,12 @@ export function TargetHero({ s: x, unit, onPress }: { s: Standing; unit: DistUni
 export function TargetRow({ s: x, unit }: { s: Standing; unit: DistUnit }) {
   const p = progressOf(x, unit)
   return (
-    <View style={{ gap: 6 }}>
-      <View style={s.between}>
-        <Text style={[font.bodyStrong, s.rowName]} numberOfLines={1}>{titleOf(x, unit)}</Text>
+    <View style={s.row}>
+      {p.pct != null && <TrackOval pct={x.now ? 100 : p.pct} width={48} height={28} stroke={6} />}
+      <View style={s.rowText}>
+        <Text style={font.bodyStrong} numberOfLines={1}>{titleOf(x, unit)}</Text>
         <Text style={[font.support, x.now && { color: palette.runningStrong }]}>{x.now ? '✓ Reached' : p.big}</Text>
       </View>
-      {p.pct != null && <ProgressBar value={p.pct} goal={100} color={palette.running} />}
     </View>
   )
 }
@@ -46,5 +60,8 @@ const s = StyleSheet.create({
   hero:      { ...shape.card, gap: 8 },
   title:     { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   titleText: { fontWeight: '600', flexShrink: 1 },
-  rowName:   { flexShrink: 1 },
+  oval:      { minHeight: OVAL_H, marginTop: 4 },
+  center:    { textAlign: 'center' },
+  row:       { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowText:   { flex: 1 },
 })

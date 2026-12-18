@@ -3,6 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { useRouter } from 'expo-router'
 import { Icon, type IconName } from '../../../src/components/Icon'
 import { Section } from '../../../src/components/ui'
+import { RollingNumber, useArrivals } from '../../../src/components/Rolling'
 import { RunCard } from '../../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
 import { TargetHero, TargetRow } from '../../../src/components/TargetCard'
@@ -64,6 +65,7 @@ function WeekCard() {
   const runs = useRunStore(s => s.runs)
   const units = useUnits()
   const { weekStart } = units
+  const roll = useArrivals()
   const w = getWeek(runs, TODAY, weekStart)
   const max = Math.max(...w.dayKm)
   const [num, unit] = splitDist(w.dist, units.dist)
@@ -75,7 +77,7 @@ function WeekCard() {
 
       <View style={s.heroRow}>
         <View style={s.heroNum}>
-          <Text style={font.number}>{num}</Text>
+          <RollingNumber text={num} roll={roll} style={font.number} />
           <Text style={font.support}>{unit}</Text>
         </View>
         {w.pct != null && (
@@ -166,6 +168,7 @@ function ThirtyDayCard() {
   const runs = useRunStore(s => s.runs)
   const [zoneType, setZoneType] = useState<string | null>(null)  // null = All types; resets on app restart
   const starts = useZoneStarts()
+  const roll = useArrivals()
   const { dist: du } = useUnits()
   const zoneRuns = inLast30Days(runs, TODAY).filter(r => !zoneType || matchesType(r, zoneType))
   const zoneSec = sumZoneTimes(zoneRuns.map(r => r.hrHist), starts)
@@ -196,7 +199,7 @@ function ThirtyDayCard() {
       <Text style={s.cardTitle}>Last 30 days</Text>
       <View style={s.hero}>
         <View style={s.heroLeft}>
-          <Text style={font.number}>{fmtDistance(c.totalDistanceKm, du)}</Text>
+          <RollingNumber text={fmtDistance(c.totalDistanceKm, du)} roll={roll} style={font.number} />
           {hasPrev && <Text style={font.caption}>vs. {fmtDistance(p.totalDistanceKm, du)} prev 30 days</Text>}
         </View>
         {distPct != null && (
@@ -258,11 +261,13 @@ function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
 function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
   const [main, ...more] = useTargets().filter(onDashboard)
   const { dist } = useUnits()
+  const roll = useArrivals()
   if (!main) return null
   const open = () => router.push('/targets')
   return (
     <View style={{ gap: 12 }}>
-      <TargetHero s={main} unit={dist} onPress={open} />
+      {/* key: when a target is reached the next one starts fresh, not from the old numbers */}
+      <TargetHero key={main.target.id} s={main} unit={dist} roll={roll} onPress={open} />
       {more.length > 0 && (
         <TouchableOpacity style={s.targets} activeOpacity={0.8} onPress={open}>
           {more.slice(0, 2).map(t => <TargetRow key={t.target.id} s={t} unit={dist} />)}
