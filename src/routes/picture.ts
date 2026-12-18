@@ -1,11 +1,21 @@
 // The street map behind a route (local module modules/route-map). null in Expo Go and in builds before 1.3.0.
 import { requireOptionalNativeModule } from 'expo'
+import { File, Paths } from 'expo-file-system'
 import type { Rect } from './route'
 
 const native = requireOptionalNativeModule<{
   picture(name: string, rect: number[], size: number[]): Promise<string | null>
   clear(): void
 }>('RouteMap')
+
+/** File URL of a map made earlier, at once: a saved map must not wait in the queue behind new ones. */
+export function savedPicture(name: string): string | null {
+  if (!native) return null
+  try {
+    const f = new File(Paths.cache, 'route-maps', `${name}.jpg`)   // the folder RouteMapModule.swift writes to
+    return f.exists ? f.uri : null
+  } catch { return null }
+}
 
 let queue: Promise<unknown> = Promise.resolve()
 

@@ -169,7 +169,7 @@ src/
 - **Only on this phone** (and in the user's own iPhone backup). A route shows where someone lives. The `routes` table (`run_id`, `points`) is not in the outbox or in `supabase/schema.sql`; `clearAll()` deletes it and the pictures. Friends and coaches get no route, so their "Map" switch still shows the placeholder. Ask every user again before that changes.
 - **Reading:** `readRoutes()` runs after every import for runs without an answer yet, newest first, so it also fills older runs once. Apple Health never says that access was refused. So "no route" is stored only when some route was found before and the run is over 2 days old; without any route it looks at 20 runs spread over the history per start. `health_skipped_N` in `permissions.ts` goes up with every added Health type, so an old "Not now" can't hide the new question.
 - **Storage:** Web Mercator points in whole units (`WORLD` = 2^26, about 0.6 m), simplified to about 20 to 400 points.
-- **Picture:** `modules/route-map/` makes a still Apple Maps picture for exactly the rectangle from `frame()` and keeps it in the caches folder. The line is SVG on top, so a new run type only recolours the line. Offline or in an older build the line is drawn on a plain background.
+- **Picture:** `modules/route-map/` makes a still Apple Maps picture for exactly the rectangle from `frame()` and keeps it in the caches folder. The line is SVG on top, so a new run type only recolours the line. Offline or in an older build the line is drawn on a plain background. A saved picture is found at once (`savedPicture()`); new ones are made one at a time, only for rows that stay on screen. Run lists use `ROW_LIST` (fewer rows prepared ahead).
 
 ### Data Model
 

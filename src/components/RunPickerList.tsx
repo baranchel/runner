@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { ActionSheetIOS, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Icon } from './Icon'
-import { RunCard } from './RunCard'
+import { ROW_LIST, RunCard } from './RunCard'
 import { useRunStore } from '../store/useRunStore'
 import { useRunTypeStore, useTypeMap } from '../store/useRunTypeStore'
 import type { Run } from '../types'
@@ -182,6 +182,7 @@ export function RunPickerList({ onPressRun, disabledIds = [] }: {
         <FilterPill label={typeLabel(selectedTypeId)} onPress={() => pickType(setSelectedTypeId)} />
       </View>
       <SectionList
+        {...ROW_LIST}
         sections={sections}
         keyExtractor={run => run.id}
         extraData={[disabledIds, units.dist]}

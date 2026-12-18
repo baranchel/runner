@@ -6,7 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import type { SearchBarCommands } from 'react-native-screens'
 import { SafeAreaView } from 'react-native-screens/experimental'
-import { RunCard } from '../../../src/components/RunCard'
+import { ROW_LIST, RunCard } from '../../../src/components/RunCard'
 import { MonthHeader, SORTS, buildSections, pickRunType, type RunSection, type SortKey } from '../../../src/components/RunPickerList'
 import { useNews } from '../../../src/achievements/useAchievements'
 import { FiltersSheet } from '../../../src/components/FiltersSheet'
@@ -284,6 +284,7 @@ export default function Runs() {
         )}
 
         <SectionList
+          {...ROW_LIST}
           sections={sections}
           keyExtractor={run => run.id}
           stickySectionHeadersEnabled

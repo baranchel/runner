@@ -14,6 +14,9 @@ import { Check } from './ui'
 
 const MAP = 84
 
+// The default keeps about 10 screens of rows ready on each side; with a map in every row that made opening slow.
+export const ROW_LIST = { initialNumToRender: 7, maxToRenderPerBatch: 6, windowSize: 7 } as const
+
 // Run row (Bar, 2026-12-18): street map · type and date / name / distance, time, pace and the best badge.
 // checked: undefined = normal row; true/false = selection mode (a check circle on the map)
 export function RunCard({ run, unit, checked, onPress, disabled, extra, isNew }: {

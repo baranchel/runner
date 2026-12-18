@@ -2,7 +2,7 @@
 import { FlatList, Text } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { periodText } from '../../src/achievements/words'
-import { RunCard } from '../../src/components/RunCard'
+import { ROW_LIST, RunCard } from '../../src/components/RunCard'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { font, shape } from '../../src/utils/tokens'
@@ -17,6 +17,7 @@ export default function PeriodRuns() {
     <>
     <Stack.Screen options={{ title: periodText({ from, to }) }} />
     <FlatList
+      {...ROW_LIST}
       style={shape.screen}
       contentContainerStyle={shape.content}
       contentInsetAdjustmentBehavior="automatic"
