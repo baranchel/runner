@@ -157,6 +157,20 @@ src/
 - `src/components/ui.tsx` holds the shared list parts: `Section`, `Group`, `Row`, `Chevron`, `Check`. `groupIcons.ts` = the symbol per Health group.
 - `runTypeColor(hue)` computes `oklch(0.66 0.17 hue)` as hex, so any hue works (a lookup table used to give five of the seven types the same grey).
 
+### Charts, heatmap, motion (design refresh phase 4, 2026-12-18)
+
+- `Chart.tsx`: `useScrub()` (touch and drag → index) and `Bubble` (dark label) are shared by every chart. `TrendChart` needs `bucket` (day / week / month) for the date in the label.
+- `TrackOval.tsx` draws target progress with `stadium()` from `src/utils/chart.ts`.
+- `src/heatmap/heatmap.ts`: `heat()` (days, levels, stats), `layout()`, `pick()` (tap → nearest day with a run, because squares are small). Levels are quarters of the days shown. Nothing stored. Several runs on one day open `achievements/runs`.
+- `useArrivals()` (`Rolling.tsx`) counts new runs while a screen is open: one to three runs, newer than the newest one. First import, sync and a changed start date never animate.
+
+### Routes (2026-12-18)
+
+- **Only on this phone** (and in the user's own iPhone backup). A route shows where someone lives. The `routes` table (`run_id`, `points`) is not in the outbox or in `supabase/schema.sql`; `clearAll()` deletes it and the pictures. Friends and coaches get no route, so their "Map" switch still shows the placeholder. Ask every user again before that changes.
+- **Reading:** `readRoutes()` runs after every import for runs without an answer yet, newest first, so it also fills older runs once. Apple Health never says that access was refused. So "no route" is stored only when some route was found before and the run is over 2 days old; without any route it looks at 20 runs spread over the history per start. `health_skipped_N` in `permissions.ts` goes up with every added Health type, so an old "Not now" can't hide the new question.
+- **Storage:** Web Mercator points in whole units (`WORLD` = 2^26, about 0.6 m), simplified to about 20 to 400 points.
+- **Picture:** `modules/route-map/` makes a still Apple Maps picture for exactly the rectangle from `frame()` and keeps it in the caches folder. The line is SVG on top, so a new run type only recolours the line. Offline or in an older build the line is drawn on a plain background.
+
 ### Data Model
 
 ```ts
@@ -454,7 +468,7 @@ Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers
 ## Phase 3 — Android + Map (future)
 
 - **Android**: swap `@kingstinct/react-native-healthkit` → Health Connect; Apple Maps → Google Maps (API key required)
-- **GPS route map**: `HKWorkoutRoute` from HealthKit → `react-native-maps` on Run Detail screen; iOS uses Apple Maps (free), Android uses Google Maps
+- **GPS route map**: built for iPhone (see Routes: still Apple Maps pictures); Android needs its own route source and Google Maps
 
 ---
 

@@ -25,7 +25,22 @@ Spec `docs/superpowers/specs/2026-12-18-design-refresh-design.md` (approved), Ph
 - **Phase 3 state (screens):** plan `docs/superpowers/plans/2026-12-18-design-refresh-screens.md`. Every screen uses `font` / `shape` / `palette` and the parts in `src/components/ui.tsx`; the old `colors`, `fonts`, `spacing` and 19 PNG icons are gone. Run types have their own colours again (five of seven had the same grey). Four Sonnet builders, two Opus reviews, findings fixed. Run screen: same cards, order and grid; the average line and number in the pace chart are black (Bar: the light blue was almost invisible). My shoes uses `shoeprints.fill` (`shoe.fill` needs iOS 17). `compare.check.ts` runs under plain node now. JS only: no new build on top of 1.2.0. Not on a device yet.
 - **Phone check for phase 3:** plan Task 6 Step 8. Extra: Sex menu and date wheel in Personal info, Edit shoe with several default types, white shoe colour, signup on a small phone, tables in Splits / Segments / Compare.
 - **Left as is:** insight labels stay in capitals ("EFFICIENCY · 7 DAYS", from the phrase table); `feed.accent` in `src/insights/rank.ts` is only read by its check.
-- **Next phase (own plan):** 4 track oval, chart style, heatmap, rolling numbers.
+- **Phase 4 state (new pieces):** plan `docs/superpowers/plans/2026-12-18-design-refresh-new-pieces.md`. Track oval for targets, drag to read on the Health and Insights charts, heatmap first on Progress, rolling numbers on Home when a run arrives. JS only. Not on a device yet.
+- **Phone check for phase 4:** oval on Home and in the target rows; drag on a Health chart, then scroll starting on the chart; swipe back on those pages; heatmap taps in all three views; a new run while Home is open; Reduce Motion on.
+- **Run row with a street map, app icon inside the app (2026-12-18):** Bar chose mockup A of three. Routes from Apple Health stay on the phone; map picture from the new local module `modules/route-map`; version **1.3.0**, so it needs a new EAS build (an update doesn't reach 1.2.0). Apple asks once for "Workout Routes"; until that is answered the import waits, as with every added Health type. The run screen keeps its placeholder: the live map there is the next task. App icon on login, signup and at the bottom of More; `assets/runner.png` is unused now (Bar's file, kept).
+- **Phone check:** the Health question appears; maps fill in for old runs; the line follows the streets; a treadmill run shows the runner symbol; long names; select mode; Flight mode (line on a plain background); a trainee's list.
+- **After the phone test:** fixes, then push and PR when Bar says so.
+
+### Next task: live map on the run screen (Bar, 2026-12-18) — own session, own branch
+
+Starts after the design refresh is merged. Suggested branch: `feature/live-map` from `main`.
+- **What Bar asked for:** "the real live map, in the run's screen": an Apple Maps view of the run's route that can be zoomed and moved, instead of a still picture.
+- **Proposed in chat, confirm the design with Bar first:** open it full screen, start and finish markers; km markers or the route coloured by pace maybe later.
+- **Run rows keep the still map picture** (a live map per row would make the list slow).
+- **Builds on the run row work:** route reading and maths in `src/routes/`, map pictures in `modules/route-map/`. Check their state first.
+- **No live location permission:** the route comes from the finished run in Apple Health (workout route access).
+- **Privacy:** routes stay on the phone. Friends and coaches don't see them; the Friends "Map" switch is on by default, so ask every user again before any route is shared.
+- **Needs native code:** raise `version` in `app.json`, then a new EAS build.
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 

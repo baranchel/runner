@@ -27,6 +27,7 @@ What the app looks like. Values live in `src/utils/tokens.ts`; the reasons are i
 | `running` | `#E2401F` | Bars, dots, symbols of running data |
 | `runningStrong` | `#C8361A` | Links, active tab, filled button, chosen chip |
 | `runningSoft` / `runningPale` / `runningTint` | `#F08A70` / `#F6C4B6` / `#FBE3DC` | Quieter chart marks / other bars / light backgrounds |
+| `runningDeep` | `#8F2412` | Darkest heatmap step |
 | `danger` / `success` | `#D70015` / `#1F7A36` | Errors and delete / met password rules |
 | `gold`, `goldFill`, `goldText` | `#C99A06`, `#FBF0CC`, `#9A7400` | Only earned badges and podiums |
 
@@ -61,7 +62,16 @@ Contrast is checked by `node src/utils/tokens.check.ts`: text 4.5:1, marks 3:1.
 - `buttons.primary`: Tartan fill, radius 10, white 15 / 600; 50 pt high on sign-in screens. `buttons.link`: text only.
 - `src/components/ui.tsx`: `Section` (title + optional link), `Group` (white inset list with title and note), `Row` (44 pt, optional coloured symbol tile, value, chevron), `Chevron`, `Check`.
 - `src/components/headers.ts`: the native bar options. `Segmented`: the native switch; it needs a column parent or a `width`.
-- Icons: SF Symbols through `src/components/Icon.tsx`. Pictures that stay: app icon, login logo, Apple Health, Google, medal, badges, brand logos.
+- Icons: SF Symbols through `src/components/Icon.tsx`. Pictures that stay: app icon (also on sign-in), Apple Health, Google, medal, badges, brand logos.
+
+### Charts and progress
+
+- **Track oval** (`TrackOval`): progress towards a target, clockwise from the top, Tartan; what is left is hatched. Home: 124 pt high with the number inside. Target rows: 48 × 28. It is the only decorative shape in the app.
+- **Bars:** rounded top, flat base; the current period solid, past ones at 40 %. Gridlines dotted. Badge progress stays a bar, hatched when 8 pt high.
+- **Reading a chart:** touch or drag; a dark label shows the value and what it covers (a date, "Week of Dec 7" or "Dec 2026").
+- **Run screen charts** keep their own colours.
+- **Heatmap steps** (`heatColors`): grey for no run, then four steps of Tartan; white numbers from step 3.
+- **Motion:** when a new run arrives while Home is open, its three big numbers roll and the oval fills (0.9 s). Nothing else moves by itself. Reduce Motion shows the final value.
 
 ## Tabs
 
@@ -73,12 +83,12 @@ Home · Runs [Runs | Progress] · Health [Health | Insights] · People [Friends 
 New run card, shoe alerts, main target, Last 30 days, This week, Recent runs.
 - **New run:** `figure.run` + "New run", "1 of 3" when several wait. Name, meta, then the suggested type (dot + name, reason) and detected blocks (3 at most, then "+ N more blocks"). One filled button (Confirm or Choose type); Change, Edit blocks, Skip and "Set all" are links. No runs: "Your first run from Apple Health will show up here."
 - **Shoe alert:** from 90 % and again at 100 %, until dismissed. Orange warning symbol, title, text with a Retire link, close button.
-- **Main target:** number in `hero` for totals, else name + best so far; Tartan bar on `runningTint`; a timed distance has no bar. A reached target leaves Home.
+- **Main target:** number and what is left inside the track oval; a one-run target has its name above; a timed distance has no oval. A reached target leaves Home.
 - **Last 30 days:** distance, change against the 30 days before, stats in two columns, then Time in zones with its own type filter.
 - **This week:** distance, change against last week, a bar per day with the longest day in `running`.
 
 ### Runs
-- **Run card** (`RunCard`, used everywhere): name; type dot + date · type · sub-type; distance · time · pace; the best badge at the right (34 pt, "+2" when there are more). Selected: check + `runningTint`.
+- **Run row** (`RunCard`, used everywhere; Bar chose it on 2026-12-18): an 84 pt street map with the route in the type's colour; type pill and date; name; the sub-type on its own line when there is one; distance, time, pace and the best badge (30 pt, "+2" when there are more). No GPS: a runner symbol in place of the map. Selected: a check on the map + `runningTint`. A trainee's row has no map.
 - **Month header:** month and totals, "● Filtered" when filters are on, and the top two zones (the second only from 1 %).
 - **Search:** typed terms become removable chips. **Filters:** native sheet with groups for type, sub-type, distance and time.
 - **Compare bar:** floating glass, "date vs date", Compare and close.
@@ -87,7 +97,7 @@ New run card, shoe alerts, main target, Last 30 days, This week, Recent runs.
 Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid as before the refresh.
 - Type pill (ink on a light tint of the type colour), sub-type and shoe pills, name, date, source line.
 - Distance card with time, pace and heart rate; stat grid with a grey symbol and label per value. Missing cadence / stride: "No data", explained on tap.
-- Run insights: the top fact is a card with a bolt, up to two plain rows below. Then achievements, splits, structure, pace chart, heart rate chart, map placeholder.
+- Run insights: the top fact is a card with a bolt, up to two plain rows below. Then achievements, splits, structure, pace chart, heart rate chart, map placeholder (a live map is the next task).
 - Splits, Segments, Zones and Sub-type are pages or sheets of their own. The bar or dot carries a colour, text stays ink.
 - Swipe back is off, because dragging reads the charts.
 - **A trainee's run:** the same screen, read-only: no menus on the pills, no Edit, Compare, kudos or badges.
@@ -97,6 +107,7 @@ Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid 
 Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a table of ten values. "Highlight better results" is off by default; the better value turns Tartan / 600. Higher is better for distance, elevation and cadence; lower for time, pace and heart rate; never for calories, primary zone and weather. The takeaway states a fact ("Nov 14 was 15 sec/km faster"), never a verdict.
 
 ### Progress, targets, achievements
+- **Consistency:** a square per day, darker for more distance. Month, 20 weeks (first shown) or Year. Tap a day for its date and distance, tap that row for the run. Below: weeks in a row, longest run, days run.
 - **Targets:** the main one is marked "Main" in Tartan; sections Date passed and Reached; `medal.png` is never tinted.
 - **Badges:** white artwork tinted in one colour with the number drawn on it (always km; road and stopwatch have none). Three per row. A changing value is written under the badge, never on it.
 - **Badge page:** podium silver · gold · bronze on steps of 84 / 120 / 60 pt; streaks and totals have a progress card.
@@ -115,7 +126,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - Removing someone: swipe left, red Remove, confirm.
 
 ### More, preferences, forms
-- **More:** profile card, then lists with coloured symbol tiles. Log out in ink, Delete account in red, both without a symbol.
+- **More:** profile card, then lists with coloured symbol tiles. Log out in ink, Delete account in red, both without a symbol. At the bottom the app icon, "Soleprint" and the version.
 - **Preferences:** one list with a switch per setting; until one is picked it follows the phone's region.
 - **Personal info:** label left, value right. Sex is a native menu; date of birth opens the wheel under its row. Errors in red under the list.
 - **HR zones:** four methods, a comparison, and 44 pt steppers for own values.
@@ -124,4 +135,4 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 Card with logo, colour dot, name, default types and a wear bar that turns orange from 90 % (never for a retired shoe). Add / Edit: brand, model, colour, name, in use from, limit with the recommended value. Offline: typed brand and model. Pop-ups once per level per shoe, at 90 % and 100 %.
 
 ### Sign-in
-Runner logo, "Soleprint", white fields, one filled button, Google and Apple buttons in their own style. Password rules turn green when met.
+The app icon, "Soleprint", white fields, one filled button, Google and Apple buttons in their own style. Password rules turn green when met.
