@@ -8,7 +8,7 @@ import { shoeDistance } from '../../src/shoes/shoes'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
-import { colors, fonts } from '../../src/utils/tokens'
+import { font, shape } from '../../src/utils/tokens'
 
 export default function MyShoes() {
   const router = useRouter()
@@ -37,7 +37,7 @@ export default function MyShoes() {
       ))}
       {!retiredView && retiredCount > 0 && (
         <TouchableOpacity onPress={() => router.push({ pathname: '/shoes', params: { retired: '1' } })}>
-          <Text style={s.link}>Retired ({retiredCount}) ›</Text>
+          <Text style={s.link}>Retired ({retiredCount})</Text>
         </TouchableOpacity>
       )}
     </ScrollView>
@@ -45,8 +45,8 @@ export default function MyShoes() {
 }
 
 const s = StyleSheet.create({
-  screen:   { flex: 1, backgroundColor: colors.bgApp },
-  content:  { paddingHorizontal: 18, paddingBottom: 40, gap: 10 },
-  empty:    { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted, marginTop: 20 },
-  link:     { fontFamily: fonts.body, fontSize: 13, color: colors.textGhost, marginTop: 8, textTransform: 'uppercase', letterSpacing: 1 },
+  screen:   shape.screen,
+  content:  shape.content,
+  empty:    { ...font.support, marginTop: 20 },
+  link:     { ...font.link, paddingVertical: 12 },
 })

@@ -6,7 +6,7 @@ import { changeRunsFrom, importNewRuns } from '../src/healthkit/importRuns'
 import { requestHealthAccess, skipHealth } from '../src/healthkit/permissions'
 import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore } from '../src/store/useProfileStore'
-import { buttons, colors, fonts } from '../src/utils/tokens'
+import { buttons, font, shape } from '../src/utils/tokens'
 
 // After login: why we need Apple Health + from which day to use runs → iOS prompt → first import → Dashboard.
 // Then index sends the user on: personal info (RA-11) if not filled yet, else Dashboard.
@@ -50,7 +50,7 @@ export default function HealthAccess() {
         If Apple asks how much data to share, choose all time. {from ? 'We take care of the rest: runs before your date are left out.' : 'You can set a start date later in Preferences.'}
       </Text>
       <TouchableOpacity style={[buttons.primary, s.cta]} onPress={connect} activeOpacity={0.82}>
-        <Text style={[buttons.primaryText, s.ctaText]}>{progress ?? 'Connect'}</Text>
+        <Text style={buttons.primaryText}>{progress ?? 'Connect'}</Text>
       </TouchableOpacity>
       {!progress && !editing && (
         <TouchableOpacity onPress={later} activeOpacity={0.7}>
@@ -62,13 +62,12 @@ export default function HealthAccess() {
 }
 
 const s = StyleSheet.create({
-  screen:    { flex: 1, backgroundColor: colors.bgApp },
-  container: { flexGrow: 1, paddingHorizontal: 24, paddingVertical: 24, justifyContent: 'center', gap: 18 },
-  title:     { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 25, fontWeight: '600' },
-  body:      { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
-  question:  { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 16, fontWeight: '600', marginTop: 8 },
-  hint:      { color: colors.textDim, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
-  cta:       { marginTop: 12, paddingVertical: 15, alignSelf: 'stretch' },
-  ctaText:   { fontSize: 15 },
-  later:     { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, fontWeight: '600', textAlign: 'center', paddingVertical: 12 },
+  screen:    shape.screen,
+  container: { ...shape.content, flexGrow: 1, paddingVertical: 24, justifyContent: 'center', gap: 16 },
+  title:     font.number,
+  body:      font.support,
+  question:  { ...font.bodyStrong, marginTop: 8 },
+  hint:      font.caption,
+  cta:       { marginTop: 12, height: 50, alignSelf: 'stretch' },
+  later:     { ...font.link, textAlign: 'center', paddingVertical: 14 },
 })

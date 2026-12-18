@@ -2,12 +2,13 @@
 // shoe on a run (?type= pre-ticks that run's type). Only future runs: past runs are never changed here.
 // ?then=past-runs continues to the past-runs step after Done / Skip.
 import { useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { displayName } from '../../src/shoes/shoes'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
-import { colors, fonts, runTypeColor } from '../../src/utils/tokens'
+import { Check, Group, Row } from '../../src/components/ui'
+import { font, runTypeColor, shape } from '../../src/utils/tokens'
 
 export default function ShoeDefaults() {
   const router = useRouter()
@@ -54,33 +55,26 @@ export default function ShoeDefaults() {
       </Stack.Toolbar>
       <Text style={s.title}>Default for which runs?</Text>
       <Text style={s.sub}>New runs of these types get {displayName(shoe)}. Past runs don't change.</Text>
-      {types.map(t => {
-        const on = ticked.has(t.id)
-        const other = t.defaultShoeId && t.defaultShoeId !== id ? nameOf(t.defaultShoeId) : null
-        return (
-          <TouchableOpacity key={t.id} style={s.row} onPress={() => toggle(t.id)}>
-            <View style={[s.box, on && s.boxOn]}>{on && <Text style={s.tick}>✓</Text>}</View>
-            <View style={[s.dot, { backgroundColor: runTypeColor(t.hue) }]} />
-            <Text style={s.rowText}>{t.name}</Text>
-            {other && <Text style={s.now} numberOfLines={1}>{on ? `replaces ${other}` : `now: ${other}`}</Text>}
-          </TouchableOpacity>
-        )
-      })}
+      <Group inset={72}>
+        {types.map(t => {
+          const on = ticked.has(t.id)
+          const other = t.defaultShoeId && t.defaultShoeId !== id ? nameOf(t.defaultShoeId) : null
+          return (
+            <Row key={t.id} label={t.name} selected={on} onPress={() => toggle(t.id)}
+              left={<><Check on={on} /><View style={[s.dot, { backgroundColor: runTypeColor(t.hue) }]} /></>}
+              right={other ? <Text style={[font.caption, s.now]} numberOfLines={1}>{on ? `replaces ${other}` : `now: ${other}`}</Text> : undefined} />
+          )
+        })}
+      </Group>
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  screen:  { flex: 1, backgroundColor: colors.bgApp },
-  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 60 },
-  title:   { fontFamily: fonts.body, fontSize: 22, fontWeight: '700', color: colors.textPrimary },
-  sub:     { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 4, marginBottom: 10 },
-  row:     { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12,
-             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
-  box:     { width: 20, height: 20, borderRadius: 5, borderWidth: 1, borderColor: colors.borderFocus, alignItems: 'center', justifyContent: 'center' },
-  boxOn:   { backgroundColor: colors.accent, borderColor: colors.accent },
-  tick:    { color: colors.onAccent, fontSize: 13, fontWeight: '700' },
+  screen:  shape.screen,
+  content: { ...shape.content, paddingTop: 12, paddingBottom: 60 },
+  title:   font.section,
+  sub:     font.support,
   dot:     { width: 10, height: 10, borderRadius: 5 },
-  rowText: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary },
-  now:     { maxWidth: 150, fontFamily: fonts.body, fontSize: 11, color: colors.textGhost },
+  now:     { maxWidth: 140 },
 })

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { colors, palette } from '../src/utils/tokens'
+import { buttons, font, palette, shape } from '../src/utils/tokens'
 import { exchangeAuthCode, updatePassword } from '../src/api/auth'
 import { PASSWORD_RULES, passwordValid } from '../src/utils/password'
 
@@ -40,12 +40,12 @@ export default function ResetPassword() {
         {error ? (
           <>
             <Text style={s.error}>{error}</Text>
-            <TouchableOpacity onPress={() => router.replace('/')} activeOpacity={0.7}>
-              <Text style={s.link}>Back to log in</Text>
+            <TouchableOpacity style={buttons.link} onPress={() => router.replace('/')} activeOpacity={0.7}>
+              <Text style={buttons.linkText}>Back to log in</Text>
             </TouchableOpacity>
           </>
         ) : (
-          <ActivityIndicator color={colors.accent} />
+          <ActivityIndicator color={palette.runningStrong} />
         )}
       </View>
     )
@@ -54,29 +54,27 @@ export default function ResetPassword() {
   return (
     <View style={s.screen}>
       <Text style={s.title}>Set a new password</Text>
-      <TextInput style={s.input} placeholder="New password" placeholderTextColor={colors.textGhost}
+      <TextInput style={s.input} placeholder="New password" placeholderTextColor={palette.inkTertiary}
         value={password} onChangeText={setPassword} secureTextEntry contextMenuHidden />
-      <TextInput style={s.input} placeholder="Confirm new password" placeholderTextColor={colors.textGhost}
+      <TextInput style={s.input} placeholder="Confirm new password" placeholderTextColor={palette.inkTertiary}
         value={confirm} onChangeText={setConfirm} secureTextEntry contextMenuHidden
         returnKeyType="done" onSubmitEditing={submit} />
       {PASSWORD_RULES.map(({ label, test }) => (
-        <Text key={label} style={{ fontSize: 12, color: test(password) ? palette.success : colors.textMuted }}>• {label}</Text>
+        <Text key={label} style={[font.caption, test(password) && { color: palette.success }]}>• {label}</Text>
       ))}
       {confirm.length > 0 && confirm !== password && <Text style={s.error}>Passwords don't match</Text>}
       {error && <Text style={s.error}>{error}</Text>}
-      <TouchableOpacity style={[s.primaryBtn, !canSubmit && { opacity: 0.5 }]} onPress={submit} disabled={!canSubmit} activeOpacity={0.82}>
-        <Text style={s.primaryBtnText}>{busy ? 'Saving…' : 'Save password'}</Text>
+      <TouchableOpacity style={[buttons.primary, s.cta, !canSubmit && { opacity: 0.5 }]} onPress={submit} disabled={!canSubmit} activeOpacity={0.82}>
+        <Text style={buttons.primaryText}>{busy ? 'Saving…' : 'Save password'}</Text>
       </TouchableOpacity>
     </View>
   )
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bgApp, justifyContent: 'center', paddingHorizontal: 32, gap: 12 },
-  title:  { fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
-  input:  { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 10, paddingVertical: 15, paddingHorizontal: 16, color: colors.textPrimary, fontSize: 15 },
-  error:  { fontSize: 13, color: colors.danger },
-  primaryBtn:     { backgroundColor: colors.accentBg, borderRadius: 10, paddingVertical: 16, alignItems: 'center', marginTop: 4 },
-  primaryBtnText: { color: '#f5eeff', fontSize: 15, fontWeight: '700' },
-  link:   { fontSize: 14, color: colors.accent, textAlign: 'center' },
+  screen: { ...shape.screen, justifyContent: 'center', paddingHorizontal: 32, gap: 12 },
+  title:  { ...font.section, marginBottom: 4 },
+  input:  shape.field,
+  error:  { ...font.caption, color: palette.danger },
+  cta:    { height: 50, marginTop: 4 },
 })

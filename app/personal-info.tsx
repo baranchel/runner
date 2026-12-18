@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
-  Alert, Image, Keyboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Alert, Keyboard, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native'
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
+import { MenuView } from '@expo/ui/community/menu'
 import { signInInfo } from '../src/api/auth'
 import { claimUsername } from '../src/api/friends'
 import { cleanUsername, validUsername } from '../src/friends/friends'
@@ -12,7 +13,9 @@ import { useAuthStore } from '../src/store/useAuthStore'
 import { useProfileStore, useUnits } from '../src/store/useProfileStore'
 import { useRunStore } from '../src/store/useRunStore'
 import { autoHrMax, estimateHrMax, isoDate, parseNum, type Sex } from '../src/utils/profile'
-import { buttons, colors, fonts, palette } from '../src/utils/tokens'
+import { buttons, font, palette, shape } from '../src/utils/tokens'
+import { Group } from '../src/components/ui'
+import { Icon } from '../src/components/Icon'
 import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '../src/utils/units'
 
 // RA-11 onboarding (after Health) and RA-10 edit from Settings (?mode=edit). RA-6: height / weight are typed in the user's units, saved as cm / kg.
@@ -54,7 +57,6 @@ export default function PersonalInfo() {
   const [vo2,    setVo2]    = useState(str(saved?.vo2max))
   const [hrText, setHrText] = useState(saved?.hr_max_manual ? str(saved.hr_max) : '')  // '' = auto
   const [dobOpen, setDobOpen] = useState(false)
-  const [sexOpen, setSexOpen] = useState(false)
 
   // Fill what is still empty from Apple Health; saved values and anything already typed win.
   useEffect(() => {
@@ -142,86 +144,74 @@ export default function PersonalInfo() {
       <ScrollView contentContainerStyle={[s.container, editing && s.containerEdit]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets pointerEvents={saving ? 'none' : 'auto'}>
         {!editing && <Text style={s.title}>About you</Text>}
         {!editing && (
-          <Text style={s.body}>We filled in what Apple Health knows. Check it and fill in the rest.</Text>
+          <Text style={font.support}>We filled in what Apple Health knows. Check it and fill in the rest.</Text>
         )}
 
         {info && (
-          <View style={s.card}>
-            <Text style={s.cardLabel}>Signed in with {info.method}</Text>
-            <Text style={s.cardValue}>{info.email}</Text>
+          <View style={shape.card}>
+            <Text style={font.caption}>Signed in with {info.method}</Text>
+            <Text style={font.bodyStrong}>{info.email}</Text>
           </View>
         )}
 
-        <View style={s.nameRow}>
-          <View style={[s.field, s.flex]}>
-            <Label text="First name" required />
+        <Group title="Name" note={nameError ? undefined : '3–20 letters, numbers or _. Friends find you with it.'}>
+          <Field label="First name" required>
             <TextInput style={s.input} value={first} onChangeText={setFirst} autoCapitalize="words"
-              textContentType="givenName" placeholder="John" placeholderTextColor={colors.textGhost} />
-          </View>
-          <View style={[s.field, s.flex]}>
-            <Label text="Last name" required />
+              textContentType="givenName" placeholder="John" placeholderTextColor={palette.inkTertiary} />
+          </Field>
+          <Field label="Last name" required>
             <TextInput style={s.input} value={last} onChangeText={setLast} autoCapitalize="words"
-              textContentType="familyName" placeholder="Doe" placeholderTextColor={colors.textGhost} />
-          </View>
-        </View>
+              textContentType="familyName" placeholder="Doe" placeholderTextColor={palette.inkTertiary} />
+          </Field>
+          <Field label="Username" required>
+            <TextInput style={s.input} value={username} onChangeText={t => { setUsername(cleanUsername(t)); setNameError(null) }}
+              autoCapitalize="none" autoCorrect={false} textContentType="username" placeholder="john_doe" placeholderTextColor={palette.inkTertiary} />
+          </Field>
+        </Group>
+        {nameError && <Text style={s.error}>{nameError}</Text>}
 
-        <View style={s.field}>
-          <Label text="Username" required />
-          <TextInput style={s.input} value={username} onChangeText={t => { setUsername(cleanUsername(t)); setNameError(null) }}
-            autoCapitalize="none" autoCorrect={false} textContentType="username" placeholder="john_doe" placeholderTextColor={colors.textGhost} />
-          {nameError ? <Text style={s.error}>{nameError}</Text>
-            : <Text style={s.note}>3–20 letters, numbers or _. Friends find you with it.</Text>}
-        </View>
-
-        <View style={s.field}>
-          <Label text="Date of birth" required />
-          <TouchableOpacity style={s.select} onPress={() => setDobOpen(v => !v)} activeOpacity={0.8}>
-            <Text style={dob ? s.selectText : s.placeholder}>
-              {dob ? toDate(dob).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Select date'}
-            </Text>
-            <Image source={require('../assets/calendar.png')} style={s.icon} resizeMode="contain" />
-          </TouchableOpacity>
+        <Group title="About you">
+          <Field label="Date of birth" required>
+            <TouchableOpacity style={s.select} onPress={() => setDobOpen(v => !v)} activeOpacity={0.6}>
+              <Text style={[font.body, !dob && s.placeholder]}>
+                {dob ? toDate(dob).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Select date'}
+              </Text>
+              <Icon name="calendar" size={17} color={palette.inkSecondary} />
+            </TouchableOpacity>
+          </Field>
           {dobOpen && (  // opens at 1990 for scrolling; dob stays empty until the user picks
             <DateTimePicker mode="date" display="spinner" themeVariant="light" accentColor={palette.running} maximumDate={new Date()}
               value={dob ? toDate(dob) : new Date(1990, 0, 1)} onChange={(_, d) => { if (d) setDob(isoDate(d)) }} />
           )}
-        </View>
-
-        <View style={s.field}>
-          <Label text="Sex" />
-          <TouchableOpacity style={s.select} onPress={() => setSexOpen(v => !v)} activeOpacity={0.8}>
-            <Text style={sex ? s.selectText : s.placeholder}>
-              {SEX_OPTIONS.find(o => o.value === sex)?.label ?? 'Select'}
-            </Text>
-            <Image source={require('../assets/down-arrow.png')} style={s.icon} resizeMode="contain" />
-          </TouchableOpacity>
-          {sexOpen && (
-            <View style={s.options}>
-              {SEX_OPTIONS.map(o => (
-                <TouchableOpacity key={o.value} style={s.option} activeOpacity={0.7}
-                  onPress={() => { setSex(o.value); setSexOpen(false) }}>
-                  <Text style={[s.selectText, o.value === sex && { color: colors.accent }]}>{o.label}</Text>
-                </TouchableOpacity>
-              ))}
+          <Field label="Sex">
+            <View style={s.select}>
+              <MenuView
+                actions={SEX_OPTIONS.map(o => ({ id: o.value, title: o.label, state: o.value === sex ? 'on' : 'off' }))}
+                onPressAction={e => setSex(e.nativeEvent.event as Sex)}>
+                <View style={s.selectTrigger}>
+                  <Text style={[font.body, !sex && s.placeholder]}>{SEX_OPTIONS.find(o => o.value === sex)?.label ?? 'Select'}</Text>
+                  <Icon name="chevron.up.chevron.down" size={14} color={palette.inkSecondary} />
+                </View>
+              </MenuView>
             </View>
-          )}
-        </View>
+          </Field>
+        </Group>
 
-        <NumField label="Height" unit={ftin ? 'ft' : 'cm'} value={height} onChange={setHeight}
-          second={ftin ? { value: heightIn, onChange: setHeightIn, unit: 'in' } : undefined} />
-        <NumField label="Weight" unit={units.weight} value={weight} onChange={setWeight} decimal />
-        <NumField label="Resting HR" unit="bpm" value={restHr} onChange={setRestHr} />
-        <NumField label="VO2max (if known)" unit="ml/kg/min" value={vo2} onChange={setVo2} decimal />
-        <NumField label="HRmax" unit="bpm" value={hrText} onChange={setHrText}
-          placeholder={str(autoHr)} note={hrNote} />
+        <Group title="Heart and fitness" note={hrNote ?? undefined}>
+          <NumField label="Height" unit={ftin ? 'ft' : 'cm'} value={height} onChange={setHeight}
+            second={ftin ? { value: heightIn, onChange: setHeightIn, unit: 'in' } : undefined} />
+          <NumField label="Weight" unit={units.weight} value={weight} onChange={setWeight} decimal />
+          <NumField label="Resting HR" unit="bpm" value={restHr} onChange={setRestHr} />
+          <NumField label="VO2max (if known)" unit="ml/kg/min" value={vo2} onChange={setVo2} decimal />
+          <NumField label="HRmax" unit="bpm" value={hrText} onChange={setHrText} placeholder={str(autoHr)} />
+        </Group>
 
-        {nameError && <Text style={s.error}>{nameError}</Text>}
         {!numsValid && <Text style={s.error}>Numbers must be above 0.</Text>}
 
         {!editing && (
           <TouchableOpacity style={[buttons.primary, s.cta, (!canSave || saving) && { opacity: 0.5 }]}
             onPress={save} disabled={!canSave || saving} activeOpacity={0.82}>
-            <Text style={[buttons.primaryText, s.ctaText]}>{saving ? 'Checking…' : 'Continue'}</Text>
+            <Text style={buttons.primaryText}>{saving ? 'Checking…' : 'Continue'}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -229,72 +219,53 @@ export default function PersonalInfo() {
   )
 }
 
-function Label({ text, required }: { text: string; required?: boolean }) {
-  return (
-    <Text style={s.label}>
-      {text}
-      {required && <Text style={s.star}> *</Text>}
-    </Text>
-  )
-}
-
-function NumField({ label, unit, value, onChange, decimal, placeholder, note, second }: {
-  label: string; unit: string; value: string; onChange: (t: string) => void
-  decimal?: boolean; placeholder?: string; note?: string | null
-  second?: { value: string; onChange: (t: string) => void; unit: string }  // ft + in: two boxes side by side
-}) {
+// One row: label left (red star when required), input or value right-aligned.
+function Field({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
   return (
     <View style={s.field}>
-      <Label text={label} />
-      <View style={second ? s.nameRow : undefined}>
-        {[{ value, onChange, unit }, ...(second ? [second] : [])].map(f => (
-          <View key={f.unit} style={[s.inputWrap, second && s.flex]}>
-            <TextInput style={s.inputFlex} value={f.value} onChangeText={f.onChange}
-              keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
-              placeholder={placeholder} placeholderTextColor={colors.textGhost} />
-            <Text style={s.unit}>{f.unit}</Text>
-          </View>
-        ))}
-      </View>
-      {note && <Text style={s.note}>{note}</Text>}
+      <Text style={[font.body, { flexShrink: 1 }]}>
+        {label}
+        {required && <Text style={s.star}> *</Text>}
+      </Text>
+      {children}
     </View>
   )
 }
 
+function NumField({ label, unit, value, onChange, decimal, placeholder, second }: {
+  label: string; unit: string; value: string; onChange: (t: string) => void
+  decimal?: boolean; placeholder?: string
+  second?: { value: string; onChange: (t: string) => void; unit: string }  // ft + in: two boxes in one row
+}) {
+  return (
+    <Field label={label}>
+      {[{ value, onChange, unit }, ...(second ? [second] : [])].map(f => (
+        <View key={f.unit} style={[s.numBox, !second && { minWidth: 120 }]}>
+          <TextInput style={s.input} value={f.value} onChangeText={f.onChange}
+            keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+            placeholder={placeholder} placeholderTextColor={palette.inkTertiary} />
+          <Text style={s.unit}>{f.unit}</Text>
+        </View>
+      ))}
+    </Field>
+  )
+}
+
 const s = StyleSheet.create({
-  screen:    { flex: 1, backgroundColor: colors.bgApp },
-  container: { paddingHorizontal: 24, paddingTop: 70, paddingBottom: 40, gap: 14 },
+  screen:    shape.screen,
+  container: { ...shape.content, paddingTop: 70, paddingBottom: 40 },
   containerEdit: { paddingTop: 14 },  // the native header takes the top
-  title:     { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 25, fontWeight: '600' },
-  body:      { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
+  title:     font.number,
 
-  card:      { backgroundColor: colors.bgCard, borderRadius: 12, padding: 14, gap: 4 },
-  cardLabel: { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 12 },
-  cardValue: { color: colors.textPrimary, fontFamily: fonts.body, fontSize: 15, fontWeight: '600' },
+  field:     { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16 },
+  star:      { color: palette.danger },
+  input:     { ...font.body, flex: 1, minHeight: 44, textAlign: 'right' },
+  numBox:    { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  unit:      font.support,
+  placeholder: { color: palette.inkTertiary },
+  select:    { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
+  selectTrigger: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
 
-  nameRow:   { flexDirection: 'row', gap: 10 },
-  flex:      { flex: 1 },
-  field:     { gap: 4 },
-  label:     { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 12, fontWeight: '500' },
-  star:      { color: colors.danger },
-
-  input:     { backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 10,
-               paddingVertical: 11, paddingHorizontal: 14, color: colors.textPrimary, fontFamily: fonts.body, fontSize: 14 },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSurface, borderWidth: 1,
-               borderColor: colors.borderFocus, borderRadius: 10 },
-  inputFlex: { flex: 1, paddingVertical: 11, paddingHorizontal: 14, color: colors.textPrimary, fontFamily: fonts.body, fontSize: 14 },
-  unit:      { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, paddingHorizontal: 12 },
-  note:      { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11 },
-
-  select:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bgSurface,
-               borderWidth: 1, borderColor: colors.borderFocus, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 14 },
-  selectText:{ color: colors.textPrimary, fontFamily: fonts.body, fontSize: 14 },
-  placeholder:{ color: colors.textGhost, fontFamily: fonts.body, fontSize: 14 },
-  icon:      { width: 16, height: 16, tintColor: colors.textMuted },
-  options:   { backgroundColor: colors.bgCard, borderRadius: 10, borderWidth: 1, borderColor: colors.borderDefault, overflow: 'hidden' },
-  option:    { paddingVertical: 12, paddingHorizontal: 14 },
-
-  error:     { color: colors.danger, fontFamily: fonts.body, fontSize: 12 },
-  cta:       { marginTop: 8, paddingVertical: 15, alignSelf: 'stretch' },
-  ctaText:   { fontSize: 15 },
+  error:     { ...font.caption, color: palette.danger, marginHorizontal: 16 },
+  cta:       { marginTop: 8, height: 50, alignSelf: 'stretch' },
 })

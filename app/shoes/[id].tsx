@@ -9,7 +9,7 @@ import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { useShoeStore } from '../../src/store/useShoeStore'
 import { fmtDate, fmtPace } from '../../src/utils/format'
-import { colors, fonts } from '../../src/utils/tokens'
+import { font, shape } from '../../src/utils/tokens'
 import { distIn } from '../../src/utils/units'
 
 export default function ShoePage() {
@@ -47,11 +47,11 @@ export default function ShoePage() {
 }
 
 const s = StyleSheet.create({
-  screen:    { flex: 1, backgroundColor: colors.bgApp },
-  content:   { paddingHorizontal: 18, paddingBottom: 40, gap: 12 },
-  grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  stat:      { width: '48%', backgroundColor: colors.bgSurface, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: colors.borderDefault },
-  statLabel: { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted },
-  statValue: { fontFamily: fonts.mono, fontSize: 18, color: colors.textPrimary, marginTop: 4 },
-  note:      { fontFamily: fonts.body, fontSize: 12, color: colors.textGhost },
+  screen:    shape.screen,
+  content:   shape.content,
+  grid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  stat:      { ...shape.card, flexGrow: 1, flexBasis: '45%' },
+  statLabel: font.caption,
+  statValue: { ...font.stat, marginTop: 4 },
+  note:      font.caption,
 })

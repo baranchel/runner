@@ -4,7 +4,8 @@ import {
   StyleSheet, KeyboardAvoidingView, Platform, Image, Modal,
 } from 'react-native'
 import { router } from 'expo-router'
-import { colors, palette } from '../src/utils/tokens'
+import { buttons, font, palette, shape } from '../src/utils/tokens'
+import { Icon } from '../src/components/Icon'
 import { PRIVACY_POLICY } from '../src/legal/privacyPolicy'
 import { TERMS_OF_SERVICE } from '../src/legal/termsOfService'
 import { PASSWORD_RULES, passwordValid } from '../src/utils/password'
@@ -14,7 +15,7 @@ import { signUp, resendConfirmation, signInWithGoogle, signInWithApple } from '.
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const MET   = palette.success
-const UNMET = colors.danger
+const UNMET = palette.danger
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -83,13 +84,13 @@ export default function SignupScreen() {
     return (
       <View style={[s.screen, s.container, { gap: 14 }]}>
         <Text style={s.formTitle}>Check your email</Text>
-        <Text style={s.checkboxLabel}>We sent a confirmation link to {sentTo}. Tap it on this phone to finish signing up.</Text>
-        <TouchableOpacity style={s.primaryBtn} onPress={resend} activeOpacity={0.82} disabled={resent}>
-          <Text style={s.primaryBtnText}>{resent ? 'Sent again' : 'Resend email'}</Text>
+        <Text style={font.support}>We sent a confirmation link to {sentTo}. Tap it on this phone to finish signing up.</Text>
+        <TouchableOpacity style={[buttons.primary, s.cta]} onPress={resend} activeOpacity={0.82} disabled={resent}>
+          <Text style={buttons.primaryText}>{resent ? 'Sent again' : 'Resend email'}</Text>
         </TouchableOpacity>
         {error && <Text style={s.mismatchText}>{error}</Text>}
-        <TouchableOpacity onPress={() => router.replace('/login')} activeOpacity={0.7}>
-          <Text style={s.switchLink}>Back to log in</Text>
+        <TouchableOpacity style={buttons.link} onPress={() => router.replace('/login')} activeOpacity={0.7}>
+          <Text style={buttons.linkText}>Back to log in</Text>
         </TouchableOpacity>
       </View>
     )
@@ -97,11 +98,11 @@ export default function SignupScreen() {
 
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={s.container}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
         {/* Logo */}
         <View style={s.logoBlock}>
-          <Image source={require('../assets/runner.png')} style={s.iconImg} tintColor={colors.accent} resizeMode="contain" />
+          <Image source={require('../assets/runner.png')} style={s.iconImg} tintColor={palette.running} resizeMode="contain" />
           <Text style={s.wordmark}>Soleprint</Text>
           <Text style={s.tagline}>Every run matters.</Text>
         </View>
@@ -117,7 +118,7 @@ export default function SignupScreen() {
                 ref={firstRef}
                 style={s.input}
                 placeholder="John"
-                placeholderTextColor={colors.textGhost}
+                placeholderTextColor={palette.inkTertiary}
                 value={firstName}
                 onChangeText={setFirstName}
                 autoCapitalize="words"
@@ -133,7 +134,7 @@ export default function SignupScreen() {
                 ref={lastRef}
                 style={s.input}
                 placeholder="Doe"
-                placeholderTextColor={colors.textGhost}
+                placeholderTextColor={palette.inkTertiary}
                 value={lastName}
                 onChangeText={setLastName}
                 autoCapitalize="words"
@@ -152,7 +153,7 @@ export default function SignupScreen() {
               ref={emailRef}
               style={s.input}
               placeholder="your@email.com"
-              placeholderTextColor={colors.textGhost}
+              placeholderTextColor={palette.inkTertiary}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -168,8 +169,8 @@ export default function SignupScreen() {
           <View style={s.fieldGroup}>
             <View style={s.labelRow}>
               <Text style={s.fieldLabel}>Password</Text>
-              <TouchableOpacity onPress={openHint} style={s.hintBtn} activeOpacity={0.7}>
-                <Image source={require('../assets/hint.png')} style={s.hintIcon} resizeMode="contain" />
+              <TouchableOpacity onPress={openHint} style={s.hintBtn} hitSlop={14} activeOpacity={0.7} accessibilityLabel="Password requirements">
+                <Icon name="info.circle" size={16} color={palette.inkSecondary} />
               </TouchableOpacity>
             </View>
             <View style={s.inputWrap}>
@@ -177,7 +178,7 @@ export default function SignupScreen() {
                 ref={pwdRef}
                 style={s.inputFlex}
                 placeholder="••••••••"
-                placeholderTextColor={colors.textGhost}
+                placeholderTextColor={palette.inkTertiary}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPwd}
@@ -186,10 +187,9 @@ export default function SignupScreen() {
                 onSubmitEditing={() => confirmRef.current?.focus()}
                 blurOnSubmit={false}
               />
-              <TouchableOpacity onPress={() => setShowPwd(v => !v)} style={s.eyeBtn} activeOpacity={0.7}>
-                <Image
-                  source={showPwd ? require('../assets/hide-password.png') : require('../assets/show-password.png')}
-                  style={s.eyeIcon} resizeMode="contain" />
+              <TouchableOpacity onPress={() => setShowPwd(v => !v)} style={s.eyeBtn} activeOpacity={0.7}
+                accessibilityLabel={showPwd ? 'Hide password' : 'Show password'}>
+                <Icon name={showPwd ? 'eye.slash' : 'eye'} size={20} color={palette.inkSecondary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -202,7 +202,7 @@ export default function SignupScreen() {
                 ref={confirmRef}
                 style={s.inputFlex}
                 placeholder="••••••••"
-                placeholderTextColor={colors.textGhost}
+                placeholderTextColor={palette.inkTertiary}
                 value={confirmPwd}
                 onChangeText={setConfirmPwd}
                 secureTextEntry={!showConfPwd}
@@ -210,10 +210,9 @@ export default function SignupScreen() {
                 returnKeyType="done"
                 onSubmitEditing={submit}
               />
-              <TouchableOpacity onPress={() => setShowConfPwd(v => !v)} style={s.eyeBtn} activeOpacity={0.7}>
-                <Image
-                  source={showConfPwd ? require('../assets/hide-password.png') : require('../assets/show-password.png')}
-                  style={s.eyeIcon} resizeMode="contain" />
+              <TouchableOpacity onPress={() => setShowConfPwd(v => !v)} style={s.eyeBtn} activeOpacity={0.7}
+                accessibilityLabel={showConfPwd ? 'Hide password' : 'Show password'}>
+                <Icon name={showConfPwd ? 'eye.slash' : 'eye'} size={20} color={palette.inkSecondary} />
               </TouchableOpacity>
             </View>
             {confirmPwd.length > 0 && !passwordsMatch && (
@@ -224,7 +223,7 @@ export default function SignupScreen() {
           {/* Privacy policy */}
           <TouchableOpacity style={s.checkboxRow} onPress={() => setAgreed(v => !v)} activeOpacity={0.7}>
             <View style={[s.checkbox, agreed && s.checkboxChecked]}>
-              {agreed && <Text style={s.checkmark}>✓</Text>}
+              {agreed && <Icon name="checkmark" size={12} color={palette.onRunning} weight="bold" />}
             </View>
             <Text style={s.checkboxLabel}>
               {'I agree to the '}
@@ -236,8 +235,8 @@ export default function SignupScreen() {
 
           {error && <Text style={s.mismatchText}>{error}</Text>}
 
-          <TouchableOpacity style={[s.primaryBtn, !canSubmit && { opacity: 0.5 }]} onPress={submit} disabled={!canSubmit} activeOpacity={0.82}>
-            <Text style={s.primaryBtnText}>{busy ? 'Creating account…' : 'Create account'}</Text>
+          <TouchableOpacity style={[buttons.primary, s.cta, !canSubmit && { opacity: 0.5 }]} onPress={submit} disabled={!canSubmit} activeOpacity={0.82}>
+            <Text style={buttons.primaryText}>{busy ? 'Creating account…' : 'Create account'}</Text>
           </TouchableOpacity>
 
           <View style={s.dividerRow}>
@@ -259,11 +258,11 @@ export default function SignupScreen() {
             <Text style={s.googleBtnText}>Continue with Google</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
-            <Text style={s.switchLink}>Have an account? Log in</Text>
+          <TouchableOpacity style={buttons.link} onPress={() => router.back()} activeOpacity={0.7}>
+            <Text style={buttons.linkText}>Have an account? Log in</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
 
       {/* Password requirements hint */}
       <Modal visible={hintVisible} transparent animationType="fade" onRequestClose={closeHint}>
@@ -271,8 +270,8 @@ export default function SignupScreen() {
           <TouchableOpacity style={s.hintCard} activeOpacity={1}>
             <View style={s.modalHeader}>
               <Text style={s.modalTitle}>Password requirements</Text>
-              <TouchableOpacity onPress={closeHint} style={s.closeBtn} activeOpacity={0.7}>
-                <Text style={s.closeBtnText}>✕</Text>
+              <TouchableOpacity onPress={closeHint} style={s.closeBtn} activeOpacity={0.7} accessibilityLabel="Close">
+                <Icon name="xmark" size={14} color={palette.inkSecondary} weight="semibold" />
               </TouchableOpacity>
             </View>
             {PASSWORD_RULES.map(({ label, test }) => {
@@ -296,8 +295,8 @@ export default function SignupScreen() {
               <Text style={s.modalTitle}>
                 {legalDoc === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
               </Text>
-              <TouchableOpacity onPress={() => setLegalDoc(null)} style={s.closeBtn} activeOpacity={0.7}>
-                <Text style={s.closeBtnText}>✕</Text>
+              <TouchableOpacity onPress={() => setLegalDoc(null)} style={s.closeBtn} activeOpacity={0.7} accessibilityLabel="Close">
+                <Icon name="xmark" size={14} color={palette.inkSecondary} weight="semibold" />
               </TouchableOpacity>
             </View>
             <ScrollView style={s.legalScroll} showsVerticalScrollIndicator={false}>
@@ -315,88 +314,61 @@ export default function SignupScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  screen:    { flex: 1, backgroundColor: colors.bgApp },
-  container: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 32 },
+  screen:    shape.screen,
+  container: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 32 },
 
   logoBlock: { alignItems: 'center', marginBottom: 20, gap: 6 },
   iconImg:   { width: 90, height: 90, marginBottom: 2 },
-  wordmark:  { fontSize: 28, fontWeight: '800', color: colors.textPrimary, letterSpacing: 4 },
-  tagline:   { fontSize: 12, color: colors.textGhost, letterSpacing: 0.3 },
+  wordmark:  { ...font.number, fontWeight: '800', letterSpacing: 4 },
+  tagline:   font.caption,
 
   form:      { gap: 10 },
-  formTitle: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
+  formTitle: { ...font.section, marginBottom: 2 },
   fieldGroup:{ gap: 4 },
   nameRow:   { flexDirection: 'row', gap: 10 },
   nameCol:   { flex: 1 },
   labelRow:  { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  fieldLabel:{ fontSize: 12, fontWeight: '500', color: colors.textSecondary },
+  fieldLabel:font.caption,
 
-  input: {
-    backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.borderFocus,
-    borderRadius: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    color: colors.textPrimary,
-    fontSize: 14,
-  },
-  inputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.borderFocus,
-    borderRadius: 10,
-  },
-  inputFlex: {
-    flex: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    color: colors.textPrimary,
-    fontSize: 14,
-  },
-  eyeBtn:  { paddingHorizontal: 12 },
-  eyeIcon: { width: 18, height: 18, tintColor: colors.textMuted },
-  hintBtn: { width: 15, height: 15 },
-  hintIcon:{ width: 15, height: 15, tintColor: colors.textMuted },
+  input:     shape.field,
+  inputWrap: { ...shape.field, flexDirection: 'row', alignItems: 'center', paddingVertical: 0, paddingHorizontal: 0,
+               borderWidth: 1, borderColor: 'transparent' },  // the border shows match / mismatch on Confirm password
+  inputFlex: { ...font.body, flex: 1, paddingVertical: 12, paddingHorizontal: 14 },
+  eyeBtn:    { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  hintBtn:   { width: 16, height: 16 },
 
-  mismatchText: { fontSize: 11, color: UNMET, marginTop: 2 },
+  mismatchText: { ...font.caption, color: UNMET, marginTop: 2 },
 
-  checkboxRow:    { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
-  checkbox:       { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: colors.borderFocus, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center', marginTop: 1, flexShrink: 0 },
-  checkboxChecked:{ backgroundColor: colors.accentBg, borderColor: colors.accentBg },
-  checkmark:      { color: '#fff', fontSize: 11, fontWeight: '700', lineHeight: 13 },
-  checkboxLabel:  { fontSize: 12, color: colors.textSecondary, lineHeight: 17, flex: 1 },
-  link:           { color: colors.accent },
+  checkboxRow:    { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  checkbox:       { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, borderColor: palette.inkQuaternary, backgroundColor: palette.card, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  checkboxChecked:{ backgroundColor: palette.runningStrong, borderColor: palette.runningStrong },
+  checkboxLabel:  { ...font.support, flex: 1 },
+  link:           { color: palette.runningStrong },
 
-  primaryBtn:     { backgroundColor: colors.accentBg, borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
-  primaryBtnText: { color: '#f5eeff', fontSize: 14, fontWeight: '700' },
+  cta:            { height: 50 },
   dividerRow:     { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dividerLine:    { flex: 1, height: 1, backgroundColor: colors.borderSubtle },
-  dividerText:    { fontSize: 11, color: colors.textGhost },
-  googleBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderDefault, borderRadius: 10, paddingVertical: 12 },
+  dividerLine:    { flex: 1, height: 0.5, backgroundColor: palette.separatorStrong },
+  dividerText:    font.caption,
+  googleBtn:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: palette.card, borderRadius: 10, height: 50 },
   googleIcon:     { width: 20, height: 20 },
-  appleBtn:       { height: 46 },
-  googleBtnText:  { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
-  switchLink:     { fontSize: 12, color: colors.textSecondary, textAlign: 'center' },
+  appleBtn:       { height: 50 },
+  googleBtnText:  font.bodyStrong,
 
   // Shared modal header
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  modalTitle:  { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  closeBtn:    { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  closeBtnText:{ fontSize: 11, color: colors.danger, fontWeight: '700' },
+  modalTitle:  font.bodyStrong,
+  closeBtn:    { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -10, marginRight: -10 },
 
   // Hint modal
-  overlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40 },
-  hintCard:  { width: '100%', backgroundColor: colors.bgCard, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: colors.borderDefault },
+  overlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 40 },
+  hintCard:  { ...shape.card, width: '100%', padding: 20 },
   termRow:   { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   termDot:   { width: 8, height: 8, borderRadius: 4 },
-  termLabel: { fontSize: 14 },
+  termLabel: font.support,
 
   // Legal document sheet
-  legalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
-  legalSheet:   { backgroundColor: colors.bgCard, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 40, maxHeight: '85%' },
+  legalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  legalSheet:   { backgroundColor: palette.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 40, maxHeight: '85%' },
   legalScroll:  { marginTop: 4 },
-  legalText:    { fontSize: 13, color: colors.textSecondary, lineHeight: 20 },
+  legalText:    { ...font.support, lineHeight: 22 },
 })
