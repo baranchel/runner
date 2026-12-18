@@ -12,20 +12,21 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar works on Windows (no Mac), tests in the installed preview build on his iPhone (JS changes via `eas update --branch preview --environment preview`), not `expo start` (Bar, 2026-12-16). Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2026-12-18)
+## Next session: start here (updated 2026-12-19)
 
-### START HERE: where the last session stopped (2026-12-18)
+### START HERE: where the last session stopped (2026-12-19)
 
-- **Newest (2026-12-18, JS only, published):** sub-type names have no pace, and the same workout entered in different ways is one entry. Equal blocks back to back are joined unless their paces differ: 4 × 400 m at 5:00 + 4 at 4:40 = two rows, its own entry in Filters and Recent; Compare on the run screen lists it right after the same sub-type (`architecture.md` → Run sub-types). Pace fields are back in the Builder only. The Target pace table shows only Watch plan targets. Presets in the editor: a switch Intervals / Fartlek / Race / Hills, open on the run type's own group (none selected for Long / Tempo / Easy). Phone check: presets per type and the switch; past interval runs show no pace; two blocks with two paces; Recent opens them with empty paces; Filters; Compare.
-- **Branch:** `feature/design-refresh` is merged to `main` (2026-12-18, PR 48); Bar is finished with the design for now. Cut the next branch from `main` and run `npm install`.
-- **On the phone:** build **1.3.0** (preview) plus the latest `eas update` on branch `preview`. The update holds the same app code as this branch. Friends' phones with 1.3.0 get it too.
-- **Last work in that session (all JS, published):**
+- **Newest (2026-12-19):** the map on the run screen and the live map are merged and tested by Bar (below). Next: RA-63, hold a finger on the route.
+- **Before that (2026-12-18, JS only, published):** sub-type names have no pace, and the same workout entered in different ways is one entry. Equal blocks back to back are joined unless their paces differ: 4 × 400 m at 5:00 + 4 at 4:40 = two rows, its own entry in Filters and Recent; Compare on the run screen lists it right after the same sub-type (`architecture.md` → Run sub-types). Pace fields are back in the Builder only. The Target pace table shows only Watch plan targets. Presets in the editor: a switch Intervals / Fartlek / Race / Hills, open on the run type's own group (none selected for Long / Tempo / Easy). Phone check: presets per type and the switch; past interval runs show no pace; two blocks with two paces; Recent opens them with empty paces; Filters; Compare.
+- **Branch:** `feature/live-map` is merged to `main`. Cut the next branch from `main` and run `npm install`.
+- **On the phone:** build **1.4.0** (preview, 2026-12-19). `eas update` now reaches only 1.4.0: friends' phones with 1.3.0 need the new build first.
+- **Earlier work, 2026-12-18 (all JS, published):**
   - Tables (Splits, Structure, Target pace, Compare): number columns and headers centred, names left; a step's planned amount on a second grey line (`StepLabel`, `stepLines()`).
   - **Unit rule (Bar):** step amounts in tables = whole words ("800 meters", "3:30 minutes", "45 seconds", `amountWords()`); sub-types, filter buttons and everything else = m, km, min, sec; "m" is never minutes. One unit per time: seconds under a minute, else minutes ("1:30 min"). In `FRONTEND_SPEC.md`.
   - Sub-types show one row per block and are not cut (`labelRows()`); only the filter chips above All runs stay on one line.
 - **Checks:** `npx tsc --noEmit` and all `*.check.ts` pass. Bar saw the tables and units on his phone ("looks better"). One row per block came after that; he hasn't reported on it.
 - **Next steps:**
-  1. Live map on the run screen: built on `feature/live-map`, needs build 1.4.0 and the phone check (below).
+  1. RA-63 (own branch, e.g. `feature/map-hold`): hold a finger on the route and move it, the dot and box follow, like the charts (`useScrub()`: gone on release). It replaces the single tap (Bar, 2026-12-19); the setting becomes "Hold for details". Open: how to reach the other passes on laps and out-and-back runs, which a second tap does today. The gesture belongs in `LiveMapView.swift`, so it needs a new version and EAS build. Brainstorm with Bar first.
   2. The "Phone check" lines below were not all reported on by Bar: ask if something looks wrong. JS fixes go out with `eas update --branch preview --environment preview --message "…"`.
 - **Waiting for Bar's decision:** the same person listed twice as coach / trainee and friend ("Open bug" under Open tasks). Proposed: one row per person with both roles, and a trainee's runs only under Trainees.
 - **Small left-over:** Edit run still says "Time must be m:ss or h:mm:ss" (`app/run/[id].tsx`); the sub-type editor says min:sec.
@@ -47,19 +48,17 @@ Spec `docs/superpowers/specs/2026-12-18-design-refresh-design.md` (approved), Ph
 - **Phone check:** the Health question appears; maps fill in for old runs; the line follows the streets; a treadmill run shows the runner symbol; long names; select mode; Flight mode (line on a plain background); a trainee's list.
 - **Speed (2026-12-18):** Bar: opening Runs was slow. Saved maps show at once, shorter list windows, only changed runs are reloaded and redrawn, hidden tab sides are built on demand. `expo-file-system` is pinned to the version in the 1.3.0 build, so that updates match it. Not measured on a phone; look at the first switch to Progress, Insights and Trainees.
 
-### Live map on the run screen — `feature/live-map` (2026-12-18)
+### Done: live map on the run screen — `feature/live-map` (merged 2026-12-19)
 
 Spec `docs/superpowers/specs/2026-12-18-live-map-design.md` (approved), plan `docs/superpowers/plans/2026-12-18-live-map.md`, design in `architecture.md` → Routes.
 - **Decisions (Bar):** it looks like Apple Maps with the route drawn on it; map card near the top of the run screen, above Distance; tap = live map in full screen; place name = city and country, the area when several cities were crossed. Later: place names in run rows or Search.
-- **Map features (Bar, 2026-12-18):** spec `docs/superpowers/specs/2026-12-18-map-features-design.md`, plan `docs/superpowers/plans/2026-12-18-map-features.md`. Km markers, pace colours, fastest km, satellite, tap for details, replay; each can be switched, pace and fastest km block each other, taps pause during a replay; start green, end red. Dropped: heart rate colours, interval steps on the map. Own tickets under RA-25, titles only so far: RA-60 replay speed, RA-61 share a replay as a video, RA-62 share a picture of a run (Bar describes it later). Open question for RA-61 / RA-62: hide the start and end of a shared route?
-- **State:** code done; `npx tsc --noEmit`, the self-checks and the iOS bundle pass. The Swift code can't be compiled on Windows: the EAS build is its first real check.
-- **Bar must do:** `eas build --profile preview --platform ios` (version **1.4.0**). From then on `eas update` only reaches phones with 1.4.0, so friends need the new build too. No Supabase migration.
-- **Phone check:** Task 7 Step 2 of both plans. First: pace colours and markers against the Splits table on a steady run, an interval run and one with a pause (not tested on real data yet).
+- **Map features (Bar, 2026-12-18):** spec `docs/superpowers/specs/2026-12-18-map-features-design.md`, plan `docs/superpowers/plans/2026-12-18-map-features.md`. Km markers, pace colours, fastest km, satellite, tap for details, replay; each can be switched, pace and fastest km block each other, taps pause during a replay; start green, end red. Dropped: heart rate colours, interval steps on the map. Own tickets under RA-25: RA-60 replay speed, RA-61 share a replay as a video, RA-62 share a picture of a run (title only, Bar describes it later), RA-63 hold and drag along the route. Open question for RA-61 / RA-62: hide the start and end of a shared route?
+- **State:** done. Bar ran the 25-point phone test on build 1.4.0 (2026-12-19): all pass, including pace colours and km markers against the Splits table. No Supabase migration.
 - **Privacy:** 5 route points per run go to Apple for the place name: check the privacy policy and App Store labels at the release (RA-33). Routes and places are never shared; the Friends "Map" switch is on by default, so ask every user again before any route is shared.
 
 ### Open tasks (2026-12-15) — Bar picks the next one
 
-`main` has everything up to the design refresh (RA-4, merged 2026-12-18). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
+`main` has everything up to the live map (merged 2026-12-19). Cut the next branch from `main` (`npm install` after switching). Complexity: Low / Medium / High / Very high.
 
 | Task | What's left | Complexity |
 |---|---|---|
