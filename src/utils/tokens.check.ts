@@ -1,6 +1,6 @@
 // Run: node src/utils/tokens.check.ts — every text / mark pair of the light palette meets its contrast minimum.
 import assert from 'node:assert/strict'
-import { palette as p, groupLabelColors, runText, runTypeColor } from './tokens.ts'
+import { heatColors, palette as p, groupLabelColors, runText, runTypeColor } from './tokens.ts'
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -25,6 +25,7 @@ const pairs: [string, string, number, string][] = [
   [p.onRunning, p.runningStrong, 4.5, 'button text on Tartan'],
   [p.running, p.card, 3, 'chart mark on card'],
   [p.ink, p.runningTint, 7, 'text on a ticked run or first chip'],
+  ...heatColors.map((c, i): [string, string, number, string] => [i >= 3 ? p.onRunning : p.ink, c, 4.5, 'day number on heatmap step ' + i]),
   [p.danger, p.card, 4.5, 'destructive text'],
   [p.success, p.card, 4.5, 'success text'],
   [p.goldText, p.goldFill, 3, 'badge icon on gold'],

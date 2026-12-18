@@ -37,6 +37,7 @@ export function progressText(s: Standing): string | null {
 const month = (iso: string) => { const [m, , y] = fmtDateFull(iso).split(/[ ,]+/); return `${m} ${y}` }
 /** A podium period: "Oct 2026" for one month, else "Sep 28, 2026 – Nov 1, 2026". */
 export function periodText(p: { from: string; to: string }): string {
+  if (p.from === p.to) return fmtDateFull(p.from)   // one day of the heatmap
   const oneMonth = p.from.slice(0, 7) === p.to.slice(0, 7) && p.from.endsWith('-01') && Number(p.to.slice(8)) >= 28
   return oneMonth ? month(p.from) : `${fmtDateFull(p.from)} – ${fmtDateFull(p.to)}`
 }

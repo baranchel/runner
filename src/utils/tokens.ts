@@ -17,6 +17,7 @@ export const palette = {
   runningSoft:     '#F08A70',
   runningPale:     '#F6C4B6',
   runningTint:     '#FBE3DC',
+  runningDeep:     '#8F2412',
   onRunning:       '#FFFFFF',
   gold:            '#C99A06',
   goldFill:        '#FBF0CC',
@@ -54,6 +55,9 @@ export const shape = {
 // Run data. *Text = coloured numbers in tables; the others fill chart shapes.
 export const runColors = { hr: '#d74f49', elevation: '#3bac68', warn: '#dc6600' } as const
 export const runText = { distance: palette.ink, time: palette.ink, pace: '#AD5000', hr: '#C93A34', warn: '#AD5000' } as const
+
+// Heatmap: no run, then four steps of distance. White text from step 3 on.
+export const heatColors = [palette.fill, palette.runningPale, palette.runningSoft, palette.runningStrong, palette.runningDeep] as const
 
 // oklch(0.66 0.17 hue) → hex. React Native can't read oklch().
 export function runTypeColor(hue: number): string {
