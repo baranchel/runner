@@ -312,10 +312,12 @@ function singleOf(km: number, t: number): SubType {
 
 /** RA-40: segments carrying plan goals → the planned sub-type, exact (no rounding). One block per plan block,
  *  steps = its first iteration, reps = the planned iterations (a run stopped early still groups with its workout).
+ *  fartlek = false: a step the plan calls recovery is Rest, also when its target pace made plan.ts call it easy; plain()
+ *  would turn it into Work, and 5 × (500 m + 500 m recovery) into 10 × 500 m.
  *  null = no goals, or the first iteration is incomplete → detect() guesses.
  *  ponytail: a run stopped before a later block starts loses that block; store the whole plan if that matters. */
-export function fromGoals(segs: Segment[] | null): SubType | null {
-  const gs = (segs ?? []).flatMap(s => (s.goal ? [s.goal] : []))
+export function fromGoals(segs: Segment[] | null, fartlek = true): SubType | null {
+  const gs = (segs ?? []).flatMap(({ goal: g }) => (!g ? [] : !fartlek && g.kind === 'recovery' ? [{ ...g, effort: 'rest' as const, paceSec: undefined }] : [g]))
   if (gs.length === 0) return null
   const blocks: SubBlock[] = []
   for (const b of [...new Set(gs.map(g => g.block[0]))]) {
@@ -338,13 +340,13 @@ export function fromGoals(segs: Segment[] | null): SubType | null {
 /** What the app guesses for a run (never saved by itself). typeDefault = defaultFor(runs, run.typeId).
  *  fartlek = the run's type is Fartlek: only then are Fast / Steady / Easy guessed; else work steps are plain Work. */
 export function detect(run: Run, typeDefault: SubType | null, fartlek = false): SubType | null {
-  const sub = guess(run, typeDefault)
+  const sub = guess(run, typeDefault, fartlek)
   return sub && !fartlek ? plain(sub) : sub
 }
 
-function guess(run: Run, typeDefault: SubType | null): SubType | null {
+function guess(run: Run, typeDefault: SubType | null, fartlek: boolean): SubType | null {
   if (!run.typeId || run.distanceKm < 1) return null
-  const planned = fromGoals(run.segments)
+  const planned = fromGoals(run.segments, fartlek)
   if (planned) return planned
   const steps = run.segments ? rawSteps(run.segments) : []
   // the main set: warm-up / cool-down never count. Slow end steps are already gone (rawSteps); a first / last

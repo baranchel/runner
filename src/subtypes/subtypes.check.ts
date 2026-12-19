@@ -316,6 +316,18 @@ const fsG = [gseg({ sec: 120, effort: 'fast', kind: 'work', block: [0, 0, 3, 2] 
              gseg({ sec: 60, effort: 'easy', kind: 'work', block: [0, 0, 3, 2] } as any, 0.2, 60)]
 const fsRun = run({ segments: [0, 1, 2].flatMap(it => fsG.map(g => ({ ...g, goal: { ...g.goal!, block: [0, it, 3, 2] as [number, number, number, number] } }))) })
 eq(label(detect(fsRun, null)), '3 × (2 min / 1 min)', 'not Fartlek: plain work, no letters')
+// a Watch recovery as long as the work step never counts as a rep (Bar, 2026-12-19), also when its target pace makes it "easy"
+for (const [amt, set, f] of [[{ km: 0.5 }, '5 × 500 m / 500 m', '5 × (500 m F / 500 m E)'], [{ sec: 120 }, '5 × 2 min / 2 min', '5 × (2 min F / 2 min E)']] as const) {
+  const same = run({ segments: [0, 1, 2, 3, 4].flatMap(it => [
+    gseg({ ...amt, effort: 'fast', kind: 'work', paceSec: 240, block: [0, it, 5, 2] } as any, 0.5, 120),
+    gseg({ ...amt, effort: 'easy', kind: 'recovery', paceSec: 330, block: [0, it, 5, 2] } as any, 0.5, 165)]) })
+  eq(label(detect(same, null)), set, 'equal work and recovery: 5 reps, not 10')
+  eq(label(detect(same, null, true)), f, 'the same on Fartlek: the efforts keep them apart')
+  for (const e of ['rest', 'fast', 'steady', 'easy'] as const) {
+    const typed: SubType = { blocks: [{ reps: 5, steps: [{ ...amt, effort: 'work' }, { ...amt, effort: e }] }] }
+    eq([blockLabels(typed).length, label(typed)!.startsWith('5 × '), key(typed) === key(repsSub(10, amt))], [1, true, false], `typed work + ${e}: kept apart`)
+  }
+}
 eq(label(detect(fsRun, null, true)), '3 × (2 min F / 1 min E)', 'Fartlek: guessed efforts kept')
 eq(detect(fsRun, null)!.blocks[0].steps.map(s => s.effort), ['work', 'work'], 'not Fartlek: saved as work')
 const fRuns = [run({ id: 'x', typeId: 'fk', segments: fsRun.segments }), run({ id: 'y', typeId: 't1', segments: fsRun.segments })]
