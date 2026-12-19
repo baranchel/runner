@@ -128,9 +128,10 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Insights:** one card per finding; the first has the larger headline. The small label and chart take the colour of the category.
 
 ### People
-- **Feed card:** person, distance with time and pace, kudos with a thumbs-up symbol. New kudos: `runningTint` row above the feed.
-- **Friends page:** own username, search by exact username, then Waiting for you, Sent, Your coach, Your friends. What a friend sees: a list of switches.
-- **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet. Trainee page: Last 30 days, This week, Last 8 weeks, Runs.
+- **Feed card:** person, distance with time and pace, kudos with a thumbs-up symbol. New kudos, and "Choose what Avi sees" after a friend stops coaching you: `runningTint` rows above the feed.
+- **Friends page:** own username, search by exact username, then Waiting for you, Sent, Your coach, Your friends. What a friend sees: a list of switches. Each person has one place: a coach who is also a friend says "also your friend" in the coach row, a trainee never shows under Your friends.
+- **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Runs.
+- A trainee's run is read-only except the kudos button.
 - Removing someone: swipe left, red Remove, confirm.
 
 ### More, preferences, forms

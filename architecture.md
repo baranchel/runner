@@ -87,6 +87,7 @@ supabase/
   schema.sql                   ← cloud tables, RLS, triggers (run by hand in the Supabase SQL Editor)
   tests/friends.sql            ← RA-48: who can read what between users (run by hand; rolls itself back)
   tests/coach.sql              ← RA-49: who can read what between coach and trainee (run by hand; rolls itself back)
+  tests/people-links.sql       ← friends who are also coach and trainee (run by hand; rolls itself back)
   migrations/                  ← one-off changes to an existing cloud DB (run by hand, e.g. 2026-11-20-started-at.sql)
 scripts/
   gen-shoe-catalogue.mjs       ← RA-8: builds migrations/2026-11-24-shoe-catalogue.sql from the spec appendix (`node scripts/gen-shoe-catalogue.mjs`)
@@ -113,10 +114,10 @@ app/
   insight/[key].tsx           ← RA-29 metric detail (Month / 3 months / Year / All)
   insight-run/[key].tsx       ← RA-45 running insight detail
   achievements/                ← RA-37: index (all badges), [key] (badge + podium), runs (?from&to, runs of a streak / month), new (full-screen moment)
-  friends/                     ← RA-48: index (find, requests, friends), [id] (what one person sees; ?mode=send | approve | edit)
+  friends/                     ← RA-48: index (find, requests, friends), [id] (what one person sees; ?mode=send | approve | edit | choose | coach)
   friend-run/[owner]/[id].tsx  ← RA-48: a friend's run, read-only
   trainee/[tid].tsx            ← RA-49: trainee page (Last 30 days, This week, 8 weeks, runs)
-  trainee/[tid]/run/[id].tsx   ← RA-49: the own run screen on a trainee's run (+ `splits`, `zones`, `segments`), read-only
+  trainee/[tid]/run/[id].tsx   ← RA-49: the own run screen on a trainee's run (+ `splits`, `zones`, `segments`), read-only except kudos
   insights-edit.tsx            ← RA-29 hide / reorder metrics (saved in profiles.insights_layout)
   run/
     [id].tsx                   ← Run Detail screen (+ compare sheet)
@@ -442,6 +443,8 @@ Spec `docs/superpowers/specs/2026-12-16-friends-design.md`. First version: conne
 - **Memory only:** `useFriendsStore` keeps friends' data out of SQLite and is emptied on logout. Needs internet; loads when the app opens, returns to the front, or the Friends side opens.
 - **Username:** mandatory (`isComplete()`), unique. `claimUsername()` waits for the server's yes, then the normal profile save carries the same name, so a taken one never reaches the outbox.
 - **Names:** friends and the receiver of a request see the full name; a search result shows "Dana K".
+- **Friend and coach at once** (spec `docs/superpowers/specs/2026-12-19-people-links-design.md`): the two links stay separate tables, but a person shows in one place. A trainee's side of the friendship is always null = "not chosen": `approve_coach`, `send_request`, `approve_request` and `set_shares` keep it so, whatever the phone sends, and `friend_runs` skips null sides. So a coach sees a trainee only under Trainees, and sees nothing after coaching ends until the trainee chooses (`toChoose()`: row above the feed + People dot). An empty list is a choice (basics only), null is not. The phone groups people with `inFeed()`, `justFriends()` and `linkMode()` from the flags `coachesMe` / `coachedByMe` in `friends_home()`. After any change run `supabase/tests/people-links.sql` too.
+- **Kudos** also come from a coach (`set_kudos`; counts in `trainee_data().kudos`, button `TraineeKudos`). They are deleted when the last accepted link between two people ends (`private.forget_kudos`).
 - **SQLite v16** (15 was used by dropped RA-31 code on some phones).
 - **Before the public release (RA-33):** blocking a user, limits on searches and requests.
 
@@ -449,16 +452,16 @@ Spec `docs/superpowers/specs/2026-12-16-friends-design.md`. First version: conne
 
 Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers/plans/2026-12-18-coach.md`. First version, covers the coach parts of RA-49 / RA-51 / RA-52. Not yet: coach code (RA-50, Bar still decides who may coach and how), a trainee asking for a coach, coach targets (RA-54), comments, groups.
 
-- **Same privacy model as Friends.** `runs`, `profiles`, `shoes` and `run_types` keep their own-rows-only rules. The table `coachings` (`coach`, `trainee`, `accepted_at`; null = waiting) has Row Level Security on and no grants; everything goes through five `security definer` functions that check `auth.uid()`: `send_coach_request`, `approve_coach` (only the trainee), `remove_coaching(coach, trainee)` (decline, cancel and remove from either side; both ids because two people can coach each other), `coach_home(week_from)` (trainees with this week and the latest run, requests both ways, coaches) and `trainee_data(trainee)` (only for an accepted coach; null = not your trainee). `friends_home()` is untouched.
+- **Same privacy model as Friends.** `runs`, `profiles`, `shoes` and `run_types` keep their own-rows-only rules. The table `coachings` (`coach`, `trainee`, `accepted_at`; null = waiting) has Row Level Security on and no grants; everything goes through five `security definer` functions that check `auth.uid()`: `send_coach_request`, `approve_coach` (only the trainee), `remove_coaching(coach, trainee)` (decline, cancel and remove from either side; both ids because two people can coach each other), `coach_home(week_from)` (trainees with this week and the latest run, requests both ways, coaches) and `trainee_data(trainee)` (only for an accepted coach; null = not your trainee). `friends_home()` says per friend who coaches whom.
 - **What a coach reads:** every run from the trainee's `runs_from` on, built by `private.coached_run()` from an explicit field list (a new column in `runs` stays private until added there), with edits applied and `needs_type` false; the trainee's run types, shoes and zone starts. Never Health data. The coach shares nothing back. After any change run `supabase/tests/coach.sql` and `friends.sql`.
 - **Memory only:** `useCoachStore` holds `home`, the loaded trainees and `seen`; emptied on logout, answers that were on their way are dropped (`epoch`). Trainees' runs never reach the run store or SQLite: `pullSince()` and the user's own totals, badges and targets would mix them in (same reason as Friends). `drop(id)` removes a trainee's runs from memory when they are removed.
 - **Read with the app's own code:** `trainee_data()` sends runs in the synced-row shape, so `fromServer()` (`src/coach/coach.ts`) reads them with `rowToRun()`. A trainee's sub-types (`eff`) are worked out once there, not per screen.
-- **`RunSource`** (`src/run/RunSource.tsx`): the run screen, Splits / Zones / Segments and `RunCard` call `useRunSource()`: own stores by default (no change in behaviour), a trainee's runs read-only inside `<RunSourceProvider>`. `readOnly` hides Edit, the type / sub-type / shoe pills as buttons, Compare, kudos and badges. `useSourceStarts()` is separate because working out the zone starts scans every run. `base` is the route (`/run` or `/trainee/<id>/run`). The routes under `app/trainee/[tid]/run` wrap the same screens in `TraineeRuns`.
+- **`RunSource`** (`src/run/RunSource.tsx`): the run screen, Splits / Zones / Segments and `RunCard` call `useRunSource()`: own stores by default (no change in behaviour), a trainee's runs read-only inside `<RunSourceProvider>`. `readOnly` hides Edit, the type / sub-type / shoe pills as buttons, Compare and badges; kudos can be given (`TraineeKudos`). `useSourceStarts()` is separate because working out the zone starts scans every run. `base` is the route (`/run` or `/trainee/<id>/run`). The routes under `app/trainee/[tid]/run` wrap the same screens in `TraineeRuns`.
 - **Trainees side of the People tab** (`TraineesList`): search (name or `@username`), sorted by the latest run, built for ~100 trainees. "Last run today / yesterday" uses `lastDay` (the run's own date), so a run just after midnight isn't "yesterday"; `lastAt` (UTC) is for sorting and dots.
 - **Swipe to remove** (`src/components/SwipeToRemove.tsx`, shared with My shoes and Targets; `edit` adds an Edit button left of the red one): trainee rows, Your coach and Your friends rows. `ask(close)` shows the confirmation; `close()` slides the row back on Cancel or a failed save.
 - **Lime dots:** per trainee the phone keeps one value, `seen` = the newest run start shown on their page, in `sync_state` (`getMeta` / `setMeta`; wiped when another user signs in; dates only). A run is new when it started after `seen`. Opening the page counts as seeing. A phone that never opened a page shows the dot on the row but none on the runs.
 - **Trainee page:** simple cards from `summary()` (30 days, week, 8 weeks; the 8-week bars are Views like the Dashboard's week bars, not `Chart`), not the Dashboard cards, which read the user's own stores. Trainees' runs stay out of the Friends feed.
-- **Friends screen:** Coach button on a search result (also when that person already sent you a friend request), coach request card, Sent "Coach request", **Your coach** row with Remove. The People tab badge also lights for a waiting coach request.
+- **Friends screen:** Coach button on a search result (also when that person already sent you a friend request), coach request card, Sent "Coach request", **Your coach** row with Remove (also a friend: tap opens a page with Remove friend). The People tab badge also lights for a waiting coach request.
 - **No SQLite change.** Migration `supabase/migrations/2026-12-18-coach.sql`, index `runs (user_id, date)`.
 - **Before the public release (RA-33):** who may coach, blocking, limits on requests, coaching in the privacy policy.
 
