@@ -4,7 +4,7 @@ import type { Run, Segment, Split } from '../types/index.ts'
 import { fmtDate, fmtPace, fmtTemp } from '../utils/format.ts'
 import { kindOf } from '../utils/segFilter.ts'
 import { shownPace } from '../utils/step.ts'
-import type { DistUnit, TempUnit } from '../utils/units.ts'
+import { fastestSplit, type DistUnit, type TempUnit } from '../utils/units.ts'
 
 export type RunKey = 'split' | 'drift' | 'longest' | 'quickest' | 'reps' | 'weather' | 'fastestKm'
 export type Direction = 'up' | 'down' | 'steady'
@@ -157,22 +157,11 @@ export function reps(r: Run, u: DistUnit = 'km'): RunFinding | null {
 
 /** Fastest full km, or mile in mi mode when the run has mile splits (was fastestKm() in app/run/[id].tsx). Last-resort fact. */
 export function fastestKm(r: Run, u: DistUnit = 'km'): RunFinding | null {
-  const mile = u === 'mi' && !!r.splitsMi?.length
-  const splits = mile ? r.splitsMi! : r.splits
-  const link = mile ? 1.609344 : 1
-  let best: { km: number; pace: number } | null = null
-  let prev = 0
-  for (let i = 0; i < splits.length; i++) {
-    const sp = splits[i], len = sp.km - prev
-    prev = sp.km
-    if (len < 0.99 * link) continue // a partial last split
-    const pace = sp.timeSec / len
-    if (!best || pace < best.pace) best = { km: i + 1, pace }
-  }
+  const best = fastestSplit(r, u)
   if (!best) return null
   return {
     key: 'fastestKm', direction: 'steady', score: 0.5,
-    values: { km: String(best.km), pace: fmtPace(best.pace, u), unit: mile ? 'mile' : 'km' }, link: { to: 'splits' },
+    values: { km: String(best.n), pace: fmtPace(best.pace, u), unit: best.mile ? 'mile' : 'km' }, link: { to: 'splits' },
   }
 }
 

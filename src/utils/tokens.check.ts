@@ -1,6 +1,6 @@
 // Run: node src/utils/tokens.check.ts — every text / mark pair of the light palette meets its contrast minimum.
 import assert from 'node:assert/strict'
-import { heatColors, palette as p, groupLabelColors, runText, runTypeColor } from './tokens.ts'
+import { heatColors, paceColors, palette as p, groupLabelColors, runText, runTypeColor } from './tokens.ts'
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -44,4 +44,7 @@ const typeHues = [20, 70, 120, 170, 220, 270, 320]
 assert.equal(new Set(typeHues.map(runTypeColor)).size, typeHues.length, 'run types share a colour')
 for (const h of typeHues) assert.match(runTypeColor(h), /^#[0-9a-f]{6}$/)
 
+paceColors.forEach((c, i) => { if (i) assert.ok(lum(c) < lum(paceColors[i - 1]) * 0.75, 'each pace shade is clearly darker than the last') })
+assert.ok(contrast(p.card, paceColors[0]) >= 2, 'the lightest shade on its white edge')
+assert.ok(contrast(p.card, p.routeStart) >= 3 && contrast(p.card, p.routeEnd) >= 3, 'start and end dots on their white ring')
 console.log(`tokens.check: ${pairs.length} contrast pairs pass`)

@@ -69,6 +69,7 @@ export default function RootLayout() {
           <Stack.Screen name="run/[id]/splits" options={sheet('Splits')} />
           <Stack.Screen name="run/[id]/zones" options={sheet('Heart Rate')} />
           <Stack.Screen name="run/[id]/sub-type" options={sheet('Sub-type')} />
+          <Stack.Screen name="run/[id]/map" options={{ ...pageHeader, presentation: 'fullScreenModal', title: 'Route' }} />
           <Stack.Screen name="compare/result" options={detail} />
           <Stack.Screen name="insight/[key]" options={detail} />
           <Stack.Screen name="insight-run/[key]" options={detail} />

@@ -97,13 +97,18 @@ New run card, shoe alerts, main target, Last 30 days, This week, Recent runs.
 - **Compare bar:** floating glass, "date vs date", Compare and close.
 
 ### Run
-Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid as before the refresh.
+Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid as before the refresh; the map card came after it.
 - Type pill (ink on a light tint of the type colour), sub-type and shoe pills, name, date, source line.
+- **Map card** (own runs with a route only): full width, 200 pt, the Apple Maps look, route in the type's colour, start = green dot (`routeStart`), end = smaller red dot (`routeEnd`) on top, both with a white ring. The place name is under the map ("Tel Aviv, Israel"); no name, no line. The whole card opens the live map.
+- **Live map:** Apple Maps in full screen with a close button, the place name as title ("Route" without one) and round glass buttons at the bottom right, one tap each: Satellite, Replay (Stop while it runs), Show whole route. A button that is on is filled with ink.
+  - **Menu in the bar** (set once, remembered): Route colour = Run type, Pace or Fastest km (one of three); Show = Km markers, Tap for details. Greyed out when the route's times can't be read.
+  - **Pace colours** (`paceColors`): five blues, light = slower, dark = faster, with a legend at the bottom left. Never green or red: those are start and end. Fastest km: that km in `running`, the rest grey.
+  - **Box** at the bottom left, for a tap and the replay: distance, then time · pace · heart rate. Ink on a white card, so it reads on satellite too.
 - Distance card with time, pace and heart rate; stat grid with a grey symbol and label per value. Missing cadence / stride: "No data", explained on tap.
-- Run insights: the top fact is a card with a bolt, up to two plain rows below. Then achievements, splits, structure, pace chart, heart rate chart, map placeholder (a live map is the next task).
+- Run insights: the top fact is a card with a bolt, up to two plain rows below. Then achievements, splits, structure, pace chart, heart rate chart.
 - Splits, Segments, Zones and Sub-type are pages or sheets of their own. The bar or dot carries a colour, text stays ink.
 - Swipe back is off, because dragging reads the charts.
-- **A trainee's run:** the same screen, read-only: no menus on the pills, no Edit, Compare, kudos or badges.
+- **A trainee's run:** the same screen, read-only: no map, no menus on the pills, no Edit, Compare, kudos or badges.
 - **A friend's run:** only what they share; what isn't shared isn't mentioned.
 
 ### Compare

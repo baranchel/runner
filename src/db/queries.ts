@@ -156,6 +156,11 @@ export function readRoute(runId: string): Pt[] | null {
 }
 export const writeRoute = (runId: string, pts: Pt[] | null) =>
   db.runSync('INSERT OR REPLACE INTO routes (run_id, points) VALUES (?, ?)', [runId, pts ? JSON.stringify(pts) : ''])
+/** null = not looked up yet, '' = no name known. */
+export const readPlace = (runId: string): string | null =>
+  db.getFirstSync<{ place: string | null }>('SELECT place FROM routes WHERE run_id = ?', [runId])?.place ?? null
+export const writePlace = (runId: string, place: string) =>
+  db.runSync('UPDATE routes SET place = ? WHERE run_id = ?', [place, runId])
 /** Runs already looked up, and whether any had a route. */
 export function routeState(): { done: Set<string>; any: boolean } {
   const rows = db.getAllSync<{ run_id: string; has: number }>("SELECT run_id, points <> '' AS has FROM routes")

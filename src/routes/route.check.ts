@@ -1,6 +1,6 @@
 // Run: node src/routes/route.check.ts
 import assert from 'node:assert/strict'
-import { frame, project, simplify, toRoute, WORLD, type Pt } from './route.ts'
+import { FINE, frame, project, simplify, toRoute, WORLD, type Pt } from './route.ts'
 
 assert.deepEqual(project(0, 0), [WORLD / 2, WORLD / 2])
 const [x, y] = project(32.08, 34.78)
@@ -23,6 +23,7 @@ assert.deepEqual(toRoute([{ locations: [loc(32, 34.02, 5)] }, { locations: [loc(
 const long: Pt[] = [[1e7, 2e7], [1e7 + 8000, 2e7 + 1000]]
 const f = frame(long, 84, 84, 10)
 assert.equal(f.d, 'M10.0 38.0L74.0 46.0')
+assert.deepEqual(f.ends.map(p => p.map(Math.round)), [[10, 38], [74, 46]], 'start and finish')
 assert.ok(Math.abs(f.rect.w - f.rect.h) < 1e-15)
 const wide = frame(long, 343, 200, 24)
 assert.ok(Math.abs(wide.rect.w / wide.rect.h - 343 / 200) < 1e-9)
@@ -33,4 +34,7 @@ assert.ok(Math.abs(tiny.rect.w * 40_075_017 - 400) < 1, 'never closer than 400 m
 const many = Array.from({ length: 7200 }, (_, i) => loc(32 + Math.sin(i / 500) / 50, 34 + i / 100_000 + Math.sin(i) / 1e5, i))
 const n = toRoute([{ locations: many }])!.length
 assert.ok(n > 20 && n < 400, `${n} points`)
+const fine = toRoute([{ locations: many }], FINE)!
+assert.ok(fine.length > n, 'the live map gets a sharper line')
+assert.deepEqual([fine[0], fine[fine.length - 1]], [project(many[0].latitude, many[0].longitude), project(many[7199].latitude, many[7199].longitude)])
 console.log('route.check: all passed')

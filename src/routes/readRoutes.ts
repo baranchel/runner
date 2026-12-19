@@ -2,13 +2,43 @@
 import { rowToRun } from '../db/merge'
 import { loadRuns, routeState } from '../db/queries'
 import { hk } from '../healthkit/native'
-import { toRoute } from './route'
+import { pausedIn, pauses } from '../healthkit/mapWorkout'
+import { accurate, FINE, project, toRoute, type Pt } from './route'
+import type { Fix } from './track'
 import { saveRoute } from './useRoute'
 
 const DAY = 86_400_000
 const LATE = 2 * DAY     // a Watch can deliver the route after the run, so "no route" is only believed later
 const PROBE = 20         // Health never says that access was refused, it just returns nothing: then look at a few runs only
 const MAX_ERRORS = 3     // locked phone: every run would fail
+
+type Health = NonNullable<Awaited<ReturnType<typeof hk>>>
+const workout = async (m: Health, uuid: string) =>
+  (await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [uuid.toUpperCase()] } }))[0]
+
+/** null = the workout has no route; undefined = the workout is not on this phone. */
+async function fetchRoute(m: Health, uuid: string) {
+  const w = await workout(m, uuid)
+  return w ? toRoute(await w.getWorkoutRoutes()) : undefined
+}
+
+/** One run for the live map: a sharper line, and the time at every point. Not stored; null = keep the saved line. */
+export async function fineRoute(uuid: string): Promise<{ line: Pt[]; fixes: Fix[]; sec: number } | null> {
+  try {
+    const m = await hk(), w = m && await workout(m, uuid)
+    if (!w) return null
+    const parts = await w.getWorkoutRoutes(), line = toRoute(parts, FINE)
+    if (!line) return null
+    const start = w.startDate.getTime(), end = w.endDate.getTime()
+    const paused = pauses((w.events ?? []).map(e => ({ type: e.type, start: e.startDate, end: e.endDate })), end)
+    const active = (t: number) => (t - start - pausedIn(paused, start, t)) / 1000   // the same active time as the import
+    const fixes = accurate(parts).map((l, i, all): Fix => {
+      const [x, y] = project(l.latitude, l.longitude), t = l.date.getTime()
+      return { x, y, sec: active(t), gap: i > 0 && pausedIn(paused, all[i - 1].date.getTime(), t) > 0 }
+    })
+    return { line, fixes, sec: active(end) }
+  } catch { return null }
+}
 
 let reading = false
 export async function readRoutes(stale: () => boolean) {
@@ -22,8 +52,7 @@ export async function readRoutes(stale: () => boolean) {
     /** null = the workout has no route; undefined = not known (not on this phone, error). */
     const read = async (uuid: string) => {
       try {
-        const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [uuid.toUpperCase()] } })
-        return w ? toRoute(await w.getWorkoutRoutes()) : undefined
+        return await fetchRoute(m, uuid)
       } catch (e) { errors++; console.warn('[routes] not read', e); return undefined }
     }
 

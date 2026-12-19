@@ -29,6 +29,19 @@ export const ftInToCm = (ft: number, inch: number) => (ft * 12 + inch) * CM_PER_
 export const splitsIn = (run: Pick<Run, 'splits' | 'splitsMi'>, u: DistUnit): Split[] =>
   u === 'mi' && run.splitsMi?.length ? run.splitsMi : run.splits
 
+export interface FastSplit { n: number; from: number; to: number; pace: number; mile: boolean }
+/** The fastest full km (or mile, when the run has mile splits), the first one on a tie. null = no full one. */
+export function fastestSplit(run: Pick<Run, 'splits' | 'splitsMi'>, u: DistUnit): FastSplit | null {
+  const mile = u === 'mi' && !!run.splitsMi?.length, link = mile ? KM_PER_MI : 1
+  let best: FastSplit | null = null, from = 0
+  for (const [i, sp] of splitsIn(run, u).entries()) {
+    const len = sp.km - from, pace = sp.timeSec / len
+    if (len >= 0.99 * link && (!best || pace < best.pace)) best = { n: i + 1, from, to: sp.km, pace, mile }   // not a partial last split
+    from = sp.km
+  }
+  return best
+}
+
 /** A typed distance in the user's unit ("6,2") → km; empty / not positive → null. */
 export function parseDist(text: string, u: DistUnit): number | null {
   const t = text.trim().replace(',', '.')

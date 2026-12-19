@@ -3,7 +3,10 @@ import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, Sty
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { runKudos } from '../../src/api/friends'
 import { Icon, type IconName } from '../../src/components/Icon'
-import { MapPlaceholder } from '../../src/components/MapPlaceholder'
+import { RouteMap } from '../../src/components/RouteMap'
+import { hasLiveMap } from '../../src/routes/picture'
+import { usePlace } from '../../src/routes/usePlace'
+import { useRoute } from '../../src/routes/useRoute'
 import { RunCard } from '../../src/components/RunCard'
 import { names, type Person } from '../../src/friends/friends'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
@@ -94,6 +97,32 @@ function Hero({ run, unit }: { run: Run; unit: DistUnit }) {
     </View>
   )
 }
+
+// ─── Map ─────────────────────────────────────────────────────────────────────
+// A still picture: a live map here would catch the finger that scrolls the page. Tap → live map. No GPS → no card.
+
+function MapCard({ run, color }: { run: Run; color: string }) {
+  const router = useRouter()
+  const route = useRoute(run.id)
+  const place = usePlace(run.id, route)
+  const [width, setWidth] = useState(0)
+  if (!route) return null
+  return (
+    <TouchableOpacity
+      style={s.mapCard}
+      activeOpacity={0.8}
+      disabled={!hasLiveMap}
+      onPress={() => router.push(`/run/${run.id}/map`)}
+      onLayout={e => setWidth(e.nativeEvent.layout.width)}
+      accessibilityRole="button"
+      accessibilityLabel={place ? `Route map, ${place}` : 'Route map'}
+    >
+      {width > 0 ? <RouteMap runId={run.id} route={route} color={color} width={width} height={MAP_H} radius={0} detail /> : <View style={{ height: MAP_H }} />}
+      {place ? <Text style={s.mapPlace} numberOfLines={1}>{place}</Text> : null}
+    </TouchableOpacity>
+  )
+}
+const MAP_H = 200
 
 // ─── Stat Grid ───────────────────────────────────────────────────────────────
 
@@ -532,6 +561,9 @@ export default function RunDetail() {
           {!readOnly && <KudosLine id={run.id} />}
         </View>
 
+        {/* own runs only: routes never leave the phone, so a trainee's run has none */}
+        {!readOnly && <MapCard run={run} color={typeColor} />}
+
         {/* summary */}
         <View style={s.summary}>
           <Hero run={run} unit={units.dist} />
@@ -593,10 +625,6 @@ export default function RunDetail() {
 
         {/* charts */}
         <ChartsSection run={run} typeColor={typeColor} unit={units.dist} onHrY={y => { hrY.current = y }} />
-        <View style={s.block}>
-          <Section title="Map" />
-          <MapPlaceholder />
-        </View>
       </ScrollView>
 
       {!readOnly && <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />}
@@ -638,6 +666,8 @@ const s = StyleSheet.create({
   statNone: { ...font.support, fontWeight: '600' },
 
   fact:      { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mapCard:   { ...shape.card, padding: 0, overflow: 'hidden' },
+  mapPlace:  { ...font.support, color: palette.ink, paddingVertical: 12, paddingHorizontal: 16 },
   wonRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
 
   chartCard:    { ...shape.card, padding: 0, overflow: 'hidden' },

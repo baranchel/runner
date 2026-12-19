@@ -1,12 +1,21 @@
-// The street map behind a route (local module modules/route-map). null in Expo Go and in builds before 1.3.0.
+// Apple Maps for a route (local module modules/route-map). null in Expo Go.
 import { requireOptionalNativeModule } from 'expo'
 import { File, Paths } from 'expo-file-system'
-import type { Rect } from './route'
+import type { Mark } from './place'
+import type { Pt, Rect } from './route'
 
 const native = requireOptionalNativeModule<{
-  picture(name: string, rect: number[], size: number[]): Promise<string | null>
+  picture(name: string, rect: number[], size: number[], full: boolean): Promise<string | null>
+  places(points: Pt[]): Promise<Mark[] | null>
   clear(): void
 }>('RouteMap')
+
+/** False in Expo Go and in builds before 1.4.0: no live map, no place names. */
+export const hasLiveMap = native != null && 'places' in native
+
+/** City, area and country at each point (shares of the world map), or null: ask again another time. */
+export const lookUp = (points: Pt[]): Promise<Mark[] | null> =>
+  native && hasLiveMap ? native.places(points).catch(() => null) : Promise.resolve(null)
 
 /** File URL of a map made earlier, at once: a saved map must not wait in the queue behind new ones. */
 export function savedPicture(name: string): string | null {
@@ -20,9 +29,9 @@ export function savedPicture(name: string): string | null {
 let queue: Promise<unknown> = Promise.resolve()
 
 /** File URL of the map, or null (no module, offline). One at a time; `wanted` = false when the row has scrolled away meanwhile. */
-export function mapPicture(name: string, r: Rect, width: number, height: number, wanted: () => boolean): Promise<string | null> {
+export function mapPicture(name: string, r: Rect, width: number, height: number, full: boolean, wanted: () => boolean): Promise<string | null> {
   if (!native) return Promise.resolve(null)
-  const next = queue.then(() => (wanted() ? native.picture(name, [r.x, r.y, r.w, r.h], [width, height]) : null)).catch(() => null)
+  const next = queue.then(() => (wanted() ? native.picture(name, [r.x, r.y, r.w, r.h], [width, height], full) : null)).catch(() => null)
   queue = next
   return next
 }

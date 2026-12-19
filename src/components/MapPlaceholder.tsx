@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native'
 import { font, shape } from '../utils/tokens'
 
-/** Keeps the map's place on the run screens until routes exist (Phase 3). */
+/** Keeps the map's place on a friend's run: routes are not shared (yet). */
 export function MapPlaceholder() {
   return (
     <View style={s.card}>
