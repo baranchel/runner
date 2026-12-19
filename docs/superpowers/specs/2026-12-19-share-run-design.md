@@ -136,4 +136,4 @@ On Bar's phone:
 
 ## Release
 
-Version **1.5.0**, one `eas build --profile preview --platform ios`. After that `eas update` reaches only phones with 1.5.0, so raise the version last. Notifications (RA-59) were planned for the same build; they get their own design. If they take too long, 1.5.0 goes out without them.
+Version **1.5.0**, one `eas build --profile preview --platform ios`. After that `eas update` reaches only phones with 1.5.0, so raise the version last. Notifications (RA-59) are not part of this build (Bar, 2026-12-19); they get their own design and a later build.
