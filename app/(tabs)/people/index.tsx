@@ -10,6 +10,7 @@ import { TraineesList } from '../../../src/components/TraineesList'
 import { waiting } from '../../../src/friends/friends'
 import { useCoachStore } from '../../../src/store/useCoachStore'
 import { useFriendsStore } from '../../../src/store/useFriendsStore'
+import { useNewTargets } from '../../../src/store/useTargetStore'
 
 const VIEWS = [{ key: 'friends', label: 'Friends' }, { key: 'trainees', label: 'Trainees' }] as const
 
@@ -18,7 +19,8 @@ export default function People() {
   const [view, setView] = useState<'friends' | 'trainees'>('friends')  // the tab keeps its side while the app is open
   const [list, setList] = useState(false)  // Friends as a list of people; opens on the feed
   const coachRequests = useCoachStore(s => s.home?.received.length ?? 0)
-  const news = useFriendsStore(s => waiting(s.home, coachRequests))
+  const newTargets = useNewTargets()
+  const news = useFriendsStore(s => waiting(s.home, coachRequests, newTargets))
   const bar = useMemo(() => ({ headerTitle: () => <Segmented options={VIEWS} value={view} onChange={setView} width={220} /> }), [view])  // same object between renders, so the bar isn't re-set every time
   return (
     <>

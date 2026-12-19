@@ -42,7 +42,7 @@ export function Small({ label, onPress, main }: { label: string; onPress: () => 
   )
 }
 
-export const COACH_SEES = 'A coach sees all your runs: maps with the start and end and where you were at each moment, charts, splits, heart rate, notes, shoe. Never your Apple Health data.'
+export const COACH_SEES = 'A coach sees all your runs: maps with the start and end and where you were at each moment, charts, splits, heart rate, notes, shoe. Never your Apple Health data. A coach can also set targets for you.'
 
 const s = StyleSheet.create({
   row:      { flexDirection: 'row', alignItems: 'center', gap: 10 },

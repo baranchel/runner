@@ -1,8 +1,9 @@
 // RA-23: the main target (Dashboard only, never a reached one) and a small row (Dashboard + Targets screen).
 import { useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useCoachStore } from '../store/useCoachStore'
 import type { Standing } from '../targets/targets'
-import { eyebrow, leftText, progressOf, titleOf } from '../targets/words'
+import { eyebrow, leftText, progressOf, setByText, titleOf } from '../targets/words'
 import { font, palette, shape } from '../utils/tokens'
 import type { DistUnit } from '../utils/units'
 import { Icon } from './Icon'
@@ -11,8 +12,13 @@ import { TrackOval } from './TrackOval'
 
 const OVAL_H = 124
 
+const NONE: { id: string; name: string }[] = []
+/** "From Dana" on a target a coach set (RA-54). */
+const useFrom = (x: Standing) => setByText(x.target, useCoachStore(s => s.home?.coaches) ?? NONE)
+
 export function TargetHero({ s: x, unit, roll, onPress }: { s: Standing; unit: DistUnit; roll: number; onPress: () => void }) {
   const [w, setW] = useState(0)
+  const from = useFrom(x)
   const p = progressOf(x, unit)
   const total = x.target.kind !== 'run'   // "68 / 100 km" says it all; a one-run target needs its name
   const foot = [p.pct != null ? `${p.pct}%` : '', p.rest].filter(Boolean).join(' · ')
@@ -27,7 +33,7 @@ export function TargetHero({ s: x, unit, roll, onPress }: { s: Standing; unit: D
       <View style={s.between}>
         <View style={s.title}>
           <Icon name="target" size={15} color={palette.running} weight="semibold" />
-          <Text style={[font.caption, s.titleText]}>{eyebrow(x)}</Text>
+          <Text style={[font.caption, s.titleText]}>{[eyebrow(x), from].filter(Boolean).join(' · ')}</Text>
         </View>
         <Text style={font.caption}>{leftText(x)}</Text>
       </View>
@@ -43,13 +49,13 @@ export function TargetHero({ s: x, unit, roll, onPress }: { s: Standing; unit: D
 }
 
 export function TargetRow({ s: x, unit }: { s: Standing; unit: DistUnit }) {
-  const p = progressOf(x, unit)
+  const p = progressOf(x, unit), from = useFrom(x)
   return (
     <View style={s.row}>
       {p.pct != null && <TrackOval pct={p.pct} width={48} height={28} stroke={6} />}
       <View style={s.rowText}>
         <Text style={font.bodyStrong} numberOfLines={1}>{titleOf(x, unit)}</Text>
-        <Text style={font.support}>{p.big}</Text>
+        <Text style={font.support}>{[from, p.big].filter(Boolean).join(' · ')}</Text>
       </View>
     </View>
   )

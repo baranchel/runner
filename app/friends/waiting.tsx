@@ -1,4 +1,4 @@
-// The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, who sees maps, new kudos.
+// The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, who sees maps, targets from a coach, new kudos.
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
@@ -9,10 +9,13 @@ import { Chevron, Group } from '../../src/components/ui'
 import { declineCoach, dropFriendRequest, reloadPeople } from '../../src/friends/endLinks'
 import { uploadRoutes } from '../../src/routes/uploadRoutes'
 import { kudosByRun, names, toChoose, willSee, type Link, type NewKudos, type Person } from '../../src/friends/friends'
+import { syncNow } from '../../src/db/sync'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
+import { useTargets, useTargetStore } from '../../src/store/useTargetStore'
+import { setByText, titleOf } from '../../src/targets/words'
 import { fmtDate, fmtDistance } from '../../src/utils/format'
 import { font, palette, shape } from '../../src/utils/tokens'
 
@@ -29,16 +32,26 @@ export default function Waiting() {
   const coachRequests = useCoachStore(s => s.home?.received) ?? []
   const runs = useRunStore(s => s.runs)
   const [kudos, setKudos] = useState<NewKudos[]>([])  // seen as soon as they show here, so they are kept until the page closes
+  const coaches = useCoachStore(s => s.home?.coaches) ?? []
+  const targets = useTargets()
+  const unseen = targets.filter(x => x.target.notice).map(x => ({ id: x.target.id, verb: x.target.notice === 'new' ? 'Set by' : 'Changed by' }))
+  const [fresh, setFresh] = useState<typeof unseen>([])  // like the kudos: seen now, shown until the page closes
+  const [synced, setSynced] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
-  useFocusEffect(useCallback(() => { reloadPeople() }, []))
+  useFocusEffect(useCallback(() => { reloadPeople(); syncNow().then(() => setSynced(true)) }, []))  // targets come with the sync
   useEffect(() => {
     if (!home?.kudos.length) return
     setKudos(old => [...home.kudos, ...old])
     openedKudos()
   }, [home?.kudos])
-  const pull = async () => { setRefreshing(true); await reloadPeople(); setRefreshing(false) }
+  useEffect(() => {
+    if (!unseen.length) return
+    setFresh(old => [...unseen, ...old.filter(x => !unseen.some(n => n.id === x.id))])
+    if (synced) useTargetStore.getState().noticed(unseen.map(x => x.id))  // not before: a newer change could be on its way
+  }, [unseen.map(x => x.id).join(), synced])
+  const pull = async () => { setRefreshing(true); await Promise.all([reloadPeople(), syncNow()]); setRefreshing(false) }
 
   const open = (p: Person, mode: 'approve' | 'choose') =>
     router.push({ pathname: '/friends/[id]', params: { id: p.id, mode, name: p.name, username: p.username ?? '' } })
@@ -56,8 +69,9 @@ export default function Waiting() {
   const approveFriend = (l: Link) => (l.coachesMe ? approve(l.person, () => approveRequest(l.person.id, null)) : open(l.person, 'approve'))
 
   const requests = home?.received ?? [], choices = toChoose(home?.friends ?? []), byRun = kudosByRun(kudos)
+  const newTargets = fresh.flatMap(n => { const t = targets.find(x => x.target.id === n.id); return t?.target.set_by ? [{ ...n, t }] : [] })
   const askMaps = !!home?.askMaps
-  const empty = home && !askMaps && !coachRequests.length && !requests.length && !choices.length && !byRun.length
+  const empty = home && !askMaps && !coachRequests.length && !requests.length && !choices.length && !newTargets.length && !byRun.length
 
   return (
     <ScrollView style={shape.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic"
@@ -101,6 +115,20 @@ export default function Waiting() {
           {choices.map(({ person: p }) => (
             <TouchableOpacity key={p.id} style={s.row} activeOpacity={0.6} onPress={() => open(p, 'choose')} accessibilityRole="button">
               <Text style={[font.body, { flex: 1 }]}>{first(p)} no longer coaches you. You're still friends. Choose what {first(p)} sees.</Text>
+              <Chevron />
+            </TouchableOpacity>
+          ))}
+        </Group>
+      )}
+
+      {newTargets.length > 0 && (
+        <Group title="New targets">
+          {newTargets.map(({ id, verb, t }) => (
+            <TouchableOpacity key={id} style={s.row} activeOpacity={0.6} onPress={() => router.push('/targets')} accessibilityRole="button">
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={font.body}>{titleOf(t, dist)}</Text>
+                <Text style={font.caption}>{setByText(t.target, coaches, verb)}</Text>
+              </View>
               <Chevron />
             </TouchableOpacity>
           ))}

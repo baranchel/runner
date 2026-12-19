@@ -5,6 +5,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
 import { PersonTop, RemoveButton } from '../../src/components/Person'
 import { RunCard } from '../../src/components/RunCard'
+import { TraineeTargets } from '../../src/components/TraineeTargets'
 import { Gone, RunSourceProvider, useTraineeSource } from '../../src/run/RunSource'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
@@ -22,7 +23,8 @@ export default function TraineePage() {
   const router = useRouter()
   const navigation = useNavigation()
   const units = useUnits()
-  const gone = useCoachStore(s => s.trainees[tid] === 'gone')
+  const set = useCoachStore(s => s.trainees[tid])
+  const gone = set === 'gone'
   const since = useCoachStore(s => s.home?.trainees.find(t => t.id === tid)?.since)
   const friend = useFriendsStore(s => s.home?.friends.find(l => l.person.id === tid))
   const seen = useCoachStore(s => s.seen[tid])
@@ -88,6 +90,7 @@ export default function TraineePage() {
               ))}
             </View>
           </View>
+          {set && <TraineeTargets tid={tid} name={name} set={set} />}
           <Section title="Runs" />
         </>
       )}
