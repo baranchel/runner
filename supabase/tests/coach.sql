@@ -74,7 +74,7 @@ begin
     'stride_m', 'sub_type', 'time_sec', 'type_id', 'weather'], format('run fields %s', keys);
   assert j -> 'zoneStarts' = '[120,140,160,180]' and jsonb_array_length(j -> 'types') = 7 and j -> 'shoes' -> 0 ->> 'model' = 'Pegasus', 'types, shoes, zones';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(j) k;
-  assert keys = array['runs', 'shoes', 'types', 'zoneStarts'], 'nothing else of the trainee';
+  assert keys = array['kudos', 'runs', 'shoes', 'types', 'zoneStarts'], 'nothing else of the trainee';
   assert public.friend_run(ann, r1) is null, 'coaching does not open the friend functions';
 
   -- direct reads
