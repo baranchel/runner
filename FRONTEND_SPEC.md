@@ -128,10 +128,16 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Insights:** one card per finding; the first has the larger headline. The small label and chart take the colour of the category.
 
 ### People
-- **Feed card:** person, distance with time and pace, kudos with a thumbs-up symbol. New kudos, and "Choose what Avi sees" after a friend stops coaching you: `runningTint` rows above the feed.
-- **Friends page:** own username, search by exact username, then Waiting for you, Sent, Your coach, Your friends. What a friend sees: a list of switches. Each person has one place: a coach who is also a friend says "also your friend" in the coach row, a trainee never shows under Your friends.
-- **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Runs.
-- A trainee's run is read-only except the kudos button.
+- **Bar:** bell on the left, Friends | Trainees in the middle, add person on the right, the same on both sides so the switch never moves. The feed / list button is on the page, at the right of the Friends side's first line (`ViewSwitch`). Something waiting = a small red dot on the bell (`Bell`, drawn by the app because toolbar symbols have one colour), and the same dot on the People tab's icon (`TabDot`: the symbol and the dot drawn into a picture, because iOS gives its own badge one big size). 8 pt, no edge around it (Bar, 2026-12-19).
+- **Feed:** runs under their day (Today, Yesterday, Thu, Dec 17). Card: person and run type (only if shared), big distance (`font.number`), time and pace, reactions. Name = their page, the rest of the card = the run.
+- **Reactions** (`Reactions`, under every run of someone else): thumbs-up with the number of kudos, which is also how they are given (filled = given), and a comment button that only says "Comments are coming later" for now.
+- **List:** Your coach, Friends (with their last run), Sent. Tap = their page, swipe left = remove.
+- **Bell page:** requests, "Choose what Avi sees" after a friend stops coaching you, new kudos with one row per run.
+- **Add a person:** own username and search by exact username, nothing else.
+- **Person page:** big initials, who they are to me, What Avi sees, their 3 latest runs as feed cards with "Show all runs", and Remove as coach / Remove friend in red at the end. The trainee page has the same top and end.
+- Each person has one place: a coach who is also a friend shows under Your coach, a trainee only under Trainees.
+- **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet; coach requests I sent at the bottom. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Runs.
+- A trainee's run is read-only except the reactions.
 - Removing someone: swipe left, red Remove, confirm.
 
 ### More, preferences, forms
