@@ -61,8 +61,8 @@ export const useFriendsStore = create<State>((set, get) => ({
 
   saveShares: async (id, shares) => {
     const e = epoch
-    const before = get().home?.friends.find(l => l.person.id === id)?.shares
-    const show = (v: Share[]) => {
+    const before = get().home?.friends.find(l => l.person.id === id)
+    const show = (v: Share[] | null) => {
       homeRequest++  // a home answer on its way still has the old choice
       set(s => (s.home ? { home: { ...s.home, friends: s.home.friends.map(l => (l.person.id === id ? { ...l, shares: v } : l)) } } : {}))
     }
@@ -71,7 +71,7 @@ export const useFriendsStore = create<State>((set, get) => ({
     saving = turn
     const ok = (await turn)?.data === true
     if (e !== epoch) return ok
-    if (!ok && before) show(before)
+    if (!ok && before) show(before.shares)
     await get().loadHome()
     return ok
   },

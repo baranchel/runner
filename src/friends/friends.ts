@@ -28,8 +28,10 @@ export const sharesText = (on: readonly Share[]) =>
 
 export interface Person { id: string; username: string | null; name: string }
 export type Relation = 'none' | 'sent' | 'received' | 'friend' | 'self'
-export interface Found extends Person { relation: Relation; coaching: 'none' | 'sent' | 'coach' }  // coaching: whether I coach them (RA-49)
-export interface Link { person: Person; shares: Share[] }  // friends + sent: what I share; received: what they will share
+export interface Found extends Person { relation: Relation; coaching: 'none' | 'sent' | 'coach'; coachesMe: boolean }  // coaching: whether I coach them (RA-49)
+/** friends + sent: what I share; received: what they will share. null = not chosen: the other side sees nothing
+ *  (always so for a trainee towards their coach, who sees everything anyway). */
+export interface Link { person: Person; shares: Share[] | null; coachesMe: boolean; coachedByMe: boolean }
 export interface NewKudos { person: Person; runId: string; createdAt: string }
 export interface Home { friends: Link[]; received: Link[]; sent: Link[]; kudos: NewKudos[] }  // kudos: not opened yet, newest first
 
@@ -46,6 +48,33 @@ export interface FriendRun extends FeedItem {
   avgHr?: number | null; minHr?: number | null; maxHr?: number | null; hrCurve?: [number, number][] | null; zones?: ZoneSeconds | null
   elevGain?: number | null; cadence?: number | null; strideM?: number | null; notes?: string | null
   shoe?: { brand: string; model: string; name: string | null } | null
+}
+
+// ─── One place per person ────────────────────────────────────────────────────
+
+/** Friends whose runs are in the Friends feed: the people I coach are under Trainees instead. */
+export const inFeed = (friends: readonly Link[]): Link[] => friends.filter(l => !l.coachedByMe)
+/** Rows under Your friends: my coaches and my trainees have their own place. coaches = the coach rows on screen,
+ *  so a coach stays here while that list couldn't load. */
+export const justFriends = (friends: readonly Link[], coaches: readonly Person[]): Link[] =>
+  friends.filter(l => !l.coachedByMe && !(l.coachesMe && coaches.some(c => c.id === l.person.id)))
+/** Under a friend request I received. */
+export const willSee = (l: Link): string =>
+  l.coachedByMe ? 'You already see all their runs as their coach.'
+    : l.shares ? `You will see: ${sharesText(l.shares)}.`
+    : `${l.person.name.split(' ')[0]} chooses what you see after you approve.`  // asked while I was their coach
+/** Friends who see nothing of mine until I choose: they stopped coaching me. */
+export const toChoose = (friends: readonly Link[]): Link[] => friends.filter(l => l.shares == null && !l.coachesMe)
+/** What the sharing page shows for a friend. */
+export const linkMode = (l: Link): 'coach' | 'choose' | 'edit' => (l.coachesMe ? 'coach' : l.shares == null ? 'choose' : 'edit')
+
+/** The question before a friendship ends. */
+export function removeFriendText(l: Pick<Link, 'person' | 'coachesMe' | 'coachedByMe'>): string {
+  const first = l.person.name.split(' ')[0]
+  if (l.coachesMe && l.coachedByMe) return 'You still coach each other and see each other’s runs.'
+  if (l.coachesMe) return `You won't see ${first}'s runs any more. ${first} still sees yours as your coach.`
+  if (l.coachedByMe) return `${first} won't see your runs any more. You still see theirs as their coach.`
+  return "You won't see each other's runs any more, and kudos between you are deleted."
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

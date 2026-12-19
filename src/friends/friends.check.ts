@@ -1,7 +1,7 @@
 // Run: node src/friends/friends.check.ts
 import {
-  asRun, cleanUsername, DEFAULT_SHARES, initials, mergeFeed, names, sharesText, toggleShare, validUsername, withKudos,
-  type FeedItem, type Person,
+  asRun, cleanUsername, DEFAULT_SHARES, inFeed, initials, justFriends, linkMode, mergeFeed, names, removeFriendText, sharesText, toChoose, toggleShare,
+  validUsername, willSee, withKudos, type FeedItem, type Link, type Person,
 } from './friends.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
@@ -30,6 +30,20 @@ eq(names([a, b, c]), 'Dana Katz, Yoni Levi and 1 other', 'three')
 eq(names([a, b, c, d]), 'Dana Katz, Yoni Levi and 2 others', 'four')
 eq(names([a, a, b]), 'Dana Katz and Yoni Levi', 'same person twice')
 eq([initials('Dana Katz'), initials('bar'), initials('Mary Ann Smith'), initials(' ')], ['DK', 'B', 'MA', '?'], 'initials')
+
+// one place per person
+const l = (person: Person, shares: Link['shares'], coachesMe = false, coachedByMe = false): Link => ({ person, shares, coachesMe, coachedByMe })
+const links = [l(a, ['map']), l(b, null, true), l(c, [], false, true), l(d, null)]  // friend, my coach, my trainee, stopped coaching me
+const ids = (x: Link[]) => x.map(y => y.person.id)
+eq(ids(inFeed(links)), ['a', 'b', 'd'], 'feed: everyone but my trainee')
+eq(ids(justFriends(links, [b])), ['a', 'd'], 'friends list: no coach, no trainee')
+eq(ids(justFriends(links, [])), ['a', 'b', 'd'], 'the coach list did not load: the coach is still somewhere')
+eq([l(a, ['map']), l(a, null, false, true), l(a, null)].map(willSee),
+  ['You will see: date, distance, time, pace, map.', 'You already see all their runs as their coach.', 'Dana chooses what you see after you approve.'], 'request text')
+eq(ids(toChoose(links)), ['d'], 'only the former coach waits for my choice')
+eq(ids(toChoose([l(a, null, false, true), l(b, null, true, true)])), ['a'], 'I still coach them, they stopped coaching me')
+eq(links.map(linkMode), ['edit', 'coach', 'edit', 'choose'], 'sharing page; an empty choice is a choice')
+eq(links.map(x => removeFriendText(x).includes('kudos')), [true, false, false, true], 'kudos go only with the last link')
 
 // feed
 const item = (owner: string, id: string): FeedItem => ({

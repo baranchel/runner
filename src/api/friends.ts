@@ -30,10 +30,10 @@ export async function claimUsername(userId: string, username: string): Promise<'
 
 export const FEED_PAGE = 30
 
-/** data null = nobody has that name. */
+/** data null = nobody has that name. shares null below = the other one coaches me: nothing to choose. */
 export const findUser = (uname: string) => call<Found | null>('find_user', { uname })
-export const sendRequest = (other: string, shares: Share[]) => call<Relation>('send_request', { other, shares })
-export const approveRequest = (other: string, shares: Share[]) => call<boolean>('approve_request', { other, shares })
+export const sendRequest = (other: string, shares: Share[] | null) => call<Relation>('send_request', { other, shares })
+export const approveRequest = (other: string, shares: Share[] | null) => call<boolean>('approve_request', { other, shares })
 /** Decline, cancel and remove. */
 export const removeFriend = (other: string) => call<null>('remove_friend', { other })
 export const setShares = (other: string, shares: Share[]) => call<boolean>('set_shares', { other, shares })

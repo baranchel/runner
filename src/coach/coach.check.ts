@@ -1,7 +1,7 @@
 // Run: node src/coach/coach.check.ts
 import type { RunRow } from '../db/merge.ts'
 import type { Run } from '../types/index.ts'
-import { fromServer, hasNew, lastRunText, monthYear, weekFrom, isNewRun, matches, newestAt, summary, traineeList, type Trainee } from './coach.ts'
+import { fromServer, hasNew, lastRunText, monthYear, weekFrom, isNewRun, matches, newestAt, summary, traineeList, withTraineeKudos, type Trainee } from './coach.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
   const a = JSON.stringify(actual), e = JSON.stringify(expected)
@@ -36,16 +36,22 @@ const row = (id: string, date: string, distance_km: number, time_sec: number, hr
   notes: null, splits: [], segments: null, hr_hist, hr_curve: null, needs_type: false, weather: null, edits: {},
 })
 const set = fromServer({ runs: [row('a', '2026-06-10', 10, 3000, { '130': 600, '150': 1200 }), row('b', '2026-06-02', 5, 1500)],
-  types: [{ id: 't1', name: 'Easy', hue: 170 }], shoes: [], zoneStarts: null }, new Date(2026, 5, 10))
+  types: [{ id: 't1', name: 'Easy', hue: 170 }], shoes: [], zoneStarts: null, kudos: { a: { kudos: 2, mine: false } } }, new Date(2026, 5, 10))
 eq(set.runs.map(r => [r.id, r.distanceKm, r.edits]), [['a', 10, {}], ['b', 5, {}]], 'rows → runs')
 eq(set.typeMap.t1, { id: 't1', name: 'Easy', hue: 170, defaultShoeId: null }, 'run types')
 eq(set.starts.length, 4, 'no saved zone starts → default ones')
 eq(Object.keys(set.eff).sort(), ['a', 'b'], 'sub-types worked out for every run')
-eq(fromServer({ runs: [], types: [], shoes: [], zoneStarts: [120, 140, 160, 180] }, new Date()).starts, [120, 140, 160, 180], 'saved zone starts win')
+eq(fromServer({ runs: [], types: [], shoes: [], zoneStarts: [120, 140, 160, 180], kudos: {} }, new Date()).starts, [120, 140, 160, 180], 'saved zone starts win')
+
+// kudos from the coach
+eq(withTraineeKudos(set, 'a', true).kudos.a, { kudos: 3, mine: true }, 'given')
+eq(withTraineeKudos(set, 'b', true).kudos.b, { kudos: 1, mine: true }, 'the first one')
+eq(withTraineeKudos(withTraineeKudos(set, 'a', true), 'a', false).kudos.a, { kudos: 2, mine: false }, 'taken back')
+eq(withTraineeKudos(set, 'b', false) === set, true, 'nothing to take back')
 
 // page numbers: Wed 10 Jun 2026; Sunday weeks start 7 Jun, Monday weeks 8 Jun
 const runs: Run[] = set.runs.concat(fromServer({ runs: [row('c', '2026-06-07', 8, 2400), row('d', '2026-05-12', 6, 1800), row('e', '2026-05-11', 20, 6000), row('f', '2026-06-11', 3, 900)],
-  types: [], shoes: [], zoneStarts: null }, new Date()).runs)
+  types: [], shoes: [], zoneStarts: null, kudos: {} }, new Date()).runs)
 const today = new Date(2026, 5, 10, 9)
 const sun = summary(runs, today, 0, [120, 140, 160, 180])
 eq(sun.d30, { km: 29, runs: 4, pace: 300, zone: { n: 3, pct: 67 } }, 'last 30 days: 12 May – 10 Jun, a later run left out')

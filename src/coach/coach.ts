@@ -21,28 +21,41 @@ export interface Trainee extends Person {
 export interface Coach extends Person { since: string }
 export interface CoachHome { trainees: Trainee[]; sent: Person[]; coaches: Coach[]; received: Person[] }
 export interface TraineeShoe { id: string; brand: string; model: string; name: string | null; color: ColorKey | null }
+export interface RunKudos { kudos: number; mine: boolean }
 export interface TraineeData {
   runs: RunRow[]                            // edits already applied by the server
   types: { id: string; name: string; hue: number }[]
   shoes: TraineeShoe[]
   zoneStarts: Starts | null
+  kudos?: Record<string, RunKudos>          // by run id; only runs that have some
 }
 
 /** One trainee's runs and what the run screen needs to show them. Memory only, never the run store. */
 export interface TraineeSet {
   runs: Run[]; types: RunType[]; typeMap: Record<string, RunType>; shoes: TraineeShoe[]; starts: Starts
   eff: Record<string, SubType | null>  // saved ?? detected sub-types, worked out once per load
+  kudos: Record<string, RunKudos>
 }
 
 export function fromServer(d: TraineeData, today: Date): TraineeSet {
   const runs = d.runs.map(rowToRun)
   const types: RunType[] = d.types.map(t => ({ ...t, defaultShoeId: null }))
   return {
-    runs, types, typeMap: Object.fromEntries(types.map(t => [t.id, t])), shoes: d.shoes, eff: effectiveAll(runs, fartlekIds(types)),
+    runs, types, typeMap: Object.fromEntries(types.map(t => [t.id, t])), shoes: d.shoes, eff: effectiveAll(runs, fartlekIds(types)), kudos: d.kudos ?? {},  // none from a server without the people-links migration
     // a trainee whose phone never saved zone starts: the default method on their runs' HRmax
     starts: d.zoneStarts ?? zoneStarts(null, effectiveHrMax(null, runs, today)),
   }
 }
+
+/** My kudos on one of their runs on / off; the same set when nothing changes. */
+export function withTraineeKudos(set: TraineeSet, run: string, on: boolean): TraineeSet {
+  const now = set.kudos[run] ?? { kudos: 0, mine: false }
+  return now.mine === on ? set : { ...set, kudos: { ...set.kudos, [run]: { kudos: now.kudos + (on ? 1 : -1), mine: on } } }
+}
+
+/** The question before a coach removes a trainee. */
+export const removeTraineeText = (first: string, friends: boolean) =>
+  friends ? `You're still friends. You'll see ${first}'s runs again once they choose what to share.` : `You won't see ${first}'s runs any more.`
 
 // ─── Trainees list ───────────────────────────────────────────────────────────
 
