@@ -33,6 +33,11 @@ begin
   perform pg_temp.as_user(avi);
   assert jsonb_array_length(public.friend_feed()) = 2 and public.friend_run(dana, rd) ? 'notes', 'friends see each other';
   assert not public.set_shares(dana, null), 'a friend must choose something';
+  -- newest first whatever each friend shares: Cat's choice sorts after Dana's, her run is older
+  perform pg_temp.as_user(cat); perform public.set_shares(avi, array['type']); perform pg_temp.as_user(avi);
+  j := public.friend_feed(null, null, 1);
+  assert j -> 0 ->> 'id' = rd::text, 'first page: the newest run';
+  assert public.friend_feed((j -> 0 ->> 'startedAt')::timestamptz, rd, 1) -> 0 ->> 'id' = rc::text, 'next page: the other friend';
 
   -- a request that only waits changes nothing
   perform public.send_coach_request(dana);
@@ -62,7 +67,8 @@ begin
 
   -- coaching ends: friends, but he sees nothing until she chooses
   perform pg_temp.as_user(avi); perform public.remove_coaching(avi, dana);
-  assert jsonb_array_length(public.friend_feed()) = 1 and public.friend_run(dana, rd) is null and public.trainee_data(dana) is null, 'ended: nothing of hers';
+  assert jsonb_array_length(public.friend_feed()) = 1 and public.friend_run(dana, rd) is null and public.friend_feed(who => dana) = '[]' and public.trainee_data(dana) is null, 'ended: nothing of hers';
+  assert (select l -> 'lastDay' from jsonb_array_elements(public.friends_home() -> 'friends') l where l -> 'person' ->> 'id' = dana::text) = 'null', 'ended: not even the day of her latest run';
   assert not public.set_kudos(dana, rd, true), 'ended: no kudos';
   perform pg_temp.as_user(dana);
   j := public.friends_home() -> 'friends' -> 0;
