@@ -94,6 +94,10 @@ db.execSync(`CREATE TABLE IF NOT EXISTS targets (
   starts_on TEXT NOT NULL, due_on TEXT, ended_on TEXT, position REAL NOT NULL DEFAULT 0,
   celebrated_on TEXT, deleted INTEGER NOT NULL DEFAULT 0, updated_at TEXT
 );`)
+// RA-54: the coach who set a target, and whether the user has seen it.
+// Pull the targets again: an older app version may have pulled a coach's target and dropped these two.
+if (!hasColumn('targets', 'set_by')) db.execSync("ALTER TABLE targets ADD COLUMN set_by TEXT; DELETE FROM sync_state WHERE key = 'pulled:targets';")
+if (!hasColumn('targets', 'notice')) db.execSync('ALTER TABLE targets ADD COLUMN notice TEXT;')
 // GPS routes of the user's own runs. Never in the outbox; friends and coaches get theirs from uploadRoutes.ts. points '' = the run has none.
 db.execSync('CREATE TABLE IF NOT EXISTS routes (run_id TEXT PRIMARY KEY, points TEXT NOT NULL);')
 // Place name of the route ("Tel Aviv, Israel"). NULL = not looked up yet, '' = Apple knows none.

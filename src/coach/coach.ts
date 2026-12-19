@@ -2,6 +2,7 @@
 import { rowToRun, type RunRow } from '../db/merge.ts'
 import type { Person } from '../friends/friends.ts'
 import type { ColorKey } from '../shoes/shoes.ts'
+import type { TargetRow } from '../targets/targets.ts'
 import { effectiveAll, fartlekIds } from '../subtypes/subtypes.ts'
 import type { Run, RunType, SubType } from '../types/index.ts'
 import { effectiveHrMax } from '../utils/profile.ts'
@@ -29,6 +30,8 @@ export interface TraineeData {
   zoneStarts: Starts | null
   kudos?: Record<string, RunKudos>          // by run id; only runs that have some
   maps?: boolean                            // they were told that I see maps; missing from an older server
+  targets?: TargetRow[]                     // RA-54: only those I set; missing from an older server
+  weekStart?: WeekStart | null              // null = never chosen on their phone
 }
 
 /** One trainee's runs and what the run screen needs to show them. Memory only, never the run store. */
@@ -37,6 +40,8 @@ export interface TraineeSet {
   eff: Record<string, SubType | null>  // saved ?? detected sub-types, worked out once per load
   kudos: Record<string, RunKudos>
   maps: boolean
+  targets: TargetRow[]
+  weekStart: WeekStart | null
 }
 
 export function fromServer(d: TraineeData, today: Date): TraineeSet {
@@ -44,7 +49,7 @@ export function fromServer(d: TraineeData, today: Date): TraineeSet {
   const types: RunType[] = d.types.map(t => ({ ...t, defaultShoeId: null }))
   return {
     runs, types, typeMap: Object.fromEntries(types.map(t => [t.id, t])), shoes: d.shoes, eff: effectiveAll(runs, fartlekIds(types)), kudos: d.kudos ?? {},  // none from a server without the people-links migration
-    maps: d.maps ?? false,
+    maps: d.maps ?? false, targets: d.targets ?? [], weekStart: d.weekStart ?? null,
     // a trainee whose phone never saved zone starts: the default method on their runs' HRmax
     starts: d.zoneStarts ?? zoneStarts(null, effectiveHrMax(null, runs, today)),
   }

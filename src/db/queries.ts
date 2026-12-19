@@ -22,7 +22,7 @@ const COLS: Record<Table, readonly string[]> = {
   shoes: ['id', 'brand', 'model', 'name', 'color', 'in_use_from', 'limit_km', 'extra_km', 'retired',
     'alert_level', 'card_dismissed', 'updated_at'],
   targets: ['id', 'kind', 'period', 'repeats', 'goal_km', 'goal_runs', 'goal_sec', 'starts_on', 'due_on', 'ended_on',
-    'position', 'celebrated_on', 'deleted', 'updated_at'],
+    'position', 'celebrated_on', 'set_by', 'notice', 'deleted', 'updated_at'],
 }
 
 // JS value → SQLite value: objects/arrays as JSON text, booleans as 0/1

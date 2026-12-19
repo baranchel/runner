@@ -2,8 +2,8 @@
 import type { Run } from '../types/index.ts'
 import { BLANK, distField, parseTime, toForm, toGoal } from './form.ts'
 import { suggestions } from './suggest.ts'
-import { isActive, newMedal, problem, reachedList, standing, standings, startAfterEdit, type Goal, type TargetRow } from './targets.ts'
-import { eyebrow, leftText, meaning, medalName, medalText, nameOf, progressOf, titleOf } from './words.ts'
+import { coachCanEdit, coachChange, coachState, isActive, newMedal, problem, reachedList, standing, standings, startAfterEdit, wasReached, type Goal, type TargetRow } from './targets.ts'
+import { coachText, eyebrow, leftText, meaning, medalName, medalText, nameOf, progressOf, setByText, titleOf } from './words.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
   const a = JSON.stringify(actual), e = JSON.stringify(expected)
@@ -145,5 +145,32 @@ eq(S(usual, [], 'mi').slice(0, 1).map(x => `${nameOf(x.goal, 'mi')} · ${x.why}`
 eq(S([]).map(x => nameOf(x.goal, 'km')), ['3 runs a week', '50 km a month', 'Run a 5K'], 'no runs: starters')
 eq(S([run('2026-03-01', 6, 2100)]).length, 2, 'had a 5K, few runs lately')
 eq(S([]).every(x => problem(x.goal, '2026-12-15') === null) && S(usual).every(x => problem(x.goal, '2026-12-15') === null), true, 'every suggestion can be saved')
+
+// ─── coach targets (RA-54) ───────────────────────────────────────────────────
+const coached = T({ goal_km: 60, set_by: 'c' }), today = '2026-12-15'
+const view = (t: TargetRow, runs: Run[], on = today) => { const x = at(t, runs, on); return [coachState(x), coachCanEdit(x), coachText(x, 'Noa')] }
+eq(view(T({ goal_km: 100 }), dec), ['running', true, '16 days left'], 'coach: running')
+eq(view(coached, dec), ['waiting', true, 'Reached on Dec 10 · Back on Jan 1'], 'coach: reached, waits for January')
+eq(view(coached, dec, '2027-01-02'), ['running', true, 'Reached once · 29 days left'], 'coach: again, with its count')
+eq(view(T({ goal_km: 60, repeats: false }), dec), ['done', false, 'Reached on Dec 10'], 'coach: reached for good, only Remove')
+eq(view(T({ goal_km: 100, repeats: false }), dec, '2027-01-02'), ['passed', true, 'Date passed'], 'coach: too late')
+eq([view(T({ goal_km: 60, deleted: true }), dec), view(T({ goal_km: 60, ended_on: today }), dec)], Array(2).fill(['removed', false, 'Removed by Noa']), 'coach: removed by the trainee')
+const who = [{ id: 'c', name: 'Dana Katz' }]
+eq([setByText(coached, who), setByText(coached, []), setByText(coached, who, 'Set by'), setByText(month, who)], ['From Dana', 'From your coach', 'Set by Dana', null], 'who set it')
+const goal90 = G({ kind: 'km', period: 'month', repeats: true, goal_km: 90 }), goal50 = { ...goal90, goal_km: 50 }
+const save = (list: TargetRow[], g: Goal, editing?: string) => { const c = coachChange(list, dec, g, { id: 'new', editing }, 1, today); return c && [c.target.id, c.target.goal_km, c.target.starts_on, c.target.celebrated_on, c.replaces] }
+eq(save([], goal90), ['new', 90, today, null, null], 'a new one')
+eq(save([], goal50), ['new', 50, today, '2026-12-10', null], 'reached already: no moment')
+const before = T({ id: 'a', goal_km: 100, starts_on: '2026-12-01' })
+eq(save([before], goal90, 'a'), ['a', 90, today, null, null], 'never reached: changed in place')
+eq(save([{ ...before, goal_km: 60 }], goal90, 'a'), ['new', 90, today, null, 'a'], 'reached before: replaced')
+eq(save([{ ...before, celebrated_on: '2026-12-10' }], goal90, 'a'), ['new', 90, today, null, 'a'], 'celebrated on the trainee\'s phone only: replaced too')
+const edge = [run('2026-12-13', 25), run('2026-12-15', 16)], week40 = T({ period: 'week', goal_km: 40, starts_on: '2026-12-13' })   // a Sunday and a Tuesday
+eq([at(week40, edge, today, 0).medals.length, at(week40, edge, today, 1).medals.length], [1, 0], 'other week starts, other result')
+eq([wasReached(at(week40, edge, today, 1)), wasReached(at({ ...week40, celebrated_on: '2026-12-15' }, edge, today, 1))], [false, true], 'the celebration says it was reached')
+eq(save([T({ id: 'new', goal_km: 50 })], goal90), ['new', 90, today, null, null], 'a retry changes the one that arrived, reached or not')
+eq(save([T({ id: 'new', goal_km: 50 })], goal90, 'a'), ['new', 90, today, null, null], 'also when it replaced another')
+eq([save([], goal90, 'a'), save([{ ...before, deleted: true }], goal90, 'a')], [null, null], "not the coach's any more")
+eq(suggestions(usual, [], 1, today, 'km', 'Noa').map(x => x.why).filter((_, i) => i === 0 || i === 3), ['Noa usually runs 20 km a week', "Noa's best in a year is 25:40"], 'suggestions for a trainee')
 
 console.log('targets.check: all passed')

@@ -23,6 +23,9 @@ export interface TargetRow extends Goal {
   ended_on: string | null     // day it was stopped
   position: number            // lowest = main target
   celebrated_on: string | null  // date of the last reaching run already celebrated
+  set_by?: string | null      // RA-54: the coach who set it; null = the user
+  notice?: 'new' | 'changed' | null  // a coach's change the user hasn't seen yet
+  deleted?: boolean           // only in a coach's view (trainee_data): the trainee removed it
 }
 /** One time the target was reached: the run that did it and its period (one run: its own day). */
 export interface Medal { date: string; runId: string; from: string; to: string }
@@ -107,6 +110,34 @@ export const reachedList = (list: readonly Standing[]): Reached[] =>
     const last = i === s.medals.length - 1
     return { s, medal, last, back: last && s.state === 'running' && s.now ? addDays(medal.to, 1) : null }
   })).sort((a, b) => b.medal.date.localeCompare(a.medal.date))
+
+// ─── Coach targets (RA-54) ───────────────────────────────────────────────────
+
+/** waiting = a Repeat target reached in this period; removed = by the trainee. */
+export type CoachState = 'running' | 'waiting' | 'done' | 'passed' | 'removed'
+export const coachState = (s: Standing): CoachState =>
+  s.target.deleted || s.target.ended_on ? 'removed' : s.state === 'running' && s.now ? 'waiting' : s.state
+/** One reached for good is over: the coach can only remove it. */
+export const coachCanEdit = (s: Standing): boolean => ['running', 'waiting', 'passed'].includes(coachState(s))
+
+/** Ever reached, for the coach. Also when only the trainee's phone counted it so (its week can start on another day): then it was celebrated there. */
+export const wasReached = (s: Standing): boolean => s.medals.length > 0 || s.target.celebrated_on != null
+
+/** What a coach's Save sends. Never reached: changed in place. Reached before: a new one replaces it and the old one keeps its medals.
+ *  ids.id = the id a new target gets, the same on every try, so a retry after a timeout changes the one that did arrive.
+ *  null = the target isn't the coach's any more. */
+export function coachChange(
+  targets: readonly TargetRow[], runs: readonly Run[], g: Goal, ids: { id: string; editing?: string }, ws: WeekStart, today: string,
+): { target: TargetRow; replaces: string | null } | null {
+  const arrived = targets.find(t => t.id === ids.id), old = arrived ?? targets.find(t => t.id === ids.editing)
+  if (old ? old.deleted || old.ended_on : ids.editing) return null
+  const fresh = !old || (!arrived && wasReached(standing(old, runs, ws, today)))
+  const target: TargetRow = {
+    ...g, id: fresh ? ids.id : old.id, starts_on: fresh ? today : startAfterEdit(old, g, today), ended_on: null, position: old?.position ?? 0, celebrated_on: null,
+  }
+  // reached already when saved: no full-screen moment follows, like a personal target
+  return { target: { ...target, celebrated_on: standing(target, runs, ws, today).medals.at(-1)?.date ?? null }, replaces: fresh && old ? old.id : null }
+}
 
 /** The medal still to celebrate: the latest one, unless it (or a later day of its period) was celebrated already. */
 export function newMedal(s: Standing): Medal | null {

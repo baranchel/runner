@@ -81,9 +81,9 @@ export const mapLinks = (home: Home): { link: Link; waiting: boolean }[] => [
   ...home.friends.filter(l => l.shares != null && !l.coachesMe).map(link => ({ link, waiting: false })),
   ...home.sent.filter(l => l.shares != null && !l.coachesMe).map(link => ({ link, waiting: true })),
 ]
-/** Something is under the bell (and a dot on the People tab): requests, a choice to make, the maps question, new kudos. */
-export const waiting = (home: Home | null, coachRequests: number): boolean =>
-  coachRequests > 0 || (!!home && (!!home.askMaps || home.received.length + home.kudos.length + toChoose(home.friends).length > 0))
+/** Something is under the bell (and a dot on the People tab): requests, a choice to make, the maps question, new kudos, targets from a coach. */
+export const waiting = (home: Home | null, coachRequests: number, newTargets = 0): boolean =>
+  coachRequests + newTargets > 0 || (!!home && (!!home.askMaps || home.received.length + home.kudos.length + toChoose(home.friends).length > 0))
 /** "Basics" = date, distance, time, pace. */
 export const sharedSummary = (on: readonly Share[]): string => (on.length ? `Basics + ${on.length} more` : 'Basics only')
 /** What the sharing page shows for a friend. */
