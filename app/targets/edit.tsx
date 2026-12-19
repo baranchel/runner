@@ -1,19 +1,23 @@
+// RA-54: with tid a coach sets it for a trainee: the trainee's runs and weeks, saved on the server.
 // RA-23 New / Edit target: + on a suggestion (new only) sets it at once, its text fills the form; Save creates or changes the target.
 import { useMemo, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
+import * as Crypto from 'expo-crypto'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { Icon } from '../../src/components/Icon'
 import { Segmented } from '../../src/components/Segmented'
 import { Group } from '../../src/components/ui'
 import { BEST_KM } from '../../src/healthkit/bests'
+import { useCoachStore } from '../../src/store/useCoachStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useTargets, useTargetStore } from '../../src/store/useTargetStore'
 import { BLANK, distField, toForm, toGoal, type Form } from '../../src/targets/form'
 import { suggestions } from '../../src/targets/suggest'
-import { problem, standing, startAfterEdit } from '../../src/targets/targets'
+import { problem, standing, standings, startAfterEdit, wasReached, type Goal } from '../../src/targets/targets'
 import { meaning, nameOf } from '../../src/targets/words'
+import type { Run } from '../../src/types'
 import { fmtDateFull } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
 import { font, palette, shape } from '../../src/utils/tokens'
@@ -37,12 +41,21 @@ function Choice<T extends string>({ items, value, onPick }: { items: readonly (r
   return <View style={{ marginBottom: 6 }}><Segmented options={items.map(([label, key]) => ({ key, label }))} value={value} onChange={onPick} /></View>
 }
 
+const NO_RUNS: Run[] = []
+
 export default function EditTarget() {
   const router = useRouter()
-  const { id } = useLocalSearchParams<{ id?: string }>()
-  const { dist: u, weekStart } = useUnits()
-  const runs = useRunStore(x => x.runs)
-  const list = useTargets()
+  const navigation = useNavigation()
+  const { id, tid, name } = useLocalSearchParams<{ id?: string; tid?: string; name?: string }>()
+  const first = tid ? (name ?? '').split(' ')[0] : undefined   // a trainee's target
+  const set = useCoachStore(x => (tid ? x.trainees[tid] : undefined)), theirs = set && set !== 'gone' ? set : null
+  const own = useUnits(), u = own.dist, weekStart = theirs?.weekStart ?? own.weekStart
+  const ownRuns = useRunStore(x => x.runs), ownList = useTargets()
+  const runs = tid ? theirs?.runs ?? NO_RUNS : ownRuns
+  const theirList = useMemo(() => standings((theirs?.targets ?? []).filter(t => !t.deleted && !t.ended_on), runs, weekStart, isoDate(new Date())), [theirs, runs, weekStart])
+  const list = tid ? theirList : ownList
+  const [newId] = useState(() => Crypto.randomUUID())   // one per form, so saving again after a timeout doesn't make a second target
+  const [saving, setSaving] = useState(false)
   const existing = list.find(x => x.target.id === id)
   const { add, change } = useTargetStore.getState()
   const today = isoDate(new Date())
@@ -50,8 +63,8 @@ export default function EditTarget() {
   const [f, setF] = useState<Form>(() => (existing ? toForm(existing.target, u) : BLANK))
   const [showDate, setShowDate] = useState(false)
   const put = (patch: Partial<Form>) => setF(old => ({ ...old, ...patch }))
-  const ideas = useMemo(() => (id ? [] : suggestions(runs, list.filter(x => x.state === 'running').map(x => x.target), weekStart, today, u)),
-    [id, runs, list, weekStart, today, u])
+  const ideas = useMemo(() => (id ? [] : suggestions(runs, list.filter(x => x.state === 'running').map(x => x.target), weekStart, today, u, first)),
+    [id, runs, list, weekStart, today, u, first])
 
   const goal = toGoal(f, u)
   const wrong = typeof goal === 'string' ? goal : problem(goal, today)
@@ -60,8 +73,20 @@ export default function EditTarget() {
     ...goal, id: '', starts_on: existing && !existing.medals.length ? startAfterEdit(existing.target, goal, today) : today, ended_on: null, position: 0, celebrated_on: null,
   }, runs, weekStart, today), u)
 
+  const leave = () => { if (navigation.isFocused()) router.back() }   // the form may have been closed while it was saving
+  const send = async (g: Goal) => {
+    if (!tid || saving) return
+    setSaving(true)
+    const res = await useCoachStore.getState().saveTarget(tid, g, { id: newId, editing: id })
+    setSaving(false)
+    if (res === 'ok') return leave()
+    if (res === 'full') return Alert.alert('Remove a target first', 'You can have 20 for each trainee.')
+    if (res === 'gone') return Alert.alert("This isn't possible any more", `${first} removed the target or isn't your trainee any more.`, [{ text: 'OK', onPress: leave }])
+    Alert.alert("Couldn't save", 'Check your connection and try again.')
+  }
   const save = () => {
     if (typeof goal === 'string' || wrong) return Alert.alert(wrong ?? '')
+    if (tid) return send(goal)
     if (existing) change(existing.target.id, goal)
     else add(goal)
     router.back()
@@ -69,25 +94,25 @@ export default function EditTarget() {
 
   return (
     <ScrollView style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Stack.Screen options={{ title: id ? 'Edit target' : 'New target' }} />
+      <Stack.Screen options={{ title: id ? 'Edit target' : first ? `Target for ${first}` : 'New target' }} />
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button>
+        <Stack.Toolbar.Button variant="done" disabled={saving} onPress={save}>Save</Stack.Toolbar.Button>
       </Stack.Toolbar>
 
-      {existing && existing.medals.length > 0 && <Text style={font.caption}>You reached this target before. Saving starts a new one; the old one keeps its medals.</Text>}
+      {existing && (tid ? wasReached(existing) : existing.medals.length > 0) && <Text style={font.caption}>{first ? `${first} reached this target before. Saving starts a new one; ${first} keeps the medals.` : 'You reached this target before. Saving starts a new one; the old one keeps its medals.'}</Text>}
 
       {ideas.length > 0 && (
-        <Group title="Suggested for you">
+        <Group title={first ? `Suggested for ${first}` : 'Suggested for you'}>
           {ideas.map(x => (
             <View key={nameOf(x.goal, u)} style={s.idea}>
               <TouchableOpacity style={s.ideaText} activeOpacity={0.6} onPress={() => setF(toForm(x.goal, u))} accessibilityHint="Fills the form below">
                 <Text style={font.bodyStrong}>{nameOf(x.goal, u)}</Text>
                 <Text style={font.caption}>{x.why}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={s.ideaAdd} onPress={() => { add(x.goal); router.back() }} accessibilityRole="button" accessibilityLabel={`Set target: ${nameOf(x.goal, u)}`}>
+              <TouchableOpacity style={s.ideaAdd} onPress={() => { if (tid) send(x.goal); else { add(x.goal); router.back() } }} accessibilityRole="button" accessibilityLabel={`Set target: ${nameOf(x.goal, u)}`}>
                 <Icon name="plus" size={17} color={palette.runningStrong} weight="semibold" />
               </TouchableOpacity>
             </View>

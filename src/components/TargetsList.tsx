@@ -1,4 +1,5 @@
 // RA-23: every target. Active (main first) · Date passed · Reached, one entry per time (RA-58). Specs: 2026-12-15-personal-targets-design.md, 2026-12-19-target-reached-design.md
+// A coach's target (RA-54): Make main and Remove only.
 // Shared by the Targets page and the Progress side of the Runs tab; the screen around it scrolls.
 import { useState } from 'react'
 import { ActionSheetIOS, Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
@@ -36,18 +37,20 @@ export function TargetsList() {
   const confirmDelete = (x: Standing, close?: () => void) => {
     const n = x.medals.length, medals = n === 1 ? 'its medal' : `its ${n} medals`
     const keep = n > 0 && x.state === 'running'
-    Alert.alert(`Delete "${titleOf(x, u)}"?`, keep ? `Stop it to keep ${medals} in the Reached list.` : n ? `This deletes ${medals} too.` : undefined, [
-      ...(keep ? [{ text: `Stop, keep ${medals}`, onPress: () => { close?.(); stop(x.target.id) } }] : []),
-      { text: keep ? `Delete with ${medals}` : 'Delete', style: 'destructive', onPress: () => remove(x.target.id) },
+    const coached = !!x.target.set_by, verb = coached ? 'Remove' : 'Delete'
+    const text = [coached && 'Your coach will see that you removed it.', keep ? (coached ? `You can keep ${medals} in the Reached list.` : `Stop it to keep ${medals} in the Reached list.`) : n > 0 && `This deletes ${medals} too.`].filter(Boolean).join(' ')
+    Alert.alert(`${verb} "${titleOf(x, u)}"?`, text || undefined, [
+      ...(keep ? [{ text: coached ? `Remove, keep ${medals}` : `Stop, keep ${medals}`, onPress: () => { close?.(); stop(x.target.id) } }] : []),
+      { text: keep ? `Delete with ${medals}` : verb, style: 'destructive', onPress: () => remove(x.target.id) },
       { text: 'Cancel', style: 'cancel', onPress: close },
     ])
   }
   // iOS action sheet; Stop is red and still asks first
   const menu = (x: Standing, main: boolean) => {
     const items = [
-      { label: 'Edit', run: () => edit(x.target.id) },
+      ...(x.target.set_by ? [] : [{ label: 'Edit', run: () => edit(x.target.id) }]),
       ...(main || x.now ? [] : [{ label: 'Make main', run: () => makeMain(x.target.id) }]),
-      { label: 'Stop', run: () => confirmStop(x) },
+      x.target.set_by ? { label: 'Remove', run: () => confirmDelete(x) } : { label: 'Stop', run: () => confirmStop(x) },
     ]
     ActionSheetIOS.showActionSheetWithOptions({
       title: titleOf(x, u),
@@ -68,7 +71,7 @@ export function TargetsList() {
       {active.map((x, i) => {
         const rest = [x.target.repeats ? 'Repeats' : '', leftText(x)].filter(Boolean).join(' · ')
         return (
-          <SwipeToRemove key={x.target.id} label="Delete" radius={RADIUS} edit={() => edit(x.target.id)} ask={close => confirmDelete(x, close)}>
+          <SwipeToRemove key={x.target.id} label={x.target.set_by ? 'Remove' : 'Delete'} radius={RADIUS} edit={x.target.set_by ? undefined : () => edit(x.target.id)} ask={close => confirmDelete(x, close)}>
             <TouchableOpacity style={s.card} activeOpacity={0.8} onPress={() => menu(x, i === 0)}>
               <TargetRow s={x} unit={u} />
               <View style={s.between}>
@@ -85,14 +88,16 @@ export function TargetsList() {
 
       {passed.length > 0 && <Section title="Date passed" />}
       {passed.map(x => (
-        <SwipeToRemove key={x.target.id} label="Delete" radius={RADIUS} edit={() => edit(x.target.id)} ask={close => confirmDelete(x, close)}>
+        <SwipeToRemove key={x.target.id} label={x.target.set_by ? 'Remove' : 'Delete'} radius={RADIUS} edit={x.target.set_by ? undefined : () => edit(x.target.id)} ask={close => confirmDelete(x, close)}>
           <View style={s.card}>
             <TargetRow s={x} unit={u} />
             <View style={s.actions}>
-              <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => (x.target.kind === 'run' ? edit(x.target.id) : retry(x.target.id))}>
-                <Text style={buttons.linkText}>{x.target.kind === 'run' ? 'New date' : 'Try again'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity hitSlop={13} onPress={() => confirmDelete(x)}><Text style={[font.support, { color: palette.danger }]}>Delete</Text></TouchableOpacity>
+              {!x.target.set_by && (
+                <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => (x.target.kind === 'run' ? edit(x.target.id) : retry(x.target.id))}>
+                  <Text style={buttons.linkText}>{x.target.kind === 'run' ? 'New date' : 'Try again'}</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity hitSlop={13} onPress={() => confirmDelete(x)}><Text style={[font.support, { color: palette.danger }]}>{x.target.set_by ? 'Remove' : 'Delete'}</Text></TouchableOpacity>
             </View>
           </View>
         </SwipeToRemove>
@@ -124,7 +129,7 @@ export function TargetsList() {
         )
         // only where the target itself is handled: ⋯ (Edit + Delete) or ✕ (Delete)
         return !x.back && !done ? row : (
-          <SwipeToRemove key={key} label="Delete" radius={RADIUS} edit={x.back ? () => edit(x.s.target.id) : undefined} ask={close => confirmDelete(x.s, close)}>{row}</SwipeToRemove>
+          <SwipeToRemove key={key} label={x.s.target.set_by ? 'Remove' : 'Delete'} radius={RADIUS} edit={x.back && !x.s.target.set_by ? () => edit(x.s.target.id) : undefined} ask={close => confirmDelete(x.s, close)}>{row}</SwipeToRemove>
         )
       })}
       {!all && reached.length > SHOWN && (

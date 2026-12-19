@@ -74,6 +74,7 @@ eq([waiting(null, 0), waiting(null, 1), waiting(home, 0), waiting({ ...home, rec
 const askHome = { friends: [l(a, ['hr']), l(b, null, true), l(c, ['route'], false, true), l(d, null)], received: [], sent: [l(p('e', 'Eli'), []), l(p('f', 'Fay'), null)], kudos: [] }
 eq(mapLinks(askHome).map(x => [x.link.person.id, x.waiting]), [['a', false], ['c', false], ['e', true]], 'no coach, nobody without a choice; my own requests too')
 eq([waiting({ ...home, askMaps: true }, 0), waiting({ ...home, askMaps: false }, 0)], [true, false], 'the maps question lights the bell')
+eq([waiting(null, 0, 1), waiting(home, 0, 0)], [true, false], 'a new target lights the bell')
 eq([sharedSummary([]), sharedSummary(['route', 'hr'])], ['Basics only', 'Basics + 2 more'], 'sharing in short')
 
 // nothing extra shared → a run without extras

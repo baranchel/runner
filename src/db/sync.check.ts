@@ -90,6 +90,9 @@ eq(src('./queries.ts').match(/FROM runs (?!WHERE)/g), null, 'every read of runs 
 // RA-23: targets sync, and a logout leaves none behind
 eq(src('./sync.ts').includes("'targets'"), true, 'targets are pulled')
 eq(src('./queries.ts').includes('DELETE FROM targets;'), true, 'logout clears the targets')
+// RA-54: who set a target reaches the phone, also when an older app pulled it before
+eq(src('./queries.ts').includes("'set_by', 'notice'"), true, 'set_by and notice are synced target columns')
+eq(src('./schema.ts').includes("key = 'pulled:targets'"), true, 'targets are pulled again after the update')
 // Routes show where someone lives: never in the outbox or the sync, gone after a logout
 eq(src('./queries.ts').includes('DELETE FROM routes;') && src('./queries.ts').includes('clearPictures()'), true, 'logout clears routes and map pictures')
 eq([src('./sync.ts'), src('../api/sync.ts')].some(x => /route/i.test(x)), false, 'routes never go through the sync or the outbox')

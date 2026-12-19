@@ -64,17 +64,17 @@ begin
   assert jsonb_array_length(j -> 'runs') = 2, 'the run before the start date is hidden';
   run := j -> 'runs' -> 1;
   assert run ->> 'id' = r1::text and j -> 'runs' -> 0 ->> 'id' = r2::text, 'newest first';
-  assert (run ->> 'distance_km')::float8 = 10.5 and run -> 'max_hr' = 'null' and run ->> 'name' = 'Easy one' and run -> 'edits' = '{}',
-    'edits applied, never sent';
+  assert (run ->> 'distance_km')::float8 = 10.5 and run -> 'max_hr' = 'null' and run ->> 'name' = 'Easy one' and run -> 'edits' = '{"distanceKm": 10.5}',
+    'edits applied; only that the distance was corrected is told';
   assert run ->> 'notes' = 'secret note' and (run ->> 'calories')::float8 = 600 and run -> 'weather' ->> 'tempC' = '20'
     and run -> 'splits' -> 0 ->> 'avgHr' = '149' and run -> 'hr_hist' ->> '180' = '40' and run ->> 'shoe_id' = shoe::text, 'every running field';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(run) k;
-  assert keys = array['avg_hr', 'cadence', 'calories', 'date', 'distance_km', 'edits', 'elev_gain', 'healthkit_uuid', 'hr_curve', 'hr_hist',
+  assert keys = array['avg_hr', 'bests', 'cadence', 'calories', 'date', 'distance_km', 'edits', 'elev_gain', 'healthkit_uuid', 'hr_curve', 'hr_hist',
     'id', 'max_hr', 'min_hr', 'name', 'needs_type', 'notes', 'segments', 'shoe_id', 'source', 'splits', 'splits_mi', 'started_at',
     'stride_m', 'sub_type', 'time_sec', 'type_id', 'weather'], format('run fields %s', keys);
   assert j -> 'zoneStarts' = '[120,140,160,180]' and jsonb_array_length(j -> 'types') = 7 and j -> 'shoes' -> 0 ->> 'model' = 'Pegasus', 'types, shoes, zones';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(j) k;
-  assert keys = array['kudos', 'maps', 'runs', 'shoes', 'types', 'zoneStarts'], 'nothing else of the trainee';
+  assert keys = array['kudos', 'maps', 'runs', 'shoes', 'targets', 'types', 'weekStart', 'zoneStarts'], 'nothing else of the trainee';
   assert public.friend_run(ann, r1) is null, 'coaching does not open the friend functions';
 
   -- direct reads

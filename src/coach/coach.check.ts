@@ -1,5 +1,6 @@
 // Run: node src/coach/coach.check.ts
 import type { RunRow } from '../db/merge.ts'
+import { timeForKm } from '../achievements/badges.ts'
 import type { Run } from '../types/index.ts'
 import { fromServer, hasNew, lastRunText, monthYear, weekFrom, isNewRun, matches, newestAt, summary, traineeList, withTraineeKudos, type Trainee } from './coach.ts'
 
@@ -75,5 +76,10 @@ eq([lastRunText({ lastDay: '2026-06-10', lastLabel: 'Intervals' }, today), lastR
 // maps
 const none = { runs: [], types: [], shoes: [], zoneStarts: null }
 eq([fromServer(none, new Date()).maps, fromServer({ ...none, maps: true }, new Date()).maps], [false, true], 'maps only once they were told')
+
+// targets (RA-54): a 5K gives the trainee's own result, measured or corrected
+const five = (more: Partial<RunRow>) => timeForKm(fromServer({ ...none, runs: [{ ...row('x', '2026-06-10', 10, 3000), bests: { '5': 1480 }, ...more }] }, new Date()).runs[0], 5)
+eq([five({}), five({ edits: { timeSec: 3000 } })], [1480, 1500], 'the measured stretch; a corrected run counts its average')
+eq([fromServer(none, new Date()).targets, fromServer(none, new Date()).weekStart, fromServer({ ...none, weekStart: 0 }, new Date()).weekStart], [[], null, 0], 'an older server; Sunday is not "never chosen"')
 
 console.log('coach checks passed')

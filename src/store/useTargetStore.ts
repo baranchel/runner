@@ -23,6 +23,8 @@ type State = {
   /** A Once target whose period is over: again in the current one. */
   retry: (id: string) => void
   makeMain: (id: string) => void
+  /** RA-54: the user saw what their coach set or changed. */
+  noticed: (ids: readonly string[]) => void
   celebrated: (items: readonly { id: string; date: string }[]) => void
 }
 
@@ -37,7 +39,7 @@ export const useTargetStore = create<State>((set, get) => {
   const insert = (g: Goal, position: number) =>
     writeChange('targets', 'insert', { ...silent({ ...g, id: Crypto.randomUUID(), starts_on: today(), ended_on: null, position, celebrated_on: null }), deleted: false })
   const close = (t: TargetRow) =>
-    writeChange('targets', 'update', { id: t.id, ...(now(t).medals.length ? { ended_on: today() } : { deleted: true }) })
+    writeChange('targets', 'update', { id: t.id, ...(now(t).medals.length ? { ended_on: today(), ...(t.set_by ? { notice: null } : {}) } : { deleted: true }) })
 
   return {
     targets: [],
@@ -47,7 +49,7 @@ export const useTargetStore = create<State>((set, get) => {
     change: (id, g) => {
       guard(g)
       const t = row(id)
-      if (!t) return
+      if (!t || t.set_by) return   // a coach's target is the coach's to change
       if (now(t).medals.length) { close(t); insert(g, t.position) }
       else {
         const starts_on = startAfterEdit(t, g, today())
@@ -59,12 +61,17 @@ export const useTargetStore = create<State>((set, get) => {
     remove: id => { writeChange('targets', 'update', { id, deleted: true }); done() },
     retry: id => {
       const t = row(id)
-      if (!t) return
+      if (!t || t.set_by) return
       const next = silent({ ...t, starts_on: today() })
       writeChange('targets', 'update', { id, starts_on: next.starts_on, celebrated_on: next.celebrated_on })
       done()
     },
     makeMain: id => { writeChange('targets', 'update', { id, position: Math.min(...get().targets.map(t => t.position)) - 1 }); done() },
+    noticed: ids => {
+      if (!ids.length) return
+      for (const id of ids) writeChange('targets', 'update', { id, notice: null })
+      done()
+    },
     celebrated: items => {
       if (!items.length) return
       for (const x of items) writeChange('targets', 'update', { id: x.id, celebrated_on: x.date })
@@ -84,3 +91,6 @@ export function useTargets(): Standing[] {
   const targets = useTargetStore(s => s.targets), runs = useRunStore(s => s.runs), { weekStart } = useUnits(), day = today()
   return useMemo(() => standings(targets, runs, weekStart, day), [targets, runs, weekStart, day])
 }
+
+/** RA-54: how many targets a coach set or changed that the user hasn't seen (the bell and the People dot). */
+export const useNewTargets = (): number => useTargetStore(s => s.targets.filter(t => t.notice).length)

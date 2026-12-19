@@ -2,7 +2,8 @@
 import { badgeKm, badgeOf } from '../achievements/badges.ts'
 import { fmtDate, fmtDateFull, fmtMMSS } from '../utils/format.ts'
 import { distIn, type DistUnit } from '../utils/units.ts'
-import type { Goal, Medal, Reached, Standing } from './targets.ts'
+import { addDays } from '../insights/summary.ts'
+import { coachState, type Goal, type Medal, type Reached, type Standing, type TargetRow } from './targets.ts'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const month = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1]
@@ -66,6 +67,22 @@ export function progressOf(s: Standing, u: DistUnit): { big: string; rest: strin
 
 /** Under a name in the Reached list. */
 export const medalText = (x: Reached): string => `on ${fmtDateFull(x.medal.date)}${x.back ? ` · Back on ${fmtDate(x.back)}` : ''}`
+
+/** RA-54, the trainee's side: "From Dana"; the name isn't known offline. null = the user's own target. */
+export function setByText(t: TargetRow, coaches: readonly { id: string; name: string }[], verb = 'From'): string | null {
+  if (!t.set_by) return null
+  return `${verb} ${coaches.find(c => c.id === t.set_by)?.name.split(' ')[0] ?? 'your coach'}`
+}
+/** RA-54, under a target on the trainee's page. first = the trainee's first name. */
+export function coachText(s: Standing, first: string): string {
+  const last = s.medals.at(-1), state = coachState(s)
+  if (state === 'removed') return `Removed by ${first}`
+  if (state === 'passed') return 'Date passed'
+  if (state === 'done') return last ? `Reached on ${fmtDate(last.date)}` : ''
+  if (state === 'waiting') return `Reached on ${fmtDate(s.now!.date)} · Back on ${fmtDate(addDays(s.now!.to, 1))}`
+  const n = s.medals.length
+  return [n === 1 ? 'Reached once' : n ? `Reached ${n} times` : '', leftText(s)].filter(Boolean).join(' · ')
+}
 
 /** The line under the form: what this target means today. */
 export function meaning(s: Standing, u: DistUnit): string {

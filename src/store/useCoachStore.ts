@@ -1,11 +1,13 @@
 // RA-49 coaching in memory only: trainees' runs never reach the runs tables, so they can't touch the coach's own
 // totals, badges or targets. Only `seen` (newest run start shown per trainee) is kept on this phone, for the new-run dots.
 import { create } from 'zustand'
-import { coachHome, traineeData } from '../api/coach'
+import { coachHome, removeCoachTarget, setCoachTarget, traineeData } from '../api/coach'
 import { setKudos } from '../api/friends'
 import { fromServer, weekFrom, withTraineeKudos, type CoachHome, type TraineeSet } from '../coach/coach'
 import { askRoutesAgain, dropRoutes } from '../coach/traineeRoutes'
 import { getMeta, setMeta } from '../db/queries'
+import { coachChange, standing, wasReached, type Goal } from '../targets/targets'
+import { isoDate } from '../utils/profile'
 import { unitsNow } from './useProfileStore'
 
 type State = {
@@ -20,6 +22,10 @@ type State = {
   /** Shows at once, goes back if the server refuses. false = it went back; null = nothing to say: one is
    *  on its way for this run, or they aren't my trainee any more (the screen says so). */
   giveKudos: (id: string, run: string, on: boolean) => Promise<boolean | null>
+  /** RA-54. ids.id = the id a new target gets, the same for every try of one form. null = offline or refused. */
+  saveTarget: (id: string, g: Goal, ids: { id: string; editing?: string }) => Promise<'ok' | 'full' | 'gone' | null>
+  /** Reached before: the trainee keeps the medals. false = couldn't save. */
+  removeTarget: (id: string, target: string) => Promise<boolean>
   /** After removing a trainee: their runs leave memory. */
   drop: (id: string) => void
   reset: () => void
@@ -89,6 +95,31 @@ export const useCoachStore = create<State>((set, get) => ({
       }
     }
     return ok
+  },
+
+  // Both read the trainee again first: whether the target was reached decides what happens to its medals.
+  saveTarget: async (id, g, ids) => {
+    const e = epoch
+    if (!(await get().loadTrainee(id))) return null
+    const t = get().trainees[id]
+    if (!t || t === 'gone') return 'gone'
+    const next = coachChange(t.targets, t.runs, g, ids, t.weekStart ?? unitsNow().weekStart, isoDate(new Date()))
+    if (!next) return 'gone'
+    const res = await setCoachTarget(id, next.target, next.replaces)
+    if (e !== epoch) return null
+    await get().loadTrainee(id)
+    return res ? res.data : null
+  },
+
+  removeTarget: async (id, target) => {
+    const e = epoch
+    if (!(await get().loadTrainee(id))) return false
+    const t = get().trainees[id], row = t && t !== 'gone' ? t.targets.find(x => x.id === target) : undefined
+    if (!t || t === 'gone' || !row) return true  // gone already
+    const res = await removeCoachTarget(id, target, wasReached(standing(row, t.runs, t.weekStart ?? unitsNow().weekStart, isoDate(new Date()))))
+    if (!res || e !== epoch) return false
+    await get().loadTrainee(id)
+    return true
   },
 
   drop: id => { dropRoutes(id); set(s => { const { [id]: _, ...rest } = s.trainees; return { trainees: rest } }) },

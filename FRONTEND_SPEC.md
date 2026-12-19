@@ -110,6 +110,7 @@ Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid 
 - Swipe back is off, because dragging reads the charts.
 - **A friend's map** (`simple`): the same live map with close, satellite and whole route only. Line in the type's colour when shared, else Tartan.
 - **Map in the feed card:** full card width, 140 pt, between the name and the distance; only runs with a shared route, no empty box. A tap opens the run.
+- **New targets** (under the bell): the target's name, "Set by Dana" or "Changed by Dana"; tap opens Targets.
 - **Maps of your runs** (from the bell, asked once): one sentence on what a map shows, Your coach (text, opens their page), Friends (a switch each, off), Done.
 - **A trainee's run:** the same screen, read-only: the map (title "Route", no place name) once the trainee was told, no menus on the pills, no Edit, Compare, kudos or badges.
 - **A friend's run:** only what they share; what isn't shared isn't mentioned.
@@ -119,7 +120,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 
 ### Progress, targets, achievements
 - **Consistency:** a square per day, darker for more distance. Month, 20 weeks (first shown) or Year. Tap a day for its date and distance, tap that row for the run. Below: weeks in a row, longest run, days run.
-- **Targets:** the main one is marked "Main" in Tartan; sections Date passed and Reached; `medal.png` is never tinted. Reached has one entry per time reached (name with its period, date), the latest 5, then "Show all"; ⋯ on a target waiting for its next period ("Back on Jan 1"), ✕ on a finished one. Swipe left: Edit (grey) + Delete (red, at the edge), only Delete on finished ones; a long swipe makes the red cover the row and asks on release. Suggestions in New target: + sets the target, the text fills the form.
+- **Targets:** the main one is marked "Main" in Tartan; sections Date passed and Reached; `medal.png` is never tinted. Reached has one entry per time reached (name with its period, date), the latest 5, then "Show all"; ⋯ on a target waiting for its next period ("Back on Jan 1"), ✕ on a finished one. Swipe left: Edit (grey) + Delete (red, at the edge), only Delete on finished ones; a long swipe makes the red cover the row and asks on release. Suggestions in New target: + sets the target, the text fills the form. A coach's target says "From Dana" before its progress (on the main card after the small title); tap: Make main · Remove, swipe: Remove only, no Edit.
 - **Badges:** white artwork tinted in one colour with the number drawn on it (always km; road and stopwatch have none). Three per row. A changing value is written under the badge, never on it.
 - **Badge page:** podium silver · gold · bronze on steps of 84 / 120 / 60 pt; streaks and totals have a progress card.
 - **Moment:** full screen, badge at half of the short side, one filled button, "Continue" as text.
@@ -139,7 +140,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Add a person:** own username and search by exact username, nothing else.
 - **Person page:** big initials, who they are to me, What Avi sees, their 3 latest runs as feed cards with "Show all runs", and Remove as coach / Remove friend in red at the end. The trainee page has the same top and end.
 - Each person has one place: a coach who is also a friend shows under Your coach, a trainee only under Trainees.
-- **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet; coach requests I sent at the bottom. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Runs.
+- **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet; coach requests I sent at the bottom. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Targets, Runs. **Targets** (only those this coach set), with the link Set target: progress, then one grey line ("Reached 3 times · 4 days left", "Reached on Dec 17 · Back on Dec 21", "Date passed"); tap: Edit · Remove. One the trainee removed says "Removed by Noa" and has a ✕. The form is New target with "Suggested for Noa".
 - A trainee's run is read-only except the reactions.
 - Removing someone: swipe left, red Remove, confirm.
 
