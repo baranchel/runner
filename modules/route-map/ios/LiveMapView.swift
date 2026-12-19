@@ -1,5 +1,5 @@
 // Apple Maps with a run's route on it: zoom, move, rotate. Never shows the user's own position.
-// It draws what it is told and reports taps; what the colours and markers mean is worked out in JS.
+// It draws what it is told and reports a finger held on the route; what the colours and markers mean is worked out in JS.
 // All places are shares of the world map (Web Mercator, as MapKit itself uses), flat: x, y, x, y …
 import ExpoModulesCore
 import MapKit
@@ -18,9 +18,13 @@ public final class LiveMapView: ExpoView, MKMapViewDelegate, UIGestureRecognizer
   var startColor: UIColor = .green
   var endColor: UIColor = .red
   var satellite = false { didSet { if satellite != oldValue { map.mapType = satellite ? .hybrid : .standard } } }
-  let onPick = EventDispatcher()
+  var hold = false { didSet { press.isEnabled = hold } }   // switched off under a finger = released
+  var holdSec = 0.2 { didSet { press.minimumPressDuration = holdSec } }
+  var finger = 24.0   // pt: how far beside the route still counts
+  let onHold = EventDispatcher()
 
   private let map = MKMapView()
+  private let press = UILongPressGestureRecognizer()
   private var whole: MKMapRect?
   private var strokes: [ObjectIdentifier: UIColor] = [:]   // the colour of each overlay; none = the white edge under them
   private var dot: Spot?
@@ -34,25 +38,66 @@ public final class LiveMapView: ExpoView, MKMapViewDelegate, UIGestureRecognizer
     map.overrideUserInterfaceStyle = .light   // the app is light only
     map.isPitchEnabled = false
     addSubview(map)
-    // Apple's double tap zooms: a single tap waits until it is sure there is no second one.
-    let twice = UITapGestureRecognizer(target: nil, action: nil)
-    twice.numberOfTapsRequired = 2
-    twice.delegate = self
-    let once = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
-    once.delegate = self
-    once.require(toFail: twice)
-    map.addGestureRecognizer(twice)
-    map.addGestureRecognizer(once)
+    press.addTarget(self, action: #selector(held(_:)))
+    press.minimumPressDuration = holdSec
+    press.isEnabled = false
+    press.delegate = self
+    map.addGestureRecognizer(press)
   }
 
   public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                 shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
-  @objc private func tapped(_ tap: UITapGestureRecognizer) {
-    let p = tap.location(in: map), world = MKMapSize.world
+  /// Holding beside the route does nothing: the map then moves as always.
+  public override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+    guard gesture === press else { return super.gestureRecognizerShouldBegin(gesture) }
+    return onRoute(press.location(in: map))
+  }
+
+  @objc private func held(_ press: UILongPressGestureRecognizer) {
+    switch press.state {
+    case .began:
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      freeze(true)
+      tell("grab")
+    case .changed:
+      tell("move")
+    case .ended, .cancelled, .failed:
+      freeze(false)
+      onHold(["phase": "release", "x": 0, "y": 0, "tol": 0])
+    default: break
+    }
+  }
+
+  /// The map stands still under the finger. Switching scrolling off also ends a drag that has just begun.
+  private func freeze(_ on: Bool) {
+    map.isScrollEnabled = !on
+    map.isZoomEnabled = !on
+    map.isRotateEnabled = !on
+  }
+
+  private func tell(_ phase: String) {
+    let (at, tol) = place(press.location(in: map)), world = MKMapSize.world
+    onHold(["phase": phase, "x": at.x / world.width, "y": at.y / world.height, "tol": tol / world.width])
+  }
+
+  /// A place on screen and a finger's width there, in map points.
+  private func place(_ p: CGPoint) -> (MKMapPoint, Double) {
     let at = MKMapPoint(map.convert(p, toCoordinateFrom: map))
-    let edge = MKMapPoint(map.convert(CGPoint(x: p.x + 24, y: p.y), toCoordinateFrom: map))   // a finger is about 24 pt wide
-    onPick(["x": at.x / world.width, "y": at.y / world.height, "tol": hypot(edge.x - at.x, edge.y - at.y) / world.width])
+    let edge = MKMapPoint(map.convert(CGPoint(x: p.x + finger, y: p.y), toCoordinateFrom: map))
+    return (at, hypot(edge.x - at.x, edge.y - at.y))
+  }
+
+  private func onRoute(_ p: CGPoint) -> Bool {
+    let (at, tol) = place(p), pts = mapPoints(points)
+    guard pts.count > 1 else { return false }
+    for i in 1..<pts.count {
+      let a = pts[i - 1], dx = pts[i].x - a.x, dy = pts[i].y - a.y, len = dx * dx + dy * dy
+      let along: Double = (at.x - a.x) * dx + (at.y - a.y) * dy
+      let u: Double = len > 0 ? min(1, max(0, along / len)) : 0
+      if hypot(at.x - a.x - u * dx, at.y - a.y - u * dy) <= tol { return true }
+    }
+    return false
   }
 
   public override func layoutSubviews() {
@@ -130,7 +175,7 @@ public final class LiveMapView: ExpoView, MKMapViewDelegate, UIGestureRecognizer
     return s
   }
 
-  /// The dot of a tap or the replay. Empty = none. A function, not a prop: it moves 60 times a second.
+  /// The dot of a held finger or the replay. Empty = none. A function, not a prop: it moves 60 times a second.
   func moveDot(_ at: [Double]) {
     guard let p = mapPoints(at).first else {
       if let dot { map.removeAnnotation(dot) }

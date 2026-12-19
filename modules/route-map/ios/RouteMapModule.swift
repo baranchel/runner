@@ -66,7 +66,7 @@ public class RouteMapModule: Module {
     }
 
     View(LiveMapView.self) {
-      Events("onPick")
+      Events("onHold")
       Prop("points") { (view: LiveMapView, points: [Double]) in view.points = points }
       Prop("pieces") { (view: LiveMapView, pieces: [[Double]]) in view.pieces = pieces }
       Prop("colors") { (view: LiveMapView, colors: [UIColor]) in view.colors = colors }

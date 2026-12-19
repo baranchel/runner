@@ -120,14 +120,52 @@ export function passes(t: Track, x: number, y: number, tol: number): { sec: numb
   return out
 }
 
-/** The moment a tap shows, or null (not on the route). A tap where the dot already is shows the next pass. */
-export function tapped(t: Track, x: number, y: number, tol: number, shown: number | null): number | null {
+/** The moment a hold starts at, or null (not on the route). `shown` = where the dot was last: holding there again gives the next pass. */
+export function grabbed(t: Track, x: number, y: number, tol: number, shown: number | null): number | null {
   const all = passes(t, x, y, tol)
   if (!all.length) return null
   if (shown == null) return all[0].sec
   const dot = atSec(t, shown)
   if (Math.hypot(dot.x - x, dot.y - y) > tol) return all[0].sec
   return all[(all.findIndex(p => shown >= p.from && shown <= p.to) + 1) % all.length].sec   // a finger never hits the same spot twice
+}
+
+/** A finger on the route: the moment it is at, which way it was going (1 = with the run), where it was, and how far it has gone against `dir` since. */
+export interface Held { sec: number; dir: 1 | -1; x: number; y: number; against?: number }
+/** The finger slid to x, y. Only parts of the run close by along the route count, so the dot never jumps to another lap. */
+export function follow(t: Track, h: Held, x: number, y: number, tol: number): Held {
+  const from = atSec(t, h.sec), here = Math.hypot(x - from.x, y - from.y)
+  let i = 0, hi = t.length   // first point after the dot
+  while (i < hi) { const m = (i + hi) >> 1; if (t[m].sec > h.sec) hi = m; else i = m + 1 }
+  /** The best place going one way, the dot itself included. off = how far from the finger; every step along the route costs `far` of its length. */
+  const look = (dir: 1 | -1, reach: number, far: number) => {
+    let best = { sec: h.sec, off: here, cost: here }, a: Spot = from, gone = 0
+    for (let n = dir === 1 ? i : i - 1; n >= 0 && n < t.length && gone < reach; n += dir) {
+      const b = t[n], dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy, long = Math.sqrt(len)
+      const u = len ? Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / len)) : 0
+      const off = Math.hypot(x - a.x - u * dx, y - a.y - u * dy), cost = off + far * (gone + u * long)
+      if (cost < best.cost) best = { sec: mix(a.sec, b.sec, u), off, cost }
+      gone += long; a = b
+    }
+    return best
+  }
+  const reach = 3 * tol + 2 * Math.hypot(x - h.x, y - h.y), other = h.dir === 1 ? -1 : 1
+  let to = look(h.dir, reach, 0.1)
+  const back = look(other, reach, 0.1)
+  if (back.cost < to.cost) {
+    // Before turning round: the route itself may turn here, and then the finger is just as close to it further on.
+    const on = look(h.dir, 2 * tol, 0)
+    to = on.off <= back.off + 0.1 * tol ? on : back
+  }
+  let { sec } = to
+  if (to.off > 2 * tol) {   // left behind, for example at a side street the finger went past: on to the pass closest in time
+    const near = passes(t, x, y, tol).sort((a, b) => Math.abs(a.sec - h.sec) - Math.abs(b.sec - h.sec))[0]
+    if (near) sec = near.sec
+  }
+  // A finger is never quite still: only a real way back counts as turning round
+  const p = atSec(t, sec), moved = Math.hypot(p.x - from.x, p.y - from.y), gone = h.against ?? 0
+  const against = (sec - h.sec) * h.dir < 0 ? gone + moved : Math.max(0, gone - moved)
+  return against > tol / 2 ? { sec, dir: other, x, y, against: 0 } : { sec, dir: h.dir, x, y, against }
 }
 
 /** Heart rate at a moment, from the saved chart line (80 slices of the run). */

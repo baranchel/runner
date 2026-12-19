@@ -6,11 +6,11 @@ import { Stack, useRouter } from 'expo-router'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon, type IconName } from '../components/Icon'
-import { LiveMap, type LiveMapRef, type Piece } from '../components/LiveMap'
+import { LiveMap, type LiveMapRef, type Phase, type Piece } from '../components/LiveMap'
 import { nextSpeed, readOptions, saveOptions, type MapOptions } from '../routes/mapOptions'
 import { FINE, simplify, type Pt } from '../routes/route'
 import type { Timed } from '../routes/timed'
-import { atSec, endOf, hrAt, markers, paceAt, paceShades, slice, tapped, toTrack } from '../routes/track'
+import { atSec, endOf, follow, grabbed, hrAt, markers, paceAt, paceShades, slice, toTrack, type Held } from '../routes/track'
 import { useUnits } from '../store/useProfileStore'
 import type { Run } from '../types'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
@@ -50,7 +50,7 @@ export function MapScreen({ run, color, title, line, timed, simple = false }: {
   const mile = dist === 'mi' && !!run?.splitsMi?.length
   const marks = useMemo(() => (track && options.marks ? markers(track, mile ? miToKm(1) : 1).map((m): Pt => [m.x, m.y]) : NONE), [track, options.marks, mile])
 
-  // The dot and the box: one moment of the run, from a tap or the replay
+  // The dot and the box: one moment of the run, from a held finger or the replay
   const [shown, setShown] = useState<number | null>(null)
   const [playing, setPlaying] = useState(false)
   const show = useCallback((sec: number | null) => {
@@ -62,17 +62,22 @@ export function MapScreen({ run, color, title, line, timed, simple = false }: {
     return [fmtDistance(p.km, dist), fmtMMSS(sec), fmtPace(paceAt(track!, p.km), dist), ...(hr ? [`${hr} bpm`] : [])]
   }
 
-  const tap = useRef((_x: number, _y: number, _tol: number) => {})
-  tap.current = (x, y, tol) => {
-    if (!track || !options.tap || playing) return   // the replay uses the same dot and box
-    const sec = tapped(track, x, y, tol, shown)
-    show(sec)
-    if (sec != null) AccessibilityInfo.announceForAccessibility(words(sec).join(', '))
+  const held = useRef<Held | null>(null)
+  const lastSec = useRef<number | null>(null)   // holding the same spot again shows the next pass
+  const hold = useRef((_phase: Phase, _x: number, _y: number, _tol: number) => {})
+  hold.current = (phase, x, y, tol) => {
+    if (phase === 'release') held.current = null
+    if (!track || playing) return   // the replay uses the same dot and box
+    if (phase === 'grab') {
+      const sec = grabbed(track, x, y, tol, lastSec.current)
+      held.current = sec == null ? null : { sec, dir: 1, x, y }
+      if (sec != null) AccessibilityInfo.announceForAccessibility(words(sec).join(', '))
+    } else if (held.current) held.current = follow(track, held.current, x, y, tol)
+    if (held.current) lastSec.current = held.current.sec
+    show(held.current?.sec ?? null)
   }
-  const onPick = useCallback((x: number, y: number, tol: number) => tap.current(x, y, tol), [])   // stable: the map is a memo
+  const onHold = useCallback((phase: Phase, x: number, y: number, tol: number) => hold.current(phase, x, y, tol), [])   // stable: the map is a memo
 
-  const keepDot = useRef(options.tap)
-  keepDot.current = options.tap
   const speed = useRef(options.speed)   // read on every frame: a new speed goes on from where the dot is
   speed.current = options.speed
   useEffect(() => {
@@ -87,13 +92,12 @@ export function MapScreen({ run, color, title, line, timed, simple = false }: {
       if (now - text > 100) { text = now; setShown(sec) }   // the numbers are readable at 10 a second
       if (done < 1) { frame = requestAnimationFrame(step); return }
       setPlaying(false)
-      show(keepDot.current ? end : null)
+      show(null)   // nothing would hide it any more
     }
     map.current?.fit()
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
   }, [playing, track, show])
-  useEffect(() => { if (!options.tap && !playing) show(null) }, [options.tap])   // switched off: an open box goes; the replay ends by itself
   const replay = () => { show(null); setPlaying(!playing) }
 
   const unit = mile ? 'mile' : 'km'
@@ -101,7 +105,8 @@ export function MapScreen({ run, color, title, line, timed, simple = false }: {
     <View style={s.screen}>
       <Bar title={title} simple={simple} options={options} change={change} ready={!!track} fastest={!!best} mile={mile} />
 
-      {route && <LiveMap ref={map} route={route} pieces={pieces} marks={marks} satellite={options.satellite} onPick={onPick} />}
+      {route && <LiveMap ref={map} route={route} pieces={pieces} marks={marks} satellite={options.satellite}
+        hold={options.hold && !!track && !playing} onHold={onHold} />}
 
       <View style={[s.left, { bottom: bottom + 16 }]} pointerEvents="none">
         {track && shown != null && (
@@ -150,7 +155,7 @@ const Bar = memo(function Bar({ title, simple, options, change, ready, fastest, 
           </Stack.Toolbar.Menu>
           <Stack.Toolbar.Menu inline title="Show">
             <Stack.Toolbar.MenuAction isOn={options.marks} disabled={!ready} onPress={() => change({ marks: !options.marks })}>{mile ? 'Mile markers' : 'Km markers'}</Stack.Toolbar.MenuAction>
-            <Stack.Toolbar.MenuAction isOn={options.tap} disabled={!ready} onPress={() => change({ tap: !options.tap })}>Tap for details</Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction isOn={options.hold} disabled={!ready} onPress={() => change({ hold: !options.hold })}>Hold for details</Stack.Toolbar.MenuAction>
           </Stack.Toolbar.Menu>
         </Stack.Toolbar.Menu>
       </Stack.Toolbar>}
