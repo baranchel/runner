@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
-import { approveRequest, removeFriend, sendRequest } from '../../src/api/friends'
+import { approveRequest, sendRequest } from '../../src/api/friends'
 import { PersonRow } from '../../src/components/Person'
-import { DEFAULT_SHARES, removeFriendText, SHARE_LABEL, SHARES, toggleShare, type Share } from '../../src/friends/friends'
+import { DEFAULT_SHARES, SHARE_LABEL, SHARES, toggleShare, type Share } from '../../src/friends/friends'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { Group, Section } from '../../src/components/ui'
 import { buttons, font, palette, shape } from '../../src/utils/tokens'
@@ -51,19 +51,10 @@ export default function FriendSharing() {
     setBusy(false)
     if (!res) return failed()
     refresh()
-    if (res.data === 'received') Alert.alert(`${first} already asked you`, 'Their request is waiting on the Friends screen.')
+    if (res.data === 'received') Alert.alert(`${first} already asked you`, 'Their request is under the bell, on the People tab.')
     else if (res.data === false) Alert.alert('Request not there any more', `${first} cancelled it.`)
     leave()
   }
-
-  const remove = () => Alert.alert(`Remove ${name}?`, removeFriendText({ person: { id, name, username }, coachesMe: !!friend?.coachesMe, coachedByMe: !!friend?.coachedByMe }), [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: async () => {
-      if (!(await removeFriend(id))) return failed()
-      refresh()
-      leave()
-    } },
-  ])
 
   return (
     <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
@@ -94,9 +85,6 @@ export default function FriendSharing() {
             <Text style={buttons.primaryText}>{mode === 'send' ? 'Send request' : mode === 'approve' ? 'Approve' : 'Save'}</Text>
           </TouchableOpacity>
         )}
-        {(mode === 'edit' || mode === 'choose' || mode === 'coach') && (
-          <TouchableOpacity onPress={remove} activeOpacity={0.7} style={s.remove}><Text style={s.removeText}>Remove friend</Text></TouchableOpacity>
-        )}
     </ScrollView>
   )
 }
@@ -106,6 +94,4 @@ const s = StyleSheet.create({
   content:  { ...shape.content, paddingTop: 12 },
   row:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16, minHeight: 52 },
   cta:      { paddingVertical: 15 },
-  remove:     { alignItems: 'center', paddingVertical: 14 },
-  removeText: { ...font.link, color: palette.danger },
 })

@@ -1,18 +1,17 @@
 // RA-49: one trainee for their coach: last 30 days, this week, 8 weeks, their runs. Memory only (useCoachStore).
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
-import { removeCoaching } from '../../src/api/coach'
-import { isNewRun, monthYear, newestAt, removeTraineeText, summary } from '../../src/coach/coach'
-import { PersonRow } from '../../src/components/Person'
+import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
+import { PersonTop, RemoveButton } from '../../src/components/Person'
 import { RunCard } from '../../src/components/RunCard'
 import { Gone, RunSourceProvider, useTraineeSource } from '../../src/run/RunSource'
-import { useAuthStore } from '../../src/store/useAuthStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDistance, fmtPace } from '../../src/utils/format'
 import { Chevron, Section } from '../../src/components/ui'
+import { askRemoveFriend, askRemoveTrainee } from '../../src/friends/endLinks'
 import { linkMode } from '../../src/friends/friends'
 import { font, palette, shape } from '../../src/utils/tokens'
 
@@ -23,7 +22,6 @@ export default function TraineePage() {
   const router = useRouter()
   const navigation = useNavigation()
   const units = useUnits()
-  const me = useAuthStore(s => s.session?.user.id)
   const gone = useCoachStore(s => s.trainees[tid] === 'gone')
   const since = useCoachStore(s => s.home?.trainees.find(t => t.id === tid)?.since)
   const friend = useFriendsStore(s => s.home?.friends.find(l => l.person.id === tid))
@@ -42,16 +40,10 @@ export default function TraineePage() {
   }, [source, tid])
 
   const pull = async () => { setRefreshing(true); await load(); setRefreshing(false) }
-  const remove = () => Alert.alert(`Remove ${name}?`, removeTraineeText(first, !!friend), [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: async () => {
-      if (!me || !(await removeCoaching(me, tid))) return Alert.alert("Couldn't save", 'Check your connection and try again.')
-      useCoachStore.getState().loadHome()
-      useFriendsStore.getState().refresh()  // still a friend: back in that list
-      if (navigation.isFocused()) router.back()
-      useCoachStore.getState().drop(tid)
-    } },
-  ])
+  const remove = () => askRemoveTrainee({ id: tid, name, username: username || null }, !!friend, { done: () => {
+    if (navigation.isFocused()) router.back()
+    useCoachStore.getState().drop(tid)
+  } })
 
   const sum = useMemo(() => source && summary(source.runs, new Date(), units.weekStart, source.starts), [source, units.weekStart])
 
@@ -61,7 +53,7 @@ export default function TraineePage() {
 
   const header = (
     <View style={s.head}>
-      <PersonRow name={name} sub={[username ? `@${username}` : null, since ? `your trainee since ${monthYear(since)}` : null].filter(Boolean).join(' · ')} />
+      <PersonTop name={name} username={username} role={[since ? `Your trainee since ${monthYear(since)}` : 'Your trainee', friend && 'Your friend'].filter(Boolean).join(' · ')} />
       {friend && (
         <TouchableOpacity style={s.friend} activeOpacity={0.7} accessibilityRole="button"
           onPress={() => router.push({ pathname: '/friends/[id]', params: { id: tid, mode: linkMode(friend), name, username } })}>
@@ -118,7 +110,10 @@ export default function TraineePage() {
             renderItem={({ item }) => <RunCard run={item} unit={units.dist} isNew={isNewRun(item, before)} />}
             ListEmptyComponent={<Text style={font.caption}>No runs from {first} yet.</Text>}
             ListFooterComponent={
-              <TouchableOpacity onPress={remove} activeOpacity={0.7} style={s.remove}><Text style={s.removeText}>Remove trainee</Text></TouchableOpacity>
+              <View style={s.foot}>
+                <RemoveButton label="Remove trainee" onPress={remove} />
+                {friend && <RemoveButton label="Remove friend" onPress={() => askRemoveFriend(friend)} />}
+              </View>
             }
           />
         </RunSourceProvider>
@@ -143,6 +138,5 @@ const s = StyleSheet.create({
   bars:     { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: BAR_H, marginTop: 4 },
   barCol:   { flex: 1, height: BAR_H, justifyContent: 'flex-end' },
   bar:      { backgroundColor: palette.runningPale, borderRadius: 4 },
-  remove:     { alignItems: 'center', paddingVertical: 20 },
-  removeText: { ...font.link, color: palette.danger },
+  foot:     { marginTop: 12, gap: 4 },
 })

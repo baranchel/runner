@@ -4,9 +4,9 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacit
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { friendRun } from '../../../src/api/friends'
 import { HrRangeBarsChart } from '../../../src/components/Chart'
-import { KudosButton } from '../../../src/components/FriendsFeed'
 import { MapPlaceholder } from '../../../src/components/MapPlaceholder'
 import { PersonRow } from '../../../src/components/Person'
+import { Reactions } from '../../../src/components/Reactions'
 import { SegmentsTable } from '../../../src/components/SegmentsTable'
 import { SplitsTable } from '../../../src/components/SplitsTable'
 import { asRun, withKudos, type FriendRun } from '../../../src/friends/friends'
@@ -96,7 +96,7 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
           <View key={k} style={s.stat}><Text style={s.statLabel}>{k}</Text><Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{v}</Text></View>
         ))}
       </View>
-      <KudosButton item={run} onPress={onKudos} />
+      <Reactions item={run} onKudos={onKudos} />
       {run.shoe && <Text style={s.text}>Shoe: {run.shoe.brand} {run.shoe.model}{run.shoe.name ? ` (${run.shoe.name})` : ''}</Text>}
       {run.notes ? <Section title="Notes"><Text style={s.text}>{run.notes}</Text></Section> : null}
       {(run.splits?.length || run.splitsMi?.length) ? <Section title="Splits"><SplitsTable run={r} unit={dist} hideHr={!hasHr} /></Section> : null}
