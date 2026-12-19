@@ -1,6 +1,6 @@
 // Run: node src/friends/friends.check.ts
 import {
-  asRun, byDay, cleanUsername, dayTitle, DEFAULT_SHARES, inFeed, initials, justFriends, kudosByRun, linkMode, mergeFeed, names, removeFriendText, sharedSummary, sharesText, toChoose, toggleShare,
+  asRun, byDay, cleanUsername, dayTitle, DEFAULT_SHARES, inFeed, initials, justFriends, kudosByRun, linkMode, mapLinks, mergeFeed, names, removeFriendText, sharedSummary, sharesText, toChoose, toggleShare,
   validUsername, waiting, willSee, withKudos, type FeedItem, type Link, type Person,
 } from './friends.ts'
 
@@ -16,10 +16,11 @@ eq(['ab', 'abc', 'a_1', 'a'.repeat(20), 'a'.repeat(21), 'Abc', 'a b', 'דנה', 
   [false, true, true, true, false, false, false, false, false], 'valid usernames')
 
 // sharing
-eq(toggleShare(DEFAULT_SHARES, 'map'), [], 'off')
-eq(toggleShare(['shoe', 'map'], 'splits'), ['map', 'splits', 'shoe'], 'on, in fixed order')
+eq(DEFAULT_SHARES, [], 'nothing extra until it is switched on')
+eq(toggleShare(['route'], 'route'), [], 'off')
+eq(toggleShare(['shoe', 'route'], 'splits'), ['route', 'splits', 'shoe'], 'on, in fixed order')
 eq(sharesText([]), 'date, distance, time, pace', 'basics are always shared')
-eq(sharesText(['splits', 'map']), 'date, distance, time, pace, map, splits', 'what a request offers')
+eq(sharesText(['splits', 'route']), 'date, distance, time, pace, map, splits', 'what a request offers')
 
 // names
 const p = (id: string, name: string): Person => ({ id, username: id, name })
@@ -33,12 +34,12 @@ eq([initials('Dana Katz'), initials('bar'), initials('Mary Ann Smith'), initials
 
 // one place per person
 const l = (person: Person, shares: Link['shares'], coachesMe = false, coachedByMe = false): Link => ({ person, shares, coachesMe, coachedByMe })
-const links = [l(a, ['map']), l(b, null, true), l(c, [], false, true), l(d, null)]  // friend, my coach, my trainee, stopped coaching me
+const links = [l(a, ['route']), l(b, null, true), l(c, [], false, true), l(d, null)]  // friend, my coach, my trainee, stopped coaching me
 const ids = (x: Link[]) => x.map(y => y.person.id)
 eq(ids(inFeed(links)), ['a', 'b', 'd'], 'feed: everyone but my trainee')
 eq(ids(justFriends(links, [b])), ['a', 'd'], 'friends list: no coach, no trainee')
 eq(ids(justFriends(links, [])), ['a', 'b', 'd'], 'the coach list did not load: the coach is still somewhere')
-eq([l(a, ['map']), l(a, null, false, true), l(a, null)].map(willSee),
+eq([l(a, ['route']), l(a, null, false, true), l(a, null)].map(willSee),
   ['You will see: date, distance, time, pace, map.', 'You already see all their runs as their coach.', 'Dana chooses what you see after you approve.'], 'request text')
 eq(ids(toChoose(links)), ['d'], 'only the former coach waits for my choice')
 eq(ids(toChoose([l(a, null, false, true), l(b, null, true, true)])), ['a'], 'I still coach them, they stopped coaching me')
@@ -66,10 +67,14 @@ eq(new Set(days.map(x => x.key)).size, 3, 'a day that comes twice has its own ke
 // bell
 const kudo = (person: Person, runId: string) => ({ person, runId, createdAt: '2026-12-19T06:00:00Z' })
 eq(kudosByRun([kudo(a, 'r2'), kudo(b, 'r1'), kudo(c, 'r2')]).map(x => [x.runId, names(x.people)]), [['r2', 'Dana Katz and Noa R'], ['r1', 'Yoni Levi']], 'one row per run')
-const home = { friends: [l(a, ['map'])], received: [], sent: [l(d, [])], kudos: [] }
+const home = { friends: [l(a, ['route'])], received: [], sent: [l(d, [])], kudos: [] }
 eq([waiting(null, 0), waiting(null, 1), waiting(home, 0), waiting({ ...home, received: [l(b, [])] }, 0), waiting({ ...home, kudos: [kudo(a, 'r')] }, 0), waiting({ ...home, friends: links }, 0)],
   [false, true, false, true, true, true], 'what lights the bell; a sent request does not')
-eq([sharedSummary([]), sharedSummary(['map', 'hr'])], ['Basics only', 'Basics + 2 more'], 'sharing in short')
+// maps
+const askHome = { friends: [l(a, ['hr']), l(b, null, true), l(c, ['route'], false, true), l(d, null)], received: [], sent: [l(p('e', 'Eli'), []), l(p('f', 'Fay'), null)], kudos: [] }
+eq(mapLinks(askHome).map(x => [x.link.person.id, x.waiting]), [['a', false], ['c', false], ['e', true]], 'no coach, nobody without a choice; my own requests too')
+eq([waiting({ ...home, askMaps: true }, 0), waiting({ ...home, askMaps: false }, 0)], [true, false], 'the maps question lights the bell')
+eq([sharedSummary([]), sharedSummary(['route', 'hr'])], ['Basics only', 'Basics + 2 more'], 'sharing in short')
 
 // nothing extra shared → a run without extras
 const bare = asRun({ ...item('a', '1') })

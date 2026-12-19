@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { coachHome, traineeData } from '../api/coach'
 import { setKudos } from '../api/friends'
 import { fromServer, weekFrom, withTraineeKudos, type CoachHome, type TraineeSet } from '../coach/coach'
+import { askRoutesAgain, dropRoutes } from '../coach/traineeRoutes'
 import { getMeta, setMeta } from '../db/queries'
 import { unitsNow } from './useProfileStore'
 
@@ -55,7 +56,8 @@ export const useCoachStore = create<State>((set, get) => ({
       const keep = next !== 'gone' && taps !== kudosTaps && now && now !== 'gone'
       return { trainees: { ...s.trainees, [id]: keep ? { ...next, kudos: now.kudos } : next } }
     })
-    if (!res.data) get().loadHome()
+    if (res.data) askRoutesAgain(id)
+    else { dropRoutes(id); get().loadHome() }
     return true
   },
 
@@ -89,7 +91,7 @@ export const useCoachStore = create<State>((set, get) => ({
     return ok
   },
 
-  drop: id => set(s => { const { [id]: _, ...rest } = s.trainees; return { trainees: rest } }),
+  drop: id => { dropRoutes(id); set(s => { const { [id]: _, ...rest } = s.trainees; return { trainees: rest } }) },
 
-  reset: () => { epoch++; set(EMPTY) },
+  reset: () => { epoch++; dropRoutes(); set(EMPTY) },
 }))

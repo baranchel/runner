@@ -90,9 +90,9 @@ eq(src('./queries.ts').match(/FROM runs (?!WHERE)/g), null, 'every read of runs 
 // RA-23: targets sync, and a logout leaves none behind
 eq(src('./sync.ts').includes("'targets'"), true, 'targets are pulled')
 eq(src('./queries.ts').includes('DELETE FROM targets;'), true, 'logout clears the targets')
-// Routes show where someone lives: only on this phone, gone after a logout
+// Routes show where someone lives: never in the outbox or the sync, gone after a logout
 eq(src('./queries.ts').includes('DELETE FROM routes;') && src('./queries.ts').includes('clearPictures()'), true, 'logout clears routes and map pictures')
-eq([src('./sync.ts'), src('../api/sync.ts')].some(x => /route/i.test(x)), false, 'routes are never synced')
+eq([src('./sync.ts'), src('../api/sync.ts')].some(x => /route/i.test(x)), false, 'routes never go through the sync or the outbox')
 eq(src('./queries.ts').includes("'celebrated_on'"), true, 'celebrated_on is a synced column')
 eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert ignores existing rows')
 

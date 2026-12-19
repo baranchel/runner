@@ -28,6 +28,7 @@ export interface TraineeData {
   shoes: TraineeShoe[]
   zoneStarts: Starts | null
   kudos?: Record<string, RunKudos>          // by run id; only runs that have some
+  maps?: boolean                            // they were told that I see maps; missing from an older server
 }
 
 /** One trainee's runs and what the run screen needs to show them. Memory only, never the run store. */
@@ -35,6 +36,7 @@ export interface TraineeSet {
   runs: Run[]; types: RunType[]; typeMap: Record<string, RunType>; shoes: TraineeShoe[]; starts: Starts
   eff: Record<string, SubType | null>  // saved ?? detected sub-types, worked out once per load
   kudos: Record<string, RunKudos>
+  maps: boolean
 }
 
 export function fromServer(d: TraineeData, today: Date): TraineeSet {
@@ -42,6 +44,7 @@ export function fromServer(d: TraineeData, today: Date): TraineeSet {
   const types: RunType[] = d.types.map(t => ({ ...t, defaultShoeId: null }))
   return {
     runs, types, typeMap: Object.fromEntries(types.map(t => [t.id, t])), shoes: d.shoes, eff: effectiveAll(runs, fartlekIds(types)), kudos: d.kudos ?? {},  // none from a server without the people-links migration
+    maps: d.maps ?? false,
     // a trainee whose phone never saved zone starts: the default method on their runs' HRmax
     starts: d.zoneStarts ?? zoneStarts(null, effectiveHrMax(null, runs, today)),
   }

@@ -1,5 +1,5 @@
 // The GPS route of a run: simplified points and how they sit on a map picture. Pure.
-// Check: node src/routes/route.check.ts. Routes live on this phone only: they can show where the user lives.
+// Check: node src/routes/route.check.ts. They can show where the user lives: see architecture.md → Routes for who gets them.
 
 /** Web Mercator (what Apple Maps draws in), as whole units of 1 / WORLD of the map's width: about 0.6 m. */
 export type Pt = [x: number, y: number]
@@ -38,6 +38,11 @@ function bounds(pts: readonly Pt[]) {
 
 /** Douglas-Peucker with a stack: drops points closer than `tol` to the line between their neighbours. */
 export function simplify(pts: readonly Pt[], tol: number): Pt[] {
+  const keep = simplifyAt(pts, tol)
+  return pts.filter((_, i) => keep.has(i))
+}
+/** The same, as the places of the points to keep. */
+export function simplifyAt(pts: readonly Pt[], tol: number): Set<number> {
   const keep = new Set([0, pts.length - 1]), stack: [number, number][] = [[0, pts.length - 1]]
   while (stack.length) {
     const [a, b] = stack.pop()!
@@ -45,7 +50,7 @@ export function simplify(pts: readonly Pt[], tol: number): Pt[] {
     for (let i = a + 1; i < b; i++) { const d = distance(pts[i], pts[a], pts[b]); if (d > far) { far = d; at = i } }
     if (at > 0) { keep.add(at); stack.push([a, at], [at, b]) }
   }
-  return pts.filter((_, i) => keep.has(i))
+  return keep
 }
 
 /** Point to segment. */

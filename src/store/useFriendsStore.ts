@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { FEED_PAGE, friendFeed, friendsHome, kudosSeen, setKudos, setShares } from '../api/friends'
 import { feedKey, mergeFeed, withKudos, type FeedItem, type Home, type Share } from '../friends/friends'
+import { uploadRoutes } from '../routes/uploadRoutes'
 
 type State = {
   home: Home | null          // null = not loaded yet
@@ -74,6 +75,7 @@ export const useFriendsStore = create<State>((set, get) => ({
     const ok = (await turn)?.data === true
     if (e !== epoch) return ok
     if (!ok && before) show(before.shares)
+    if (ok && shares.includes('route')) uploadRoutes()
     await get().loadHome()
     return ok
   },

@@ -3,6 +3,7 @@ import { Alert } from 'react-native'
 import { removeCoaching } from '../api/coach'
 import { removeFriend } from '../api/friends'
 import { removeTraineeText } from '../coach/coach'
+import { forgetPictures } from '../routes/picture'
 import { useAuthStore } from '../store/useAuthStore'
 import { useCoachStore } from '../store/useCoachStore'
 import { useFriendsStore } from '../store/useFriendsStore'
@@ -28,6 +29,7 @@ async function end(id: string, call: () => Promise<{ data: null } | null>): Prom
   const res = await call()
   busy.delete(id)
   if (!res) { Alert.alert("Couldn't save", 'Check your connection and try again.'); return false }
+  forgetPictures(id)
   reloadPeople()
   return true
 }

@@ -1,9 +1,10 @@
-// Apple Health → routes of runs that have none yet: new runs, and once all the older ones. Never uploaded.
+// Apple Health → routes of runs that have none yet: new runs, and once all the older ones. Sending them to friends and coaches: uploadRoutes.ts.
 import { rowToRun } from '../db/merge'
 import { loadRuns, routeState } from '../db/queries'
 import { hk } from '../healthkit/native'
 import { pausedIn, pauses } from '../healthkit/mapWorkout'
-import { accurate, FINE, project, toRoute, type Pt } from './route'
+import { accurate, FINE, project, toRoute } from './route'
+import type { Timed } from './timed'
 import type { Fix } from './track'
 import { saveRoute } from './useRoute'
 
@@ -22,10 +23,13 @@ async function fetchRoute(m: Health, uuid: string) {
   return w ? toRoute(await w.getWorkoutRoutes()) : undefined
 }
 
-/** One run for the live map: a sharper line, and the time at every point. Not stored; null = keep the saved line. */
-export async function fineRoute(uuid: string): Promise<{ line: Pt[]; fixes: Fix[]; sec: number } | null> {
+/** One run for the live map: a sharper line, and the time at every point. Not stored; keep the saved line when there is none.
+ *  null = this workout has no route here; undefined = not readable now (locked phone, no Health). */
+export async function fineRoute(uuid: string): Promise<Timed | null | undefined> {
   try {
-    const m = await hk(), w = m && await workout(m, uuid)
+    const m = await hk()
+    if (!m) return undefined
+    const w = await workout(m, uuid)
     if (!w) return null
     const parts = await w.getWorkoutRoutes(), line = toRoute(parts, FINE)
     if (!line) return null
@@ -37,7 +41,7 @@ export async function fineRoute(uuid: string): Promise<{ line: Pt[]; fixes: Fix[
       return { x, y, sec: active(t), gap: i > 0 && pausedIn(paused, all[i - 1].date.getTime(), t) > 0 }
     })
     return { line, fixes, sec: active(end) }
-  } catch { return null }
+  } catch { return undefined }
 }
 
 let reading = false
