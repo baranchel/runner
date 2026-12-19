@@ -16,9 +16,10 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ### START HERE: where the last session stopped (2026-12-19)
 
-- **Newest (2026-12-19):** the map on the run screen and the live map are merged and tested by Bar (below). Next: RA-63, hold a finger on the route.
+- **Newest (2026-12-19), `feature/map-replay`:** spec `docs/superpowers/specs/2026-12-19-map-replay-design.md` (approved). Two steps, because Bar had 3 EAS builds left for December: **step 1** = replay speed (RA-60), JS only, by `eas update` on 1.4.0; **step 2** = hold and slide (RA-63) and share as a video (RA-61), Swift, waits for one shared build 1.5.0 before the end of December, with any other native work (RA-62 picture of a run, if it needs native code; Bar describes it later). No Swift change and no new `version` until then: updates would stop reaching 1.4.0. Give the video and the gesture their sizes, texts and timings from JS, so that fixes don't need a build.
+- **Before that (2026-12-19):** the map on the run screen and the live map are merged (PR 49) and tested by Bar (below).
 - **Before that (2026-12-18, JS only, published):** sub-type names have no pace, and the same workout entered in different ways is one entry. Equal blocks back to back are joined unless their paces differ: 4 × 400 m at 5:00 + 4 at 4:40 = two rows, its own entry in Filters and Recent; Compare on the run screen lists it right after the same sub-type (`architecture.md` → Run sub-types). Pace fields are back in the Builder only. The Target pace table shows only Watch plan targets. Presets in the editor: a switch Intervals / Fartlek / Race / Hills, open on the run type's own group (none selected for Long / Tempo / Easy). Phone check: presets per type and the switch; past interval runs show no pace; two blocks with two paces; Recent opens them with empty paces; Filters; Compare.
-- **Branch:** `feature/live-map` is merged to `main`. Cut the next branch from `main` and run `npm install`.
+- **Branch:** `feature/live-map` is merged to `main` (PR 49). Cut the next branch from `main` and run `npm install`.
 - **On the phone:** build **1.4.0** (preview, 2026-12-19). `eas update` now reaches only 1.4.0: friends' phones with 1.3.0 need the new build first.
 - **Earlier work, 2026-12-18 (all JS, published):**
   - Tables (Splits, Structure, Target pace, Compare): number columns and headers centred, names left; a step's planned amount on a second grey line (`StepLabel`, `stepLines()`).
@@ -26,7 +27,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
   - Sub-types show one row per block and are not cut (`labelRows()`); only the filter chips above All runs stay on one line.
 - **Checks:** `npx tsc --noEmit` and all `*.check.ts` pass. Bar saw the tables and units on his phone ("looks better"). One row per block came after that; he hasn't reported on it.
 - **Next steps:**
-  1. RA-63 (own branch, e.g. `feature/map-hold`): hold a finger on the route and move it, the dot and box follow, like the charts (`useScrub()`: gone on release). It replaces the single tap (Bar, 2026-12-19); the setting becomes "Hold for details". Open: how to reach the other passes on laps and out-and-back runs, which a second tap does today. The gesture belongs in `LiveMapView.swift`, so it needs a new version and EAS build. Brainstorm with Bar first.
+  1. Step 2 of `2026-12-19-map-replay-design.md`, for the shared build. RA-63: hold a finger on the route and move it, the dot and box follow, like the charts (`useScrub()`: gone on release). It replaces the single tap (Bar, 2026-12-19); the setting becomes "Hold for details". Holding the same spot again shows the next pass. The gesture belongs in `LiveMapView.swift`, so it needs the new build. Build plan not written yet.
   2. The "Phone check" lines below were not all reported on by Bar: ask if something looks wrong. JS fixes go out with `eas update --branch preview --environment preview --message "…"`.
 - **Waiting for Bar's decision:** the same person listed twice as coach / trainee and friend ("Open bug" under Open tasks). Proposed: one row per person with both roles, and a trainee's runs only under Trainees.
 - **Small left-over:** Edit run still says "Time must be m:ss or h:mm:ss" (`app/run/[id].tsx`); the sub-type editor says min:sec.
