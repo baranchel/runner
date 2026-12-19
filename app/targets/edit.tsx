@@ -1,4 +1,4 @@
-// RA-23 New / Edit target: suggestions (new only) fill the form; Save creates or changes the target.
+// RA-23 New / Edit target: + on a suggestion (new only) sets it at once, its text fills the form; Save creates or changes the target.
 import { useMemo, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
@@ -82,13 +82,15 @@ export default function EditTarget() {
       {ideas.length > 0 && (
         <Group title="Suggested for you">
           {ideas.map(x => (
-            <TouchableOpacity key={nameOf(x.goal, u)} style={s.idea} activeOpacity={0.8} onPress={() => setF(toForm(x.goal, u))}>
-              <View style={{ flex: 1 }}>
+            <View key={nameOf(x.goal, u)} style={s.idea}>
+              <TouchableOpacity style={s.ideaText} activeOpacity={0.6} onPress={() => setF(toForm(x.goal, u))} accessibilityHint="Fills the form below">
                 <Text style={font.bodyStrong}>{nameOf(x.goal, u)}</Text>
                 <Text style={font.caption}>{x.why}</Text>
-              </View>
-              <Icon name="plus" size={17} color={palette.runningStrong} weight="semibold" />
-            </TouchableOpacity>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.ideaAdd} onPress={() => { add(x.goal); router.back() }} accessibilityRole="button" accessibilityLabel={`Set target: ${nameOf(x.goal, u)}`}>
+                <Icon name="plus" size={17} color={palette.runningStrong} weight="semibold" />
+              </TouchableOpacity>
+            </View>
           ))}
         </Group>
       )}
@@ -155,7 +157,9 @@ export default function EditTarget() {
 const s = StyleSheet.create({
   content:  { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 60 },
   label:    { ...font.caption, marginTop: 16, marginBottom: 6, marginLeft: 4 },
-  idea:     { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 10, paddingHorizontal: 16 },
+  idea:     { flexDirection: 'row', alignItems: 'stretch' },
+  ideaText: { flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 10, paddingLeft: 16 },
+  ideaAdd:  { width: 56, alignItems: 'center', justifyContent: 'center' },
   pills:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
   pill:     { backgroundColor: palette.fill, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn:   { backgroundColor: palette.runningStrong },

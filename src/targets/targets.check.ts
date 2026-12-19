@@ -2,7 +2,7 @@
 import type { Run } from '../types/index.ts'
 import { BLANK, distField, parseTime, toForm, toGoal } from './form.ts'
 import { suggestions } from './suggest.ts'
-import { onDashboard, newMedal, problem, standing, standings, startAfterEdit, type Goal, type TargetRow } from './targets.ts'
+import { isActive, newMedal, problem, reachedList, standing, standings, startAfterEdit, type Goal, type TargetRow } from './targets.ts'
 import { eyebrow, leftText, meaning, medalName, medalText, nameOf, progressOf, titleOf } from './words.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
@@ -33,8 +33,8 @@ eq([eyebrow(s), leftText(s), titleOf(s, 'km'), meaning(s, 'km')], ['December tar
 const hit = run('2026-12-24', 32)
 s = at(month, [...dec, hit, run('2026-12-26', 10)], '2026-12-27')
 eq(s.now, { date: '2026-12-24', runId: hit.id, from: '2026-12-01', to: '2026-12-31' }, 'reached by the run that gets there, exactly on the target')
-eq([s.state, onDashboard(s)], ['running', false], 'reached: off the Dashboard, still running until the month ends')
-eq([onDashboard(at(month, dec, '2026-12-15')), onDashboard(at(month, [...dec, hit], '2027-01-01'))], [true, true], 'on the Dashboard before it is reached, and again in the next month')
+eq([s.state, isActive(s)], ['running', false], 'reached: no longer active, waits until the month ends')
+eq([isActive(at(month, dec, '2026-12-15')), isActive(at(month, [...dec, hit], '2027-01-01'))], [true, true], 'active before it is reached, and again in the next month')
 eq(at(month, [...dec, run('2026-12-24', 31.96)], '2026-12-27').now, null, '40 m short is not reached')
 eq(progressOf(at(month, [...dec, run('2026-12-24', 31.96)], '2026-12-27'), 'km').big, '99.9 / 100 km', 'never rounded up to the target')
 
@@ -42,7 +42,10 @@ eq(progressOf(at(month, [...dec, run('2026-12-24', 31.96)], '2026-12-27'), 'km')
 const rep = [...dec, hit, run('2027-01-05', 60), run('2027-02-03', 100)]
 s = at(month, rep, '2027-02-10')
 eq(s.medals.map(m => m.from), ['2026-12-01', '2027-02-01'], 'December and February, not January')
-eq([medalText(s), medalName(month, s.medals[0], 'km')], ['last in February', '100 km in December'], 'medal texts')
+const lines = (list: typeof s[]) => reachedList(list).map(x => [medalName(x.s.target, x.medal, 'km'), medalText(x), x.last, x.back])
+eq(lines([s]), [['100 km in February', 'on Feb 3, 2027 · Back on Mar 1', true, '2027-03-01'], ['100 km in December', 'on Dec 24, 2026', false, null]], 'one entry per month, newest first; the newest one waits')
+eq(lines([at(month, rep, '2027-03-01')]).map(x => x[3]), [null, null], 'active again: nothing waits')
+eq(lines([at({ ...month, ended_on: '2027-02-05' }, rep, '2027-02-10')]).map(x => x[3]), [null, null], 'stopped: nothing waits')
 s = at(month, rep, '2027-03-01')
 eq([s.state, s.value, s.now], ['running', 0, null], 'starts again at 0')
 
@@ -51,7 +54,7 @@ const once = T({ goal_km: 100, repeats: false })
 eq(titleOf(at(once, dec, '2026-12-15'), 'km'), '100 km in December', 'Once names its month')
 eq(at(once, dec, '2026-12-31').state, 'running', 'last day')
 eq(at(once, dec, '2027-01-01').state, 'passed', 'month over, not reached')
-eq(at(once, [...dec, hit], '2027-01-01').state, 'done', 'month over, reached')
+eq([at(once, [...dec, hit], '2026-12-24').state, at(once, [...dec, hit], '2027-01-01').state], ['done', 'done'], 'reached: finished the same day')
 eq(at(once, rep, '2027-02-10').medals.length, 1, 'later months do not count')
 
 // weeks: first weekday, New Year; year
@@ -71,8 +74,9 @@ eq(at(far, [run('2026-12-15', 18)], '2026-12-16').now?.date, '2026-12-15', 'that
 s = at(far, [run('2026-12-16', 12)], '2026-12-17')
 eq(progressOf(s, 'km'), { big: '12 / 18 km', rest: '6 km to go', pct: 66 }, 'longest so far')
 const reached = [run('2026-12-20', 19)]
-eq([at(far, reached, '2026-12-26').state, at(far, reached, '2026-12-27').state], ['running', 'done'], 'in Running for 7 days')
-eq([onDashboard(at(far, [], '2026-12-20')), onDashboard(at(far, reached, '2026-12-20'))], [true, false], 'one run: off the Dashboard the day it is reached')
+eq([at(far, reached, '2026-12-20').state, isActive(at(far, reached, '2026-12-20'))], ['done', false], 'one run: finished the day it is reached')
+eq(isActive(at(far, [], '2026-12-20')), true, 'the run that reached it is deleted: active again')
+eq(lines([at(far, reached, '2027-02-10'), at(month, rep, '2027-02-10')]).map(x => x[0]), ['100 km in February', '100 km in December', 'Run 18 km'], 'several targets: by date')
 eq(at(one({ goal_sec: 5400 }), [run('2026-12-20', 14, 5400)], '2026-12-20').now?.date, '2026-12-20', 'time only')
 const due = one({ goal_km: 18, due_on: '2026-12-20' })
 eq(at(due, reached, '2026-12-21').now?.date, '2026-12-20', 'the date itself counts')

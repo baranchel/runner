@@ -46,10 +46,10 @@ export function TargetRow({ s: x, unit }: { s: Standing; unit: DistUnit }) {
   const p = progressOf(x, unit)
   return (
     <View style={s.row}>
-      {p.pct != null && <TrackOval pct={x.now ? 100 : p.pct} width={48} height={28} stroke={6} />}
+      {p.pct != null && <TrackOval pct={p.pct} width={48} height={28} stroke={6} />}
       <View style={s.rowText}>
         <Text style={font.bodyStrong} numberOfLines={1}>{titleOf(x, unit)}</Text>
-        <Text style={[font.support, x.now && { color: palette.runningStrong }]}>{x.now ? '✓ Reached' : p.big}</Text>
+        <Text style={font.support}>{p.big}</Text>
       </View>
     </View>
   )

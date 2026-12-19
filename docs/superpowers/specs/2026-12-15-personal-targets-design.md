@@ -37,6 +37,8 @@ Not in this version: sessions of a run type, time in zones.
 
 **Changed 2026-12-16 (Bar):** a reached target leaves the Dashboard at once. "Shows Reached" below is about the Targets screen only.
 
+**Changed 2026-12-19 (RA-58):** it leaves the Targets screen's active list at once too, and Reached has one entry per time. See `2026-12-19-target-reached-design.md`, which replaces the "Once reached" column and the *Reached* list here.
+
 | Target | Once reached | Not reached in time |
 |---|---|---|
 | Repeat | Shows Reached until the period ends, then starts again at 0 | Starts again at 0, nothing is said |

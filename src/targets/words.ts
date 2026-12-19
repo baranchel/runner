@@ -2,7 +2,7 @@
 import { badgeKm, badgeOf } from '../achievements/badges.ts'
 import { fmtDate, fmtDateFull, fmtMMSS } from '../utils/format.ts'
 import { distIn, type DistUnit } from '../utils/units.ts'
-import type { Goal, Medal, Standing } from './targets.ts'
+import type { Goal, Medal, Reached, Standing } from './targets.ts'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const month = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1]
@@ -65,11 +65,7 @@ export function progressOf(s: Standing, u: DistUnit): { big: string; rest: strin
 }
 
 /** Under a name in the Reached list. */
-export function medalText(s: Standing): string {
-  const m = s.medals[s.medals.length - 1]
-  if (!m) return ''
-  return s.target.repeats ? `last ${when(s.target.period, m.from)}` : `on ${fmtDateFull(m.date)}`
-}
+export const medalText = (x: Reached): string => `on ${fmtDateFull(x.medal.date)}${x.back ? ` · Back on ${fmtDate(x.back)}` : ''}`
 
 /** The line under the form: what this target means today. */
 export function meaning(s: Standing, u: DistUnit): string {
