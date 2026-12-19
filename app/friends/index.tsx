@@ -3,10 +3,10 @@ import { useCallback, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { approveCoach, removeCoaching, sendCoachRequest } from '../../src/api/coach'
-import { findUser, removeFriend } from '../../src/api/friends'
+import { approveRequest, findUser, removeFriend, sendRequest } from '../../src/api/friends'
 import { PersonRow } from '../../src/components/Person'
 import { SwipeToRemove } from '../../src/components/SwipeToRemove'
-import { cleanUsername, sharesText, validUsername, type Found, type Person } from '../../src/friends/friends'
+import { cleanUsername, justFriends, linkMode, removeFriendText, validUsername, willSee, type Found, type Link, type Person } from '../../src/friends/friends'
 import { useAuthStore } from '../../src/store/useAuthStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
@@ -47,8 +47,32 @@ export default function Friends() {
     } else setFound(res.data)
   }
 
-  const open = (p: Person, mode: 'send' | 'approve' | 'edit') =>
+  const friendLink = (p: Person) => home?.friends.find(l => l.person.id === p.id)
+
+  const open = (p: Person, mode: 'send' | 'approve' | 'edit' | 'choose' | 'coach') =>
     router.push({ pathname: '/friends/[id]', params: { id: p.id, mode, name: p.name, username: p.username ?? '' } })
+
+  // My coach sees everything anyway, so there is nothing to choose: one tap (null = no choice).
+  const addFriend = async (p: Found) => {
+    if (!p.coachesMe) return open(p, 'send')
+    if (busy) return
+    setBusy(true)
+    const res = await sendRequest(p.id, null)
+    setBusy(false)
+    if (!res) return Alert.alert("Couldn't send", NO_CONNECTION)
+    setFound({ ...p, relation: res.data })
+    refresh()
+  }
+  const approveFriend = async (l: Link) => {
+    if (!l.coachesMe) return open(l.person, 'approve')
+    if (busy) return
+    setBusy(true)
+    const res = await approveRequest(l.person.id, null)
+    setBusy(false)
+    if (!res) return Alert.alert("Couldn't save", NO_CONNECTION)
+    if (!res.data) Alert.alert('Request not there any more', `${l.person.name.split(' ')[0]} cancelled it.`)
+    refresh()
+  }
 
   // RA-49: ask to coach someone found by username; they approve or decline.
   const askToCoach = (p: Found) => Alert.alert(`Coach ${p.name}?`, `Once ${p.name.split(' ')[0]} approves, you'll see all their runs. You share nothing.`, [
@@ -63,13 +87,15 @@ export default function Friends() {
 
   // coach = who coaches, trainee = who is coached; decline, cancel and remove alike
   const endCoaching = async (coachId: string, traineeId: string) => {
-    if (busy) return
+    if (busy) return false
     setBusy(true)
     const res = await removeCoaching(coachId, traineeId)
     setBusy(false)
-    if (!res) return Alert.alert("Couldn't save", NO_CONNECTION)
+    if (!res) { Alert.alert("Couldn't save", NO_CONNECTION); return false }
     setFound(null)
     loadCoach()
+    refresh()  // a friend moves between the lists
+    return true
   }
 
   const approve = async (p: Person) => {
@@ -80,17 +106,24 @@ export default function Friends() {
     if (!res) return Alert.alert("Couldn't save", NO_CONNECTION)
     if (!res.data) Alert.alert('Request not there any more', `${p.name.split(' ')[0]} cancelled it.`)
     loadCoach()
+    refresh()
   }
 
   // swipe a row left: close() slides it back when the user cancels or the save fails
-  const removeCoach = (p: Person, close: () => void) => Alert.alert(`Remove ${p.name} as your coach?`, `${p.name.split(' ')[0]} won't see your runs any more.`, [
+  const removeCoach = (p: Person, close: () => void) => Alert.alert(`Remove ${p.name} as your coach?`, friendLink(p)
+    ? `You're still friends. Next you choose what ${p.name.split(' ')[0]} sees.` : `${p.name.split(' ')[0]} won't see your runs any more.`, [
     { text: 'Cancel', style: 'cancel', onPress: close },
-    { text: 'Remove', style: 'destructive', onPress: () => { if (myId) endCoaching(p.id, myId).then(close) } },
+    { text: 'Remove', style: 'destructive', onPress: async () => {
+      const friend = !!friendLink(p)
+      const ended = !!myId && await endCoaching(p.id, myId)
+      close()
+      if (ended && friend) open(p, 'choose')
+    } },
   ])
 
-  const removeFriendRow = (p: Person, close: () => void) => Alert.alert(`Remove ${p.name}?`, "You won't see each other's runs any more, and kudos between you are deleted.", [
+  const removeFriendRow = (l: Link, close: () => void) => Alert.alert(`Remove ${l.person.name}?`, removeFriendText(l), [
     { text: 'Cancel', style: 'cancel', onPress: close },
-    { text: 'Remove', style: 'destructive', onPress: () => remove(p).then(close) },
+    { text: 'Remove', style: 'destructive', onPress: () => remove(l.person).then(close) },
   ])
 
   const remove = async (p: Person) => {
@@ -102,6 +135,8 @@ export default function Friends() {
     setFound(null)
     refresh()
   }
+
+  const friends = justFriends(home?.friends ?? [], coach?.coaches ?? [])
 
   return (
     <ScrollView style={s.safe} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
@@ -121,7 +156,7 @@ export default function Friends() {
         {found && (
           <View style={s.card}>
             <PersonRow name={found.name} sub={at(found)}>
-              {found.relation === 'none' && <Small label="Add friend" onPress={() => open(found, 'send')} main />}
+              {found.relation === 'none' && <Small label="Add friend" onPress={() => addFriend(found)} main />}
               {found.relation === 'sent' && <Text style={font.caption}>Request sent</Text>}
               {found.relation === 'friend' && <Text style={font.caption}>Already friends</Text>}
             </PersonRow>
@@ -148,9 +183,9 @@ export default function Friends() {
             {home?.received.map(l => (
               <View key={l.person.id} style={s.item}>
                 <PersonRow name={l.person.name} sub={at(l.person)} />
-                <Text style={font.caption}>You will see: {sharesText(l.shares)}.</Text>
+                <Text style={font.caption}>{willSee(l)}</Text>
                 <View style={s.actions}>
-                  <Small label="Approve" onPress={() => open(l.person, 'approve')} main />
+                  <Small label="Approve" onPress={() => approveFriend(l)} main />
                   <Small label="Decline" onPress={() => remove(l.person)} />
                 </View>
               </View>
@@ -179,21 +214,21 @@ export default function Friends() {
           <Group title={coach.coaches.length === 1 ? 'Your coach' : 'Your coaches'}>
             {coach.coaches.map(p => (
               <SwipeToRemove key={`coach-${p.id}`} label="Remove" radius={0} background={palette.card} ask={close => removeCoach(p, close)}>
-                <View style={s.item}>
-                  <PersonRow name={p.name} sub={at(p)} />
+                <TouchableOpacity style={s.item} activeOpacity={0.7} disabled={!friendLink(p)} onPress={() => open(p, 'coach')}>
+                  <PersonRow name={p.name} sub={[at(p), friendLink(p) && 'also your friend'].filter(Boolean).join(' · ')}>{friendLink(p) && <Chevron />}</PersonRow>
                   <Text style={font.caption}>{COACH_SEES}</Text>
-                </View>
+                </TouchableOpacity>
               </SwipeToRemove>
             ))}
           </Group>
         )}
 
-        {!!home?.friends.length && (
+        {friends.length > 0 && (
           <Group title="Your friends">
-            {home.friends.map(l => (
-              <SwipeToRemove key={l.person.id} label="Remove" radius={0} background={palette.card} ask={close => removeFriendRow(l.person, close)}>
-                <TouchableOpacity style={s.item} activeOpacity={0.7} onPress={() => open(l.person, 'edit')}>
-                  <PersonRow name={l.person.name} sub={at(l.person)}><Chevron /></PersonRow>
+            {friends.map(l => (
+              <SwipeToRemove key={l.person.id} label="Remove" radius={0} background={palette.card} ask={close => removeFriendRow(l, close)}>
+                <TouchableOpacity style={s.item} activeOpacity={0.7} onPress={() => open(l.person, linkMode(l))}>
+                  <PersonRow name={l.person.name} sub={l.shares ? at(l.person) : `Choose what ${l.person.name.split(' ')[0]} sees`}><Chevron /></PersonRow>
                 </TouchableOpacity>
               </SwipeToRemove>
             ))}

@@ -7,6 +7,7 @@ import { RouteMap } from '../../src/components/RouteMap'
 import { hasLiveMap } from '../../src/routes/picture'
 import { usePlace } from '../../src/routes/usePlace'
 import { useRoute } from '../../src/routes/useRoute'
+import { TraineeKudos } from '../../src/components/TraineeKudos'
 import { RunCard } from '../../src/components/RunCard'
 import { names, type Person } from '../../src/friends/friends'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
@@ -558,7 +559,7 @@ export default function RunDetail() {
           )}
           <Text style={font.number}>{run.name}</Text>
           <Text style={font.caption}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
-          {!readOnly && <KudosLine id={run.id} />}
+          {readOnly ? <TraineeKudos run={run.id} /> : <KudosLine id={run.id} />}
         </View>
 
         {/* own runs only: routes never leave the phone, so a trainee's run has none */}
