@@ -1,16 +1,16 @@
 // RA-49: the Trainees side of the People tab, built for a coach with many trainees. Data from useCoachStore (memory only).
 // Swipe a row left to remove the trainee.
 import { useCallback, useState } from 'react'
-import { Alert, FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { removeCoaching } from '../api/coach'
-import { hasNew, lastRunText, removeTraineeText, traineeList, type Trainee } from '../coach/coach'
-import { useAuthStore } from '../store/useAuthStore'
+import { hasNew, lastRunText, traineeList } from '../coach/coach'
+import { askRemoveTrainee, cancelCoachRequest } from '../friends/endLinks'
 import { useCoachStore } from '../store/useCoachStore'
 import { useFriendsStore } from '../store/useFriendsStore'
 import { useUnits } from '../store/useProfileStore'
 import { fmtDistance } from '../utils/format'
 import { buttons, font, palette, shape } from '../utils/tokens'
+import { SentRequests } from './FriendsList'
 import { PersonRow } from './Person'
 import { SwipeToRemove } from './SwipeToRemove'
 
@@ -18,7 +18,6 @@ export function TraineesList() {
   const router = useRouter()
   const { dist } = useUnits()
   const { home, failed, seen, loadHome, drop } = useCoachStore()
-  const me = useAuthStore(s => s.session?.user.id)
   const [text, setText] = useState('')
   const [refreshing, setRefreshing] = useState(false)
 
@@ -27,15 +26,6 @@ export function TraineesList() {
 
   const pull = async () => { setRefreshing(true); await loadHome(); setRefreshing(false) }
   const isFriend = (id: string) => !!useFriendsStore.getState().home?.friends.some(l => l.person.id === id)
-  const remove = (t: Trainee, close: () => void) => Alert.alert(`Remove ${t.name}?`, removeTraineeText(t.name.split(' ')[0], isFriend(t.id)), [
-    { text: 'Cancel', style: 'cancel', onPress: close },
-    { text: 'Remove', style: 'destructive', onPress: async () => {
-      if (!me || !(await removeCoaching(me, t.id))) { close(); return Alert.alert("Couldn't save", 'Check your connection and try again.') }
-      drop(t.id)
-      loadHome()
-      useFriendsStore.getState().refresh()  // still a friend: back in that list
-    } },
-  ])
   const list = traineeList(home?.trainees ?? [], text)
   const today = new Date()
   const none = home != null && home.trainees.length === 0
@@ -59,7 +49,7 @@ export function TraineesList() {
         </View>
       }
       renderItem={({ item: t }) => (
-        <SwipeToRemove label="Remove" radius={14} ask={close => remove(t, close)}>
+        <SwipeToRemove label="Remove" radius={14} ask={close => askRemoveTrainee(t, isFriend(t.id), { close, done: () => drop(t.id) })}>
         <TouchableOpacity style={s.card} activeOpacity={0.7}
           onPress={() => router.push({ pathname: '/trainee/[tid]', params: { tid: t.id, name: t.name, username: t.username ?? '' } })}>
           <PersonRow name={t.name} sub={lastRunText(t, today)}>
@@ -71,6 +61,7 @@ export function TraineesList() {
         </TouchableOpacity>
         </SwipeToRemove>
       )}
+      ListFooterComponent={home?.sent.length ? <View style={s.sent}><SentRequests people={home.sent} onCancel={cancelCoachRequest} /></View> : undefined}
       ListEmptyComponent={
         none ? (
           <View style={s.invite}>
@@ -93,5 +84,6 @@ const s = StyleSheet.create({
   card:  shape.card,
   right: { alignItems: 'flex-end', gap: 2 },
   invite: { alignItems: 'center', gap: 12, marginTop: 40, paddingHorizontal: 12 },
+  sent:   { marginTop: 24 },
   empty:  { textAlign: 'center', marginTop: 40 },
 })

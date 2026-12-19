@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useIsFocused, useRouter } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
 import { useNews } from '../../src/achievements/useAchievements'
-import { toChoose } from '../../src/friends/friends'
+import { DrawDotIcon, type DotIcon } from '../../src/components/TabDot'
+import { waiting } from '../../src/friends/friends'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useProfileStore, useZoneStarts } from '../../src/store/useProfileStore'
@@ -37,10 +38,12 @@ function useSavedZones() {
 export default function TabLayout() {
   useMoment()
   useSavedZones()
-  const friendNews = useFriendsStore(s => !!s.home && s.home.received.length + s.home.kudos.length + toChoose(s.home.friends).length > 0)
-  const coachRequest = useCoachStore(s => (s.home?.received.length ?? 0) > 0)  // RA-49
-  const waiting = friendNews || coachRequest
+  const coachRequests = useCoachStore(s => s.home?.received.length ?? 0)  // RA-49
+  const news = useFriendsStore(s => waiting(s.home, coachRequests))
+  const [dotIcon, setDotIcon] = useState<DotIcon | null>(null)  // People with a small red dot; until it is drawn, iOS's own badge
   return (
+    <>
+    {news && !dotIcon && <DrawDotIcon onReady={setDotIcon} />}
     <NativeTabs tintColor={palette.runningStrong} minimizeBehavior="onScrollDown">
       <NativeTabs.Trigger name="dashboard">
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
@@ -54,15 +57,18 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'heart', selected: 'heart.fill' }} />
         <NativeTabs.Trigger.Label>Health</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="people" accessibilityLabel={waiting ? 'People, something new' : undefined}>
-        <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} />
+      <NativeTabs.Trigger name="people" accessibilityLabel={news ? 'People, something new' : undefined}>
+        {news && dotIcon
+          ? <NativeTabs.Trigger.Icon src={dotIcon} renderingMode="original" />
+          : <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} />}
         <NativeTabs.Trigger.Label>People</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={!waiting} />
+        <NativeTabs.Trigger.Badge hidden={!news || !!dotIcon} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="more">
         <NativeTabs.Trigger.Icon sf="ellipsis" />
         <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
+    </>
   )
 }

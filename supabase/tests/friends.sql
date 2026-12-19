@@ -46,7 +46,7 @@ begin
   assert public.send_request(ann, array['map', 'hr']) = 'sent', 'request sent';
   assert public.send_request(ann, array['map', 'notes']) = 'sent', 'asking again is still one request';
   assert jsonb_array_length(public.friends_home() -> 'sent') = 1, 'one request';
-  assert public.friend_run(ann, r1) is null and public.friend_feed() = '[]', 'waiting request sees nothing';
+  assert public.friend_run(ann, r1) is null and public.friend_feed() = '[]' and public.friend_feed(who => ann) = '[]' and public.friends_home() -> 'sent' -> 0 -> 'lastDay' = 'null', 'waiting request sees nothing';
   assert not public.approve_request(ann, '{}'), 'nobody approves their own request';
   assert public.friends_home() -> 'sent' -> 0 -> 'person' ->> 'name' = 'Ann A', 'sent: still the short name';
 
@@ -97,6 +97,19 @@ begin
   j := public.friend_run(ann, r1);
   assert j -> 'splits' -> 0 ->> 'avgHr' = '149' and j -> 'splits' -> 0 ->> 'cadence' = '171' and j -> 'segments' -> 0 ->> 'avgHr' = '151', 'shared together';
 
+  -- the type reaches the feed and the latest run only when shared; who = one friend
+  assert public.friend_feed() -> 0 ->> 'typeName' = 'Easy' and public.friend_feed() -> 0 ? 'typeHue' and not public.friend_feed() -> 0 ? 'segments', 'feed: type only';
+  j := public.friends_home() -> 'friends' -> 0;
+  assert j ->> 'lastLabel' = 'Easy' and j ->> 'lastDay' = public.friend_feed() -> 0 ->> 'date', 'latest run with its type';
+  assert public.friend_feed(who => ann) = public.friend_feed() and public.friend_feed(who => bob) = '[]' and public.friend_feed(who => cat) = '[]', 'only that friend';
+  perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+  j := public.friends_home() -> 'friends' -> 0;
+  assert j -> 'lastDay' = 'null' and j -> 'lastLabel' = 'null', 'a friend without runs';
+  perform public.set_shares(bob, array['splits', 'hr', 'cadence']);
+  perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
+  j := public.friends_home() -> 'friends' -> 0;
+  assert not public.friend_feed() -> 0 ? 'typeName' and j -> 'lastLabel' = 'null' and j ->> 'lastDay' is not null, 'type not shared';
+
   -- direct reads and writes
   select count(*) into n from public.runs where user_id = ann;
   assert n = 0, 'runs stay private';
@@ -127,7 +140,7 @@ begin
 
   -- Cat, nobody's friend
   perform set_config('request.jwt.claims', json_build_object('sub', cat, 'role', 'authenticated')::text, true);
-  assert public.friend_feed() = '[]' and public.friend_run(ann, r1) is null, 'third user sees nothing';
+  assert public.friend_feed() = '[]' and public.friend_feed(who => ann) = '[]' and public.friend_run(ann, r1) is null, 'third user sees nothing';
   assert not public.set_shares(ann, '{}') and not public.approve_request(bob, '{}'), 'third user changes nothing';
   perform public.remove_friend(bob);
 

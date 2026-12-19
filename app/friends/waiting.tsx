@@ -1,0 +1,127 @@
+// The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, new kudos.
+import { useCallback, useEffect, useState } from 'react'
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { approveCoach } from '../../src/api/coach'
+import { approveRequest } from '../../src/api/friends'
+import { COACH_SEES, PersonRow, Small } from '../../src/components/Person'
+import { Chevron, Group } from '../../src/components/ui'
+import { declineCoach, dropFriendRequest, reloadPeople } from '../../src/friends/endLinks'
+import { kudosByRun, names, toChoose, willSee, type Link, type NewKudos, type Person } from '../../src/friends/friends'
+import { useCoachStore } from '../../src/store/useCoachStore'
+import { useFriendsStore } from '../../src/store/useFriendsStore'
+import { useUnits } from '../../src/store/useProfileStore'
+import { useRunStore } from '../../src/store/useRunStore'
+import { fmtDate, fmtDistance } from '../../src/utils/format'
+import { font, palette, shape } from '../../src/utils/tokens'
+
+const at = (p: Person) => (p.username ? `@${p.username}` : null)
+const first = (p: Person) => p.name.split(' ')[0]
+
+export default function Waiting() {
+  const router = useRouter()
+  const { dist } = useUnits()
+  const home = useFriendsStore(s => s.home)
+  const homeFailed = useFriendsStore(s => s.homeFailed)
+  const failed = useCoachStore(s => s.failed) || homeFailed
+  const openedKudos = useFriendsStore(s => s.openedKudos)
+  const coachRequests = useCoachStore(s => s.home?.received) ?? []
+  const runs = useRunStore(s => s.runs)
+  const [kudos, setKudos] = useState<NewKudos[]>([])  // seen as soon as they show here, so they are kept until the page closes
+  const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+
+  useFocusEffect(useCallback(() => { reloadPeople() }, []))
+  useEffect(() => {
+    if (!home?.kudos.length) return
+    setKudos(old => [...home.kudos, ...old])
+    openedKudos()
+  }, [home?.kudos])
+  const pull = async () => { setRefreshing(true); await reloadPeople(); setRefreshing(false) }
+
+  const open = (p: Person, mode: 'approve' | 'choose') =>
+    router.push({ pathname: '/friends/[id]', params: { id: p.id, mode, name: p.name, username: p.username ?? '' } })
+  const approve = async (p: Person, call: () => Promise<{ data: boolean } | null>) => {
+    if (busy) return
+    setBusy(true)
+    const res = await call()
+    setBusy(false)
+    if (!res) return Alert.alert("Couldn't save", 'Check your connection and try again.')
+    if (!res.data) Alert.alert('Request not there any more', `${first(p)} cancelled it.`)
+    reloadPeople()
+  }
+  // my coach sees everything anyway, so there is nothing to choose (null)
+  const approveFriend = (l: Link) => (l.coachesMe ? approve(l.person, () => approveRequest(l.person.id, null)) : open(l.person, 'approve'))
+
+  const requests = home?.received ?? [], choices = toChoose(home?.friends ?? []), byRun = kudosByRun(kudos)
+  const empty = home && !coachRequests.length && !requests.length && !choices.length && !byRun.length
+
+  return (
+    <ScrollView style={shape.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}>
+      {failed && <Text style={font.caption}>Couldn't load what's new. Check your connection and pull down to try again.</Text>}
+      {empty && !failed && <Text style={s.empty}>Nothing is waiting for you.</Text>}
+
+      {(coachRequests.length > 0 || requests.length > 0) && (
+        <Group title="Requests">
+          {coachRequests.map(p => (
+            <View key={`coach-${p.id}`} style={s.item}>
+              <PersonRow name={p.name} sub={at(p)} />
+              <Text style={font.caption}>{first(p)} wants to coach you. {COACH_SEES}</Text>
+              <View style={s.actions}>
+                <Small label="Approve" onPress={() => approve(p, () => approveCoach(p.id))} main />
+                <Small label="Decline" onPress={() => declineCoach(p.id)} />
+              </View>
+            </View>
+          ))}
+          {requests.map(l => (
+            <View key={l.person.id} style={s.item}>
+              <PersonRow name={l.person.name} sub={['Friend request', at(l.person)].filter(Boolean).join(' · ')} />
+              <Text style={font.caption}>{willSee(l)}</Text>
+              <View style={s.actions}>
+                <Small label="Approve" onPress={() => approveFriend(l)} main />
+                <Small label="Decline" onPress={() => dropFriendRequest(l.person.id)} />
+              </View>
+            </View>
+          ))}
+        </Group>
+      )}
+
+      {choices.length > 0 && (
+        <Group title="To choose">
+          {choices.map(({ person: p }) => (
+            <TouchableOpacity key={p.id} style={s.row} activeOpacity={0.6} onPress={() => open(p, 'choose')} accessibilityRole="button">
+              <Text style={[font.body, { flex: 1 }]}>{first(p)} no longer coaches you. You're still friends. Choose what {first(p)} sees.</Text>
+              <Chevron />
+            </TouchableOpacity>
+          ))}
+        </Group>
+      )}
+
+      {byRun.length > 0 && (
+        <Group title="Kudos">
+          {byRun.map(({ runId, people }) => {
+            const run = runs.find(r => r.id === runId)  // older than my start date: not on this phone
+            return (
+              <TouchableOpacity key={runId} style={s.row} activeOpacity={0.6} disabled={!run} onPress={() => router.push(`/run/${runId}`)} accessibilityRole={run ? 'button' : undefined}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={font.body}>{names(people)} gave you kudos</Text>
+                  {run && <Text style={font.caption}>{fmtDistance(run.distanceKm, dist)} · {fmtDate(run.date)}</Text>}
+                </View>
+                {run && <Chevron />}
+              </TouchableOpacity>
+            )
+          })}
+        </Group>
+      )}
+    </ScrollView>
+  )
+}
+
+const s = StyleSheet.create({
+  content: { ...shape.content, paddingTop: 12, gap: 20 },
+  item:    { padding: 16, gap: 12 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row:     { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  empty:   { ...font.support, textAlign: 'center', marginTop: 40 },
+})

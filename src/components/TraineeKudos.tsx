@@ -2,7 +2,7 @@
 import { Alert } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useCoachStore } from '../store/useCoachStore'
-import { KudosButton } from './FriendsFeed'
+import { Reactions } from './Reactions'
 
 const NONE = { kudos: 0, mine: false }
 
@@ -15,5 +15,5 @@ export function TraineeKudos({ run }: { run: string }) {
   const press = async () => {
     if ((await useCoachStore.getState().giveKudos(tid, run, !item.mine)) === false) Alert.alert("Couldn't save", 'Check your connection and try again.')
   }
-  return <KudosButton item={item} onPress={press} />
+  return <Reactions item={item} onKudos={press} />
 }

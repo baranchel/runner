@@ -457,6 +457,7 @@ begin
 end $$;
 
 -- Friends and sent requests come with what I share; received ones with what they will share. null = not chosen.
+-- lastDay / lastLabel: a friend's latest run I may see, and its type when they share it.
 create function public.friends_home() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with links as (
@@ -467,8 +468,15 @@ language sql stable security definer set search_path = '' as $$
     select friends, asked, private.person(who, not friends and asked) ->> 'name' as name,
       jsonb_build_object('person', private.person(who, not friends and asked),
         'shares', case when friends and not asked then addressee_shares else requester_shares end,
-        'coachesMe', private.coaches(who, auth.uid()), 'coachedByMe', private.coaches(auth.uid(), who)) as link
+        'coachesMe', private.coaches(who, auth.uid()), 'coachedByMe', private.coaches(auth.uid(), who),
+        'lastDay', last.day, 'lastLabel', last.label) as link
     from links
+    left join lateral (
+      select (v.run).date as day,
+        case when 'type' = any(v.shares) then (select t.name from public.run_types t where t.id = (v.run).type_id and t.user_id = who) end as label
+      from private.friend_runs v where (v.run).user_id = who
+      order by (v.run).date desc, (v.run).started_at desc nulls last limit 1
+    ) last on true
   )
   select jsonb_build_object(
     'friends',  (select coalesce(jsonb_agg(link order by name), '[]') from people where friends),
@@ -478,16 +486,22 @@ language sql stable security definer set search_path = '' as $$
                  from public.kudos k where k.owner = auth.uid() and not k.seen))
 $$;
 
--- Friends' runs, newest first. Next page: startedAt + id of the last row.
-create function public.friend_feed(before_at timestamptz default null, before_id uuid default null, max_rows int default 30) returns jsonb
+-- Friends' runs, newest first; who = only that friend's. Next page: startedAt + id of the last row.
+-- The basics, plus the run type when its owner shares it.
+create function public.friend_feed(before_at timestamptz default null, before_id uuid default null, max_rows int default 30, who uuid default null) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(private.shared_run(x.run, '{}') || private.kudos_of((x.run).user_id, x.id) order by x.at desc, x.id desc), '[]')
+  select coalesce(jsonb_agg(private.shared_run(x.run, '{}')
+    || case when 'type' = any(x.shares) then jsonb_build_object(
+         'typeName', (select t.name from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id),
+         'typeHue', (select t.hue from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id)) else '{}' end
+    || private.kudos_of((x.run).user_id, x.id) order by x.at desc, x.id desc), '[]')
   from (
-    select v.run, (v.run).started_at as at, (v.run).id as id
+    select v.run, v.shares, (v.run).started_at as at, (v.run).id as id
     from private.friend_runs v
     where (v.run).started_at is not null
+      and (who is null or (v.run).user_id = who)
       and (before_at is null or ((v.run).started_at, (v.run).id) < (before_at, before_id))
-    order by 2 desc, 3 desc
+    order by (v.run).started_at desc, (v.run).id desc
     limit least(greatest(max_rows, 1), 50)
   ) x
 $$;
@@ -530,12 +544,12 @@ $$;
 
 revoke execute on function
   public.find_user(text), public.send_request(uuid, text[]), public.approve_request(uuid, text[]), public.remove_friend(uuid),
-  public.set_shares(uuid, text[]), public.friends_home(), public.friend_feed(timestamptz, uuid, int), public.friend_run(uuid, uuid),
+  public.set_shares(uuid, text[]), public.friends_home(), public.friend_feed(timestamptz, uuid, int, uuid), public.friend_run(uuid, uuid),
   public.set_kudos(uuid, uuid, boolean), public.run_kudos(uuid), public.kudos_seen(timestamptz)
   from public, anon, authenticated;
 grant execute on function
   public.find_user(text), public.send_request(uuid, text[]), public.approve_request(uuid, text[]), public.remove_friend(uuid),
-  public.set_shares(uuid, text[]), public.friends_home(), public.friend_feed(timestamptz, uuid, int), public.friend_run(uuid, uuid),
+  public.set_shares(uuid, text[]), public.friends_home(), public.friend_feed(timestamptz, uuid, int, uuid), public.friend_run(uuid, uuid),
   public.set_kudos(uuid, uuid, boolean), public.run_kudos(uuid), public.kudos_seen(timestamptz)
   to authenticated;
 

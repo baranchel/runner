@@ -78,7 +78,9 @@ export default function RootLayout() {
           <Stack.Screen name="achievements/[key]" options={detail} />
           <Stack.Screen name="achievements/runs" options={detail} />
           <Stack.Screen name="achievements/new" options={{ presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="friends/index" options={{ ...largeHeader, title: 'Friends' }} />
+          <Stack.Screen name="friends/index" options={{ ...largeHeader, title: 'Add a person' }} />
+          <Stack.Screen name="friends/waiting" options={{ ...largeHeader, title: 'Waiting for you' }} />
+          <Stack.Screen name="person/[id]" options={detail} />
           <Stack.Screen name="friends/[id]" options={detail} />
           <Stack.Screen name="friend-run/[owner]/[id]" options={detail} />
           <Stack.Screen name="trainee/[tid]" options={detail} />

@@ -1,7 +1,7 @@
 // Run: node src/friends/friends.check.ts
 import {
-  asRun, cleanUsername, DEFAULT_SHARES, inFeed, initials, justFriends, linkMode, mergeFeed, names, removeFriendText, sharesText, toChoose, toggleShare,
-  validUsername, willSee, withKudos, type FeedItem, type Link, type Person,
+  asRun, byDay, cleanUsername, dayTitle, DEFAULT_SHARES, inFeed, initials, justFriends, kudosByRun, linkMode, mergeFeed, names, removeFriendText, sharedSummary, sharesText, toChoose, toggleShare,
+  validUsername, waiting, willSee, withKudos, type FeedItem, type Link, type Person,
 } from './friends.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
@@ -52,6 +52,24 @@ const item = (owner: string, id: string): FeedItem => ({
 eq(mergeFeed([item('a', '1')], [item('a', '1'), item('b', '1'), item('a', '2')]).map(x => x.owner + x.id), ['a1', 'b1', 'a2'], 'no doubles; same id of another person stays')
 eq([withKudos(item('a', '1'), true).kudos, withKudos(item('a', '1'), false).kudos], [2, 1], 'kudos on; off when never given')
 eq(withKudos(withKudos(item('a', '1'), true), false), item('a', '1'), 'given and taken back')
+
+// days
+const now = new Date(2026, 11, 19, 0, 5)
+eq(['2026-12-19', '2026-12-18', '2026-12-17', '2025-12-31', '2026-12-20'].map(x => dayTitle(x, now)),
+  ['Today', 'Yesterday', 'Thu, Dec 17', 'Wed, Dec 31, 2025', 'Sun, Dec 20'], 'day titles; a friend can already be in tomorrow')
+eq(dayTitle('2026-03-28', new Date(2026, 2, 29, 12)), 'Yesterday', 'across a clock change')
+const on = (id: string, date: string) => ({ ...item('a', id), date })
+const days = byDay([on('1', '2026-12-19'), on('2', '2026-12-19'), on('3', '2026-12-18'), on('4', '2026-12-19')], now)
+eq(days.map(x => [x.title, x.data.map(y => y.id).join()]), [['Today', '1,2'], ['Yesterday', '3'], ['Today', '4']], 'feed order kept')
+eq(new Set(days.map(x => x.key)).size, 3, 'a day that comes twice has its own key')
+
+// bell
+const kudo = (person: Person, runId: string) => ({ person, runId, createdAt: '2026-12-19T06:00:00Z' })
+eq(kudosByRun([kudo(a, 'r2'), kudo(b, 'r1'), kudo(c, 'r2')]).map(x => [x.runId, names(x.people)]), [['r2', 'Dana Katz and Noa R'], ['r1', 'Yoni Levi']], 'one row per run')
+const home = { friends: [l(a, ['map'])], received: [], sent: [l(d, [])], kudos: [] }
+eq([waiting(null, 0), waiting(null, 1), waiting(home, 0), waiting({ ...home, received: [l(b, [])] }, 0), waiting({ ...home, kudos: [kudo(a, 'r')] }, 0), waiting({ ...home, friends: links }, 0)],
+  [false, true, false, true, true, true], 'what lights the bell; a sent request does not')
+eq([sharedSummary([]), sharedSummary(['map', 'hr'])], ['Basics only', 'Basics + 2 more'], 'sharing in short')
 
 // nothing extra shared → a run without extras
 const bare = asRun({ ...item('a', '1') })
