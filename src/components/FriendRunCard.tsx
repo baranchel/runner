@@ -1,11 +1,14 @@
-// One run of a friend, in the feed and on their page (there without the name). Only what they share: the basics, and the type if shared.
-// ponytail: the map (next task) goes between the name and the distance.
+// One run of a friend, in the feed and on their page (there without the name). Only what they share: the basics, and the type and map if shared.
+import { useMemo } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import type { FeedItem } from '../friends/friends'
+import { theirPicture } from '../routes/picture'
+import { asLine } from '../routes/timed'
 import { useUnits } from '../store/useProfileStore'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
 import { font, palette, runTypeColor, shape } from '../utils/tokens'
+import { WideMap } from './MapCard'
 import { PersonRow } from './Person'
 import { Reactions } from './Reactions'
 
@@ -15,6 +18,7 @@ export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudo
   const type = item.typeName
     ? <><Text style={{ color: item.typeHue != null ? runTypeColor(item.typeHue) : palette.inkQuaternary }}>● </Text>{item.typeName}</>
     : null
+  const route = useMemo(() => asLine(item.route), [item.route])
   const open = () => router.push(`/friend-run/${item.owner}/${item.id}`)
   return (
     // accessible={false}: as one element it would hide the name and the buttons from VoiceOver; there the numbers open the run
@@ -25,6 +29,7 @@ export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudo
           <PersonRow name={item.person.name} sub={type} />
         </TouchableOpacity>
       ) : type && <Text style={font.caption}>{type}</Text>}
+      {route && <WideMap picture={theirPicture(item.owner, item.id)} route={route} color={item.typeHue != null ? runTypeColor(item.typeHue) : palette.running} height={140} radius={10} />}
       <TouchableOpacity style={s.numbers} activeOpacity={0.7} onPress={open} accessibilityRole="button" accessibilityHint="Opens the run">
         <Text style={font.number}>{fmtDistance(item.distanceKm, dist)}</Text>
         <Text style={font.support}>{[fmtMMSS(item.timeSec), item.distanceKm > 0 && fmtPace(item.timeSec / item.distanceKm, dist)].filter(Boolean).join('  ·  ')}</Text>

@@ -2,8 +2,7 @@ import { memo } from 'react'
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useAchievements } from '../achievements/useAchievements'
-import { useRoute } from '../routes/useRoute'
-import { useRunSource } from '../run/RunSource'
+import { useRunSource, useSourceRoute } from '../run/RunSource'
 import { labelRows } from '../subtypes/subtypes'
 import { clock } from '../targets/words'
 import type { Run } from '../types'
@@ -31,8 +30,8 @@ export const RunCard = memo(function RunCard({ run, unit, checked, onPress, disa
   isNew?: boolean         // RA-49: a trainee's run the coach hasn't seen (Tartan dot)
 }) {
   const router = useRouter()
-  const { typeMap, eff, readOnly, base } = useRunSource()  // RA-49: own run or a trainee's
-  const route = useRoute(run.id)
+  const { typeMap, eff, readOnly, base, maps } = useRunSource()  // RA-49: own run or a trainee's
+  const { route, picture } = useSourceRoute(run.id)
   const { fontScale } = useWindowDimensions()
   const type = run.typeId ? typeMap[run.typeId] : null
   const typeColor = type ? runTypeColor(type.hue) : palette.inkQuaternary
@@ -52,9 +51,9 @@ export const RunCard = memo(function RunCard({ run, unit, checked, onPress, disa
       accessibilityState={checked === undefined ? undefined : { selected: checked }}
       onPress={() => (onPress ? onPress(run) : router.push(`${base}/${run.id}`))}
     >
-      {!readOnly && (   // routes stay on the runner's own phone, so a coach gets no empty map either
+      {maps && (   // a trainee who wasn't told yet that a coach sees maps: no empty boxes
         <View>
-          <RouteMap runId={run.id} route={route} color={typeColor} width={MAP} height={MAP} />
+          <RouteMap runId={picture} route={route} color={typeColor} width={MAP} height={MAP} />
           {checked !== undefined && <View style={s.check}><Check on={checked} /></View>}
         </View>
       )}

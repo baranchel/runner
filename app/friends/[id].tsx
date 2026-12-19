@@ -6,6 +6,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { approveRequest, sendRequest } from '../../src/api/friends'
 import { PersonRow } from '../../src/components/Person'
 import { DEFAULT_SHARES, SHARE_LABEL, SHARES, toggleShare, type Share } from '../../src/friends/friends'
+import { uploadRoutes } from '../../src/routes/uploadRoutes'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { Group, Section } from '../../src/components/ui'
 import { buttons, font, palette, shape } from '../../src/utils/tokens'
@@ -51,6 +52,7 @@ export default function FriendSharing() {
     setBusy(false)
     if (!res) return failed()
     refresh()
+    if (mode === 'approve' && res.data === true) uploadRoutes()
     if (res.data === 'received') Alert.alert(`${first} already asked you`, 'Their request is under the bell, on the People tab.')
     else if (res.data === false) Alert.alert('Request not there any more', `${first} cancelled it.`)
     leave()
@@ -72,7 +74,7 @@ export default function FriendSharing() {
             <View key={x} style={s.row}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={font.body}>{SHARE_LABEL[x]}</Text>
-                {x === 'map' && <Text style={font.caption}>Maps are coming later. We'll ask you again before showing any route.</Text>}
+                {x === 'route' && <Text style={font.caption}>The whole route, with the start and end. It can show where you live.</Text>}
               </View>
               <Switch value={shares.includes(x)} onValueChange={() => flip(x)} disabled={busy} accessibilityLabel={SHARE_LABEL[x]}
                 trackColor={{ true: palette.running, false: palette.fill }} ios_backgroundColor={palette.fill} />

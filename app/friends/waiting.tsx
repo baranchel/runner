@@ -1,4 +1,4 @@
-// The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, new kudos.
+// The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, who sees maps, new kudos.
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
@@ -7,6 +7,7 @@ import { approveRequest } from '../../src/api/friends'
 import { COACH_SEES, PersonRow, Small } from '../../src/components/Person'
 import { Chevron, Group } from '../../src/components/ui'
 import { declineCoach, dropFriendRequest, reloadPeople } from '../../src/friends/endLinks'
+import { uploadRoutes } from '../../src/routes/uploadRoutes'
 import { kudosByRun, names, toChoose, willSee, type Link, type NewKudos, type Person } from '../../src/friends/friends'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
@@ -49,12 +50,14 @@ export default function Waiting() {
     if (!res) return Alert.alert("Couldn't save", 'Check your connection and try again.')
     if (!res.data) Alert.alert('Request not there any more', `${first(p)} cancelled it.`)
     reloadPeople()
+    uploadRoutes(true)  // asks the server first: nothing is sent when nobody may see routes
   }
   // my coach sees everything anyway, so there is nothing to choose (null)
   const approveFriend = (l: Link) => (l.coachesMe ? approve(l.person, () => approveRequest(l.person.id, null)) : open(l.person, 'approve'))
 
   const requests = home?.received ?? [], choices = toChoose(home?.friends ?? []), byRun = kudosByRun(kudos)
-  const empty = home && !coachRequests.length && !requests.length && !choices.length && !byRun.length
+  const askMaps = !!home?.askMaps
+  const empty = home && !askMaps && !coachRequests.length && !requests.length && !choices.length && !byRun.length
 
   return (
     <ScrollView style={shape.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic"
@@ -87,8 +90,14 @@ export default function Waiting() {
         </Group>
       )}
 
-      {choices.length > 0 && (
+      {(choices.length > 0 || askMaps) && (
         <Group title="To choose">
+          {askMaps && (
+            <TouchableOpacity style={s.row} activeOpacity={0.6} onPress={() => router.push('/friends/maps')} accessibilityRole="button">
+              <Text style={[font.body, { flex: 1 }]}>Maps of your runs can now be shared. Choose who sees them.</Text>
+              <Chevron />
+            </TouchableOpacity>
+          )}
           {choices.map(({ person: p }) => (
             <TouchableOpacity key={p.id} style={s.row} activeOpacity={0.6} onPress={() => open(p, 'choose')} accessibilityRole="button">
               <Text style={[font.body, { flex: 1 }]}>{first(p)} no longer coaches you. You're still friends. Choose what {first(p)} sees.</Text>
