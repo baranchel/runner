@@ -1,16 +1,18 @@
-// RA-23: every target. Running (main first) · Date passed · Reached with its medals. Spec: 2026-12-15-personal-targets-design.md
+// RA-23: every target. Active (main first) · Date passed · Reached, one entry per time (RA-58). Specs: 2026-12-15-personal-targets-design.md, 2026-12-19-target-reached-design.md
 // Shared by the Targets page and the Progress side of the Runs tab; the screen around it scrolls.
+import { useState } from 'react'
 import { ActionSheetIOS, Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useUnits } from '../store/useProfileStore'
 import { useTargets, useTargetStore } from '../store/useTargetStore'
-import type { Standing } from '../targets/targets'
-import { leftText, medalText, progressOf, titleOf } from '../targets/words'
-import { fmtDate } from '../utils/format'
+import { isActive, reachedList, type Reached, type Standing } from '../targets/targets'
+import { leftText, medalName, medalText, progressOf, titleOf } from '../targets/words'
 import { buttons, font, palette, shape } from '../utils/tokens'
 import { Icon } from './Icon'
 import { TargetRow } from './TargetCard'
 import { Section } from './ui'
+
+const SHOWN = 5   // reached entries before "Show all"
 
 export function TargetsList() {
   const router = useRouter()
@@ -18,9 +20,9 @@ export function TargetsList() {
   const list = useTargets()
   const { stop, remove, retry, makeMain } = useTargetStore.getState()
 
-  const running = list.filter(x => x.state === 'running'), passed = list.filter(x => x.state === 'passed')
-  const last = (x: Standing) => x.medals[x.medals.length - 1]
-  const reached = list.filter(x => x.medals.length > 0).sort((a, b) => last(b).date.localeCompare(last(a).date))
+  const [all, setAll] = useState(false)
+
+  const active = list.filter(isActive), passed = list.filter(x => x.state === 'passed'), reached = reachedList(list)
 
   const edit = (id?: string) => router.push({ pathname: '/targets/edit', params: id ? { id } : {} })
   const confirmStop = (x: Standing) => Alert.alert('Stop this target?',
@@ -28,7 +30,7 @@ export function TargetsList() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Stop', style: 'destructive', onPress: () => stop(x.target.id) },
     ])
-  const confirmRemove = (x: Standing) => Alert.alert(`Remove "${titleOf(x, u)}"?`, x.medals.length ? 'Its medals are removed too.' : undefined, [
+  const confirmRemove = (x: Standing) => Alert.alert(`Remove "${titleOf(x, u)}"?`, x.medals.length ? `${x.medals.length === 1 ? 'Its medal is' : `All its ${x.medals.length} medals are`} removed too.` : undefined, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: () => remove(x.target.id) },
   ])
@@ -36,7 +38,7 @@ export function TargetsList() {
   const menu = (x: Standing, main: boolean) => {
     const items = [
       { label: 'Edit', run: () => edit(x.target.id) },
-      ...(main ? [] : [{ label: 'Make main', run: () => makeMain(x.target.id) }]),
+      ...(main || x.now ? [] : [{ label: 'Make main', run: () => makeMain(x.target.id) }]),
       { label: 'Stop', run: () => confirmStop(x) },
     ]
     ActionSheetIOS.showActionSheetWithOptions({
@@ -46,8 +48,7 @@ export function TargetsList() {
       destructiveButtonIndex: items.length - 1,
     }, i => items[i]?.run())
   }
-  const openMedal = (x: Standing) => {
-    const m = last(x)
+  const openMedal = ({ s: x, medal: m }: Reached) => {
     if (x.target.kind === 'run') router.push(`/run/${m.runId}`)
     else router.push({ pathname: '/achievements/runs', params: { from: m.from, to: m.to } })
   }
@@ -56,13 +57,13 @@ export function TargetsList() {
     <View style={s.list}>
       {list.length === 0 && <Text style={[font.support, s.empty]}>Set a target and your runs fill it in by themselves.</Text>}
 
-      {running.map((x, i) => {
+      {active.map((x, i) => {
         const rest = [x.target.repeats ? 'Repeats' : '', leftText(x)].filter(Boolean).join(' · ')
         return (
           <TouchableOpacity key={x.target.id} style={s.card} activeOpacity={0.8} onPress={() => menu(x, i === 0)}>
             <TargetRow s={x} unit={u} />
             <View style={s.between}>
-              <Text style={[font.caption, s.flex]}>{x.now ? `Reached on ${fmtDate(x.now.date)}` : progressOf(x, u).rest}</Text>
+              <Text style={[font.caption, s.flex]}>{progressOf(x, u).rest}</Text>
               <Text style={font.caption}>
                 {i === 0 && <Text style={s.main}>Main</Text>}
                 {i === 0 && rest ? ' · ' : ''}{rest}
@@ -86,22 +87,32 @@ export function TargetsList() {
       ))}
 
       {reached.length > 0 && <Section title="Reached" />}
-      {reached.map(x => (
-        <TouchableOpacity key={x.target.id} style={[s.card, s.medalRow]} activeOpacity={0.8} onPress={() => openMedal(x)}>
+      {(all ? reached : reached.slice(0, SHOWN)).map(x => (
+        <TouchableOpacity key={x.s.target.id + x.medal.from} style={[s.card, s.medalRow]} activeOpacity={0.8} onPress={() => openMedal(x)}>
           <Image source={require('../../assets/medal.png')} style={s.medal} />
           <View style={{ flex: 1 }}>
-            <Text style={font.bodyStrong} numberOfLines={1}>{titleOf(x, u)}</Text>
+            <Text style={font.bodyStrong} numberOfLines={1}>{medalName(x.s.target, x.medal, u)}</Text>
             <Text style={font.caption}>{medalText(x)}</Text>
           </View>
-          {x.target.repeats && <Text style={font.bodyStrong}>{x.medals.length}×</Text>}
-          {/* a running one is stopped first, from its card above */}
-          {x.state === 'done' && (
-            <TouchableOpacity hitSlop={16} onPress={() => confirmRemove(x)} accessibilityLabel={`Remove ${titleOf(x, u)}`}>
+          {/* waiting for its next period: still edited or stopped from here */}
+          {x.back && (
+            <TouchableOpacity hitSlop={14} onPress={() => menu(x.s, false)} accessibilityRole="button" accessibilityLabel={`Options for ${titleOf(x.s, u)}`}>
+              <Icon name="ellipsis" size={17} color={palette.inkSecondary} weight="semibold" />
+            </TouchableOpacity>
+          )}
+          {/* removes the target with all its medals, so only once per target; an active one is stopped first, from its card above */}
+          {x.last && x.s.state === 'done' && (
+            <TouchableOpacity hitSlop={16} onPress={() => confirmRemove(x.s)} accessibilityRole="button" accessibilityLabel={`Remove ${titleOf(x.s, u)}`}>
               <Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" />
             </TouchableOpacity>
           )}
         </TouchableOpacity>
       ))}
+      {!all && reached.length > SHOWN && (
+        <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => setAll(true)}>
+          <Text style={buttons.linkText}>Show all ({reached.length})</Text>
+        </TouchableOpacity>
+      )}
     </View>
   )
 }

@@ -28,7 +28,7 @@ export interface TargetRow extends Goal {
 export interface Medal { date: string; runId: string; from: string; to: string }
 export interface Standing {
   target: TargetRow
-  /** running = its time isn't over (may be reached already); passed = its time ran out unreached; done = over, only its medals are left */
+  /** running = still to reach, or a Repeat target waiting for its next period (`now` is set); passed = its time ran out unreached; done = reached for good or stopped, only its medals are left */
   state: 'running' | 'passed' | 'done'
   from: string                // the period shown (one run: starts_on)
   to: string | null           // last day that counts; null = open
@@ -38,7 +38,6 @@ export interface Standing {
   daysLeft: number | null
 }
 
-export const SHOW_DAYS = 7    // a reached one-run target stays in Running on the Targets screen this long, counting the day itself
 const startOf = (r: Run) => r.startedAt ?? r.date
 const between = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
@@ -71,7 +70,7 @@ export function standing(t: TargetRow, all: readonly Run[], ws: WeekStart, today
     const medals = hit ? [{ date: hit.date, runId: hit.id, from: hit.date, to: hit.date }] : []
     const vs = mine.flatMap(r => bringsOf(t, r) ?? [])
     const value = vs.length ? (t.goal_km != null && t.goal_sec != null ? Math.min(...vs) : Math.max(...vs)) : null
-    const state = t.ended_on || (hit && today >= addDays(hit.date, SHOW_DAYS)) ? 'done' : !hit && t.due_on && today > t.due_on ? 'passed' : 'running'
+    const state = t.ended_on || hit ? 'done' : t.due_on && today > t.due_on ? 'passed' : 'running'
     return { target: t, state, from: t.starts_on, to: t.due_on, value, medals, now: medals[0] ?? null, daysLeft: t.due_on ? between(today, t.due_on) : null }
   }
 
@@ -90,15 +89,24 @@ export function standing(t: TargetRow, all: readonly Run[], ws: WeekStart, today
   })
   const span = t.repeats ? spanOf(today, period, ws) : first
   const now = medals.find(m => m.from === span.from) ?? null
-  const state = t.ended_on ? 'done' : today <= span.to ? 'running' : now ? 'done' : 'passed'
+  const state = t.ended_on || (now && !t.repeats) ? 'done' : today <= span.to ? 'running' : 'passed'
   return { target: t, state, ...span, value: total(t, by.get(span.from) ?? []), medals, now, daysLeft: between(today, span.to) }
 }
 
 export const standings = (ts: readonly TargetRow[], runs: readonly Run[], ws: WeekStart, today: string): Standing[] =>
   [...ts].sort((a, b) => a.position - b.position).map(t => standing(t, runs, ws, today))
 
-/** The Dashboard shows what is still to reach; a reached target leaves it at once (a Repeat one is back when its next period starts). */
-export const onDashboard = (s: Standing): boolean => s.state === 'running' && !s.now
+/** Home and the active list show what is still to reach; a reached target leaves at once (a Repeat one is back when its next period starts). */
+export const isActive = (s: Standing): boolean => s.state === 'running' && !s.now
+
+/** One line of the Reached list. last = the target's newest one; back = on that line, the day a waiting Repeat target is active again. */
+export interface Reached { s: Standing; medal: Medal; last: boolean; back: string | null }
+/** Every time any target was reached, newest first (RA-58). */
+export const reachedList = (list: readonly Standing[]): Reached[] =>
+  list.flatMap(s => s.medals.map((medal, i): Reached => {
+    const last = i === s.medals.length - 1
+    return { s, medal, last, back: last && s.state === 'running' && s.now ? addDays(medal.to, 1) : null }
+  })).sort((a, b) => b.medal.date.localeCompare(a.medal.date))
 
 /** The medal still to celebrate: the latest one, unless it (or a later day of its period) was celebrated already. */
 export function newMedal(s: Standing): Medal | null {
