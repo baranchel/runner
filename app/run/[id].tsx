@@ -14,6 +14,7 @@ import { useRunStore } from '../../src/store/useRunStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useTypeMap } from '../../src/store/useRunTypeStore'
 import { useRunSource, useSourceRoute, useSourceStarts } from '../../src/run/RunSource'
+import { canShare } from '../../src/share/share'
 import { displayName } from '../../src/shoes/shoes'
 import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
@@ -505,6 +506,7 @@ export default function RunDetail() {
       {/* compare with another run, edit bad HealthKit readings (own runs only); a read-only run shows just back */}
       {!readOnly && (
         <Stack.Toolbar placement="right">
+          {canShare && <Stack.Toolbar.Button icon="square.and.arrow.up" accessibilityLabel="Share" onPress={() => router.push(`/run/${run.id}/share`)} />}
           <Stack.Toolbar.Button icon="arrow.left.arrow.right" accessibilityLabel="Compare" onPress={() => setSheetOpen(true)} />
           <Stack.Toolbar.Button icon="pencil" accessibilityLabel="Edit" onPress={() => setEditing(true)} />
         </Stack.Toolbar>
