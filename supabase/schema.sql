@@ -6,6 +6,7 @@
 
 create table public.profiles (
   user_id       uuid primary key default auth.uid() references auth.users on delete cascade,
+  maps_ask      boolean not null default false,              -- friends' maps: asks once which friends see maps (only set by that migration)
   unit          text check (unit in ('km', 'mi')),           -- RA-6: null = phone region default
   temp_unit     text check (temp_unit in ('c', 'f')),
   weight_unit   text check (weight_unit in ('kg', 'lb')),
@@ -222,9 +223,9 @@ create table public.friendships (
   requester        uuid not null references auth.users on delete cascade,
   addressee        uuid not null references auth.users on delete cascade,
   requester_shares text[]
-    check (requester_shares <@ array['map', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe']),
+    check (requester_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe']),
   addressee_shares text[] default '{}'
-    check (addressee_shares <@ array['map', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe']),
+    check (addressee_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe']),
   accepted_at      timestamptz,
   created_at       timestamptz not null default now(),
   primary key (requester, addressee),
@@ -255,6 +256,7 @@ create table public.coachings (
   coach       uuid not null references auth.users on delete cascade,
   trainee     uuid not null references auth.users on delete cascade,
   accepted_at timestamptz,
+  maps        boolean not null default false,   -- the trainee was told that this coach sees maps
   created_at  timestamptz not null default now(),
   primary key (coach, trainee),
   check (coach <> trainee)
@@ -293,6 +295,75 @@ where f.accepted_at is not null
   and auth.uid() in (f.requester, f.addressee)
   and case when f.requester = r.user_id then f.requester_shares else f.addressee_shares end is not null
   and r.date >= coalesce(p.runs_from, '-infinity'::date);
+
+-- Routes of runs, only while someone may see them (private.route_need). The phone keeps its own copy.
+create table public.routes (
+  user_id   uuid not null,
+  run_id    uuid not null,
+  line      jsonb check (jsonb_typeof(line) = 'array' and octet_length(line::text) <= 100000),     -- [[x, y], …]; null = the run has no route
+  track     jsonb check (jsonb_typeof(track) = 'object' and octet_length(track::text) <= 300000),  -- with times, for coaches only
+  full_sent boolean not null default false,   -- nothing left to send: the track is here, or the run has no route
+  primary key (user_id, run_id),
+  foreign key (user_id, run_id) references public.runs (user_id, id) on delete cascade
+);
+-- No policies and no grants: the app reaches it only through the functions below.
+alter table public.routes enable row level security;
+revoke all on public.routes from anon, authenticated;
+
+-- What others may see of this person's routes: 'track' (line and times, a coach), 'line' (a friend) or 'none'.
+create function private.route_need(who uuid) returns text
+language sql stable set search_path = '' as $$
+  select case
+    when exists (select 1 from public.coachings c where c.trainee = who and c.accepted_at is not null and c.maps) then 'track'
+    when exists (select 1 from public.friendships f where f.accepted_at is not null
+      and ((f.requester = who and 'route' = any(f.requester_shares)) or (f.addressee = who and 'route' = any(f.addressee_shares)))) then 'line'
+    else 'none' end
+$$;
+
+-- c coaches t, and t was told that a coach sees maps
+create function private.sees_routes(c uuid, t uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select 1 from public.coachings x where x.coach = c and x.trainee = t and x.accepted_at is not null and x.maps)
+$$;
+
+-- One change at a time per person's routes: an upload and the end of a link must not pass each other.
+create function private.lock_routes(who uuid) returns void
+language sql set search_path = '' as $$ select pg_advisory_xact_lock(hashtextextended('routes' || who::text, 0)) $$;
+
+-- Removes what nobody may see any more. What is needed is read after the lock, or it could be out of date.
+create function private.tidy_routes(who uuid) returns void
+language plpgsql set search_path = '' as $$
+declare need text;
+begin
+  perform private.lock_routes(who);
+  need := private.route_need(who);
+  if need = 'none' then delete from public.routes where user_id = who;
+  elsif need = 'line' then update public.routes set track = null, full_sent = false where user_id = who and full_sent and line is not null;
+  end if;
+end $$;
+
+-- After a link ends or someone shares less, whichever function (or account deletion) did it. Always in the same order, so two can't wait for each other.
+create function private.link_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  was jsonb := to_jsonb(old);
+  now jsonb := case when tg_op = 'UPDATE' then to_jsonb(new) end;
+  who uuid;
+begin
+  for who in
+    select (was ->> side)::uuid from unnest(array['trainee', 'requester', 'addressee']) side
+    where was ? side and (now is null or was -> (side || '_shares') is distinct from now -> (side || '_shares'))
+    order by 1
+  loop perform private.tidy_routes(who); end loop;
+  return null;
+end $$;
+create trigger tidy after update or delete on public.friendships for each row execute function private.link_changed();
+create trigger tidy after delete on public.coachings for each row execute function private.link_changed();
+
+create function private.route_line(owner_id uuid, run uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select x.line from public.routes x where x.user_id = owner_id and x.run_id = route_line.run
+$$;
 
 create function private.person(who uuid, short boolean default false) returns jsonb
 language sql stable set search_path = '' as $$
@@ -344,7 +415,7 @@ language sql stable set search_path = '' as $$
   select jsonb_build_object('id', r.id, 'owner', r.user_id, 'date', r.date, 'startedAt', r.started_at,
       'distanceKm', private.edited(r.edits, 'distanceKm', to_jsonb(r.distance_km)),
       'timeSec', private.edited(r.edits, 'timeSec', to_jsonb(r.time_sec)))
-    || case when 'map' = any(shares) then jsonb_build_object('map', true) else '{}' end
+    || case when 'route' = any(shares) then jsonb_build_object('route', private.route_line(r.user_id, r.id)) else '{}' end
     || case when 'type' = any(shares) then jsonb_build_object(
          'name', private.edited(r.edits, 'name', to_jsonb(r.name)),
          'typeName', (select t.name from public.run_types t where t.id = r.type_id and t.user_id = r.user_id),
@@ -415,6 +486,7 @@ declare
   me  uuid := auth.uid();
   rel text;
 begin
+  shares := array_remove(shares, 'map');  -- an app from before friends' maps
   if private.coaches(other, me) then shares := null; end if;
   insert into public.friendships (requester, addressee, requester_shares) values (me, other, shares) on conflict do nothing;
   update public.friendships set requester_shares = shares where requester = me and addressee = other and accepted_at is null;
@@ -427,6 +499,7 @@ end $$;
 create function public.approve_request(other uuid, shares text[]) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
+  shares := array_remove(shares, 'map');
   if private.coaches(other, auth.uid()) then shares := null; end if;
   update public.friendships set accepted_at = coalesce(accepted_at, now()), addressee_shares = shares
   where requester = other and addressee = auth.uid();
@@ -447,6 +520,7 @@ create function public.set_shares(other uuid, shares text[]) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid();
 begin
+  shares := array_remove(shares, 'map');
   if private.coaches(other, me) then shares := null;
   elsif shares is null then return false; end if;
   update public.friendships set
@@ -483,7 +557,10 @@ language sql stable security definer set search_path = '' as $$
     'received', (select coalesce(jsonb_agg(link order by name), '[]') from people where not friends and not asked),
     'sent',     (select coalesce(jsonb_agg(link order by name), '[]') from people where not friends and asked),
     'kudos',    (select coalesce(jsonb_agg(jsonb_build_object('person', private.person(k.giver), 'runId', k.run_id, 'createdAt', k.created_at) order by k.created_at desc), '[]')
-                 from public.kudos k where k.owner = auth.uid() and not k.seen))
+                 from public.kudos k where k.owner = auth.uid() and not k.seen),
+    'askMaps',  exists (select 1 from public.coachings c where c.trainee = auth.uid() and c.accepted_at is not null and not c.maps)
+                or (exists (select 1 from public.profiles p where p.user_id = auth.uid() and p.maps_ask)
+                    and exists (select 1 from links l where (l.friends or l.asked) and case when l.asked then l.requester_shares else l.addressee_shares end is not null)))
 $$;
 
 -- Friends' runs, newest first; who = only that friend's. Next page: startedAt + id of the last row.
@@ -494,6 +571,7 @@ language sql stable security definer set search_path = '' as $$
     || case when 'type' = any(x.shares) then jsonb_build_object(
          'typeName', (select t.name from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id),
          'typeHue', (select t.hue from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id)) else '{}' end
+    || case when 'route' = any(x.shares) then jsonb_build_object('route', private.route_line((x.run).user_id, x.id)) else '{}' end
     || private.kudos_of((x.run).user_id, x.id) order by x.at desc, x.id desc), '[]')
   from (
     select v.run, v.shares, (v.run).started_at as at, (v.run).id as id
@@ -618,11 +696,11 @@ end $$;
 
 -- Only the trainee. Approving twice (a retry) is fine. false = the request is gone.
 -- What they shared with this person as a friend is cleared: the coach sees everything now, and nothing after it ends until they choose again.
-create function public.approve_coach(coach_id uuid) returns boolean
+create function public.approve_coach(coach_id uuid, maps boolean default false) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid();
 begin
-  update public.coachings set accepted_at = coalesce(accepted_at, now()) where coach = coach_id and trainee = me;
+  update public.coachings c set accepted_at = coalesce(c.accepted_at, now()), maps = c.maps or approve_coach.maps where c.coach = coach_id and c.trainee = me;
   if not found then return false; end if;
   update public.friendships set
     requester_shares = case when requester = me then null else requester_shares end,
@@ -661,6 +739,7 @@ create function public.trainee_data(trainee_id uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case when private.coaches(auth.uid(), trainee_id) then
     jsonb_build_object(
+      'maps', private.sees_routes(auth.uid(), trainee_id),
       'runs',  (select coalesce(jsonb_agg(private.coached_run(r) order by r.date desc, r.started_at desc nulls last), '[]')
                 from private.trainee_runs(trainee_id) r),
       'types', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'hue', t.hue)), '[]')
@@ -676,10 +755,82 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke execute on function
-  public.send_coach_request(uuid), public.approve_coach(uuid), public.remove_coaching(uuid, uuid),
+  public.send_coach_request(uuid), public.approve_coach(uuid, boolean), public.remove_coaching(uuid, uuid),
   public.coach_home(date), public.trainee_data(uuid)
   from public, anon, authenticated;
 grant execute on function
-  public.send_coach_request(uuid), public.approve_coach(uuid), public.remove_coaching(uuid, uuid),
+  public.send_coach_request(uuid), public.approve_coach(uuid, boolean), public.remove_coaching(uuid, uuid),
   public.coach_home(date), public.trainee_data(uuid)
+  to authenticated;
+
+-- ─── Routes for friends and coaches ─────────────────────────────────────────
+-- Check after any change here: supabase/tests/routes.sql
+
+-- For the owner's phone: what to upload ('none' / 'line' / 'track') and for which runs, newest first. Also cleans up.
+create function public.routes_missing() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); need text;
+begin
+  perform private.tidy_routes(me);
+  need := private.route_need(me);
+  delete from public.routes x where x.user_id = me and not exists (select 1 from private.trainee_runs(me) r where r.id = x.run_id);
+  return jsonb_build_object('need', need, 'runs', (
+    select coalesce(jsonb_agg(r.id order by r.date desc, r.started_at desc nulls last), '[]') from private.trainee_runs(me) r
+    where need <> 'none' and not exists (
+      select 1 from public.routes x where x.user_id = me and x.run_id = r.id and (need = 'line' or x.full_sent))));
+end $$;
+
+-- rows = [{ run, line, track, full }], at most 20. Only the caller's own runs, and only what someone may see now.
+-- Returns what is needed now, so the phone stops when nobody may see routes any more.
+create function public.save_routes(rows jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); need text;
+begin
+  perform private.lock_routes(me);
+  need := private.route_need(me);
+  if need = 'none' then return need; end if;
+  insert into public.routes (user_id, run_id, line, track, full_sent)
+  select me, r.id, x.line, case when need = 'track' then x.track end, x.line is null or (need = 'track' and coalesce(x."full", false))
+  from (select * from jsonb_to_recordset(rows) as y(run uuid, line jsonb, track jsonb, "full" boolean) limit 20) x
+  join private.trainee_runs(me) r on r.id = x.run
+  on conflict (user_id, run_id) do update set line = excluded.line, track = excluded.track, full_sent = excluded.full_sent
+    where excluded.line is not null or routes.line is null;  -- another phone that doesn't have the route must not remove it
+  return need;
+end $$;
+
+-- The page "Maps of your runs": the Map switch on for these friends and off for the others; these coaches' trainee was told.
+create function public.answer_maps(friends uuid[], coaches uuid[]) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  update public.friendships f set
+    requester_shares = case when f.requester = me then array_remove(f.requester_shares, 'route') || case when f.addressee = any(friends) then array['route'] else '{}' end else f.requester_shares end,
+    addressee_shares = case when f.addressee = me then array_remove(f.addressee_shares, 'route') || case when f.requester = any(friends) then array['route'] else '{}' end else f.addressee_shares end
+  where (f.requester = me and f.requester_shares is not null)
+     or (f.addressee = me and f.accepted_at is not null and f.addressee_shares is not null);
+  update public.coachings c set maps = true where c.trainee = me and c.coach = any(coaches) and c.accepted_at is not null;
+  update public.profiles p set maps_ask = false where p.user_id = me and p.maps_ask;
+end $$;
+
+-- { run: line } for up to 30 runs of a trainee who was told. Runs without a route are left out.
+create function public.trainee_routes(trainee_id uuid, runs uuid[]) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(r.id, x.line), '{}')
+  from private.trainee_runs(trainee_id) r join public.routes x on x.user_id = r.user_id and x.run_id = r.id
+  where r.id = any(runs[1:30]) and x.line is not null and private.sees_routes(auth.uid(), trainee_id)
+$$;
+
+create function public.trainee_track(trainee_id uuid, run uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select x.track from private.trainee_runs(trainee_id) r join public.routes x on x.user_id = r.user_id and x.run_id = r.id
+  where r.id = trainee_track.run and private.sees_routes(auth.uid(), trainee_id)
+$$;
+
+revoke execute on function
+  public.routes_missing(), public.save_routes(jsonb), public.answer_maps(uuid[], uuid[]),
+  public.trainee_routes(uuid, uuid[]), public.trainee_track(uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function
+  public.routes_missing(), public.save_routes(jsonb), public.answer_maps(uuid[], uuid[]),
+  public.trainee_routes(uuid, uuid[]), public.trainee_track(uuid, uuid)
   to authenticated;

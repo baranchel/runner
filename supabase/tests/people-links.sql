@@ -27,7 +27,7 @@ begin
 
   -- friends first: Dana shares notes, Avi the map. Cat is Avi's friend too.
   perform pg_temp.as_user(avi);
-  perform public.send_request(dana, array['map']); perform public.send_request(cat, '{}');
+  perform public.send_request(dana, array['route']); perform public.send_request(cat, '{}');
   perform pg_temp.as_user(cat); perform public.approve_request(avi, '{}');
   perform pg_temp.as_user(dana); perform public.approve_request(avi, array['notes']);
   perform pg_temp.as_user(avi);
@@ -51,7 +51,7 @@ begin
   j := public.friends_home() -> 'friends' -> 0;
   assert j -> 'shares' = 'null' and j -> 'coachesMe' = 'true' and j -> 'coachedByMe' = 'false', format('her choice is cleared %s', j);
   assert public.find_user('avi_' || tag) -> 'coachesMe' = 'true', 'search: he coaches me';
-  assert jsonb_array_length(public.friend_feed()) = 1 and public.friend_run(avi, ra) ? 'map', 'the trainee still sees the coach';
+  assert jsonb_array_length(public.friend_feed()) = 1 and public.friend_run(avi, ra) ? 'route', 'the trainee still sees the coach';
   assert public.set_shares(avi, array['hr']) and public.friends_home() -> 'friends' -> 0 -> 'shares' = 'null', 'a trainee cannot store a choice for the coach';
   perform pg_temp.as_user(avi);
   j := public.friend_feed(null, null, 1);
@@ -74,7 +74,7 @@ begin
   j := public.friends_home() -> 'friends' -> 0;
   assert j -> 'shares' = 'null' and j -> 'coachesMe' = 'false', 'she has to choose';
   assert jsonb_array_length(public.run_kudos(rd)) = 1 and jsonb_array_length(public.friend_feed()) = 1, 'kudos stay, she still sees his runs';
-  assert public.set_shares(avi, array['map']), 'she chooses';
+  assert public.set_shares(avi, array['route']), 'she chooses';
   perform pg_temp.as_user(avi);
   assert jsonb_array_length(public.friend_feed()) = 2 and not public.friend_run(dana, rd) ? 'notes', 'back in the feed with the new choice only';
 
@@ -89,7 +89,7 @@ begin
   perform pg_temp.as_user(avi);
   assert public.friends_home() -> 'received' -> 0 -> 'shares' = 'null', 'request without a choice';
   perform public.remove_coaching(avi, dana);
-  assert public.approve_request(dana, array['map']) and public.friend_run(dana, rd) is null, 'approved later: still nothing until she chooses';
+  assert public.approve_request(dana, array['route']) and public.friend_run(dana, rd) is null, 'approved later: still nothing until she chooses';
 
   -- he asks while he coaches: her approval carries no choice
   perform public.remove_friend(dana);

@@ -43,8 +43,8 @@ begin
     raise exception 'unknown share name accepted';
   exception when check_violation then null; end;
 
-  assert public.send_request(ann, array['map', 'hr']) = 'sent', 'request sent';
-  assert public.send_request(ann, array['map', 'notes']) = 'sent', 'asking again is still one request';
+  assert public.send_request(ann, array['route', 'hr']) = 'sent', 'request sent';
+  assert public.send_request(ann, array['route', 'notes']) = 'sent', 'asking again is still one request';
   assert jsonb_array_length(public.friends_home() -> 'sent') = 1, 'one request';
   assert public.friend_run(ann, r1) is null and public.friend_feed() = '[]' and public.friend_feed(who => ann) = '[]' and public.friends_home() -> 'sent' -> 0 -> 'lastDay' = 'null', 'waiting request sees nothing';
   assert not public.approve_request(ann, '{}'), 'nobody approves their own request';
@@ -53,26 +53,26 @@ begin
   -- Ann sees who asks, and approves sharing only the map
   perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
   j := public.friends_home() -> 'received' -> 0;
-  assert j -> 'person' ->> 'name' = 'Bob Baker' and j -> 'shares' = '["map", "notes"]', 'request: full name and what they share, the latest choice';
+  assert j -> 'person' ->> 'name' = 'Bob Baker' and j -> 'shares' = '["route", "notes"]', 'request: full name and what they share, the latest choice';
   assert public.send_request(bob, '{}') = 'received', 'asking back shows the waiting request';
-  assert public.approve_request(bob, array['map', 'hr']) and public.approve_request(bob, array['map']), 'approve, and again after a timeout';
-  assert public.friends_home() -> 'friends' -> 0 -> 'shares' = '["map"]', 'my side of the sharing';
+  assert public.approve_request(bob, array['route', 'hr']) and public.approve_request(bob, array['route']), 'approve, and again after a timeout';
+  assert public.friends_home() -> 'friends' -> 0 -> 'shares' = '["route"]', 'my side of the sharing';
   assert public.friend_feed() = '[]', 'own runs are not in the feed';
 
   -- Bob, now a friend
   perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
-  assert public.friends_home() -> 'friends' -> 0 -> 'shares' = '["map", "notes"]', 'the other side keeps its own sharing';
+  assert public.friends_home() -> 'friends' -> 0 -> 'shares' = '["route", "notes"]', 'the other side keeps its own sharing';
   j := public.friend_feed();
   assert jsonb_array_length(j) = 1, 'feed: the run before the start date is hidden';
   assert j -> 0 -> 'person' ->> 'name' = 'Ann Archer' and (j -> 0 ->> 'distanceKm')::float8 = 10.5, 'feed: full name, corrected distance';
   select array_agg(k order by k) into keys from jsonb_object_keys(j -> 0) k;
-  assert keys = basics, 'feed: basics only';
+  assert keys = (select array_agg(k order by k) from unnest(basics || array['route']) k), 'feed: basics and the map';
   assert public.friend_run(ann, r0) is null and not public.set_kudos(ann, r0, true), 'hidden run stays hidden';
   assert public.friend_feed((j -> 0 ->> 'startedAt')::timestamptz, r1) = '[]', 'next page skips the last row';
 
   -- each switch adds its own fields and nothing else
   for g in select * from (values
-      ('map', array['map']), ('type', array['name', 'segments', 'subType', 'typeHue', 'typeName']), ('splits', array['splits', 'splitsMi']),
+      ('route', array['route']), ('type', array['name', 'segments', 'subType', 'typeHue', 'typeName']), ('splits', array['splits', 'splitsMi']),
       ('hr', array['avgHr', 'hrCurve', 'maxHr', 'minHr', 'zones']), ('elevation', array['elevGain']),
       ('cadence', array['cadence', 'strideM']), ('notes', array['notes']), ('shoe', array['shoe'])) t(share, fields) loop
     perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
