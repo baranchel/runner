@@ -116,7 +116,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 
 ### Progress, targets, achievements
 - **Consistency:** a square per day, darker for more distance. Month, 20 weeks (first shown) or Year. Tap a day for its date and distance, tap that row for the run. Below: weeks in a row, longest run, days run.
-- **Targets:** the main one is marked "Main" in Tartan; sections Date passed and Reached; `medal.png` is never tinted. Reached has one entry per time reached (name with its period, date), the latest 5, then "Show all"; ⋯ on a target waiting for its next period ("Back on Jan 1"), ✕ on a finished one. Suggestions in New target: + sets the target, the text fills the form.
+- **Targets:** the main one is marked "Main" in Tartan; sections Date passed and Reached; `medal.png` is never tinted. Reached has one entry per time reached (name with its period, date), the latest 5, then "Show all"; ⋯ on a target waiting for its next period ("Back on Jan 1"), ✕ on a finished one. Swipe left: Edit (grey) + Delete (red, at the edge), only Delete on finished ones; a long swipe makes the red cover the row and asks on release. Suggestions in New target: + sets the target, the text fills the form.
 - **Badges:** white artwork tinted in one colour with the number drawn on it (always km; road and stopwatch have none). Three per row. A changing value is written under the badge, never on it.
 - **Badge page:** podium silver · gold · bronze on steps of 84 / 120 / 60 pt; streaks and totals have a progress card.
 - **Moment:** full screen, badge at half of the short side, one filled button, "Continue" as text.

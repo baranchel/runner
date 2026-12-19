@@ -30,6 +30,10 @@ If the run that reached it is deleted or edited so that the target is no longer 
 
 **Suggestions in New target (Bar, 2026-12-19):** + sets the target at once and goes back to the list. Tapping the suggestion's text still fills the form, to change it first.
 
+**Swipe left (Bar, 2026-12-19):** like My shoes, with Edit next to Delete (Delete at the edge). A long swipe goes straight to Delete, like Apple Music. Delete always asks first.
+- Active, Date passed, and a waiting target's newest entry: Edit + Delete. A finished target's newest entry: Delete. Older entries have no swipe, because one medal can't be deleted alone.
+- A running target that has medals offers "Stop, keep its 3 medals", "Delete with its 3 medals", Cancel. All others: Delete, Cancel.
+
 ## Code
 
 - `src/targets/targets.ts`: `SHOW_DAYS` goes, `onDashboard()` is now called `isActive()`. `standing()` gives `done` as soon as a Once or one-run target is reached; a waiting Repeat target stays `running` with `now` set. New pure `reachedList(standings)` → `{ s, medal, last, back }[]`, newest first (`last` = the target's newest entry, `back` = the day a waiting target is active again).
