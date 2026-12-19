@@ -420,7 +420,9 @@ The Health tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runnin
 - **Stored:** only what the user set, in the synced `targets` table (SQLite v14). Progress, reached periods and medals are computed from the runs by `standing()`, so deleting or editing a run corrects them.
 - **Kinds:** `km` and `runs` = a total per calendar week / month / year, Once or Repeat, counting the whole period. `run` = one run with a distance, a time or both, from the day it was made, with an optional last day.
 - **Timed distance:** fastest stretch anywhere in a run, `timeForKm()` in `src/achievements/badges.ts`: measured `bests` for badge distances (± 10 m), km splits for others.
-- **States:** running (a reached one-run target stays 7 days) · passed (time ran out) · done (over, only medals left). The Dashboard shows `onDashboard()`: running and not reached yet; a Repeat target is back when its next period starts.
+- **States:** running · passed (time ran out) · done (reached for good or stopped, only medals left). Home and the active list show `isActive()`: running and not reached yet. A reached Repeat target stays `running` with `now` set and is back when its next period starts.
+- **Reached list (RA-58):** `reachedList()` = one entry per medal, newest first; a waiting Repeat target is edited or stopped from its newest entry (⋯), a done one is removed there with all its medals (✕). Spec `docs/superpowers/specs/2026-12-19-target-reached-design.md`.
+- **Suggestions:** + sets the target at once; tapping the text only fills the form.
 - **Edit:** a target that was ever reached is stopped (`ended_on`) and replaced, so old medals keep their amount. Never reached: changed in place, and a period target then starts today (`startAfterEdit()`). `deleted` is a flag, because a pull can't report a missing row.
 - **Moment:** reached targets wait in `useNews.targets` and open before the badge moment. `celebrated_on` is the date of the celebrated run; it follows the account.
 - **Order:** `position`, lowest = main target.
