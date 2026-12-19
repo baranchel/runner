@@ -21,7 +21,7 @@ import { font, paceColors, palette, runTypeColor, shape } from '../../../src/uti
 import { fastestSplit, miToKm, splitsIn } from '../../../src/utils/units'
 
 const REPLAY_MS = 30_000   // at speed 1
-const MAX_FRAME_MS = 100   // away from the app: the replay waits instead of jumping ahead
+const MAX_FRAME_MS = 100   // after a hiccup the replay goes on instead of jumping ahead
 const NONE: Pt[] = []
 
 export default function RunMap() {
