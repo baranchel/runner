@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { FEED_PAGE } from '../api/friends'
-import { feedKey, names, type FeedItem } from '../friends/friends'
+import { feedKey, inFeed, names, toChoose, type FeedItem } from '../friends/friends'
 import { useCoachStore } from '../store/useCoachStore'
 import { useFriendsStore } from '../store/useFriendsStore'
 import { useUnits } from '../store/useProfileStore'
@@ -13,8 +13,8 @@ import { Icon } from './Icon'
 import { PersonRow } from './Person'
 import { Chevron } from './ui'
 
-/** "Give kudos" / "Kudos given", shared by the feed card and the friend's run. */
-export function KudosButton({ item, onPress }: { item: FeedItem; onPress: () => void }) {
+/** "Give kudos" / "Kudos given", shared by the feed card, the friend's run and a trainee's run. */
+export function KudosButton({ item, onPress }: { item: Pick<FeedItem, 'kudos' | 'mine'>; onPress: () => void }) {
   return (
     <View style={s.kudosRow}>
       <Text style={font.caption}>{item.kudos === 0 ? 'No kudos yet' : `${item.kudos} kudos`}</Text>
@@ -47,11 +47,14 @@ export function FriendsFeed() {
     if ((await giveKudos(x, !x.mine)) === false) Alert.alert("Couldn't save", 'Check your connection and try again.')
   }
   const news = home?.kudos ?? []
-  const noFriends = home != null && home.friends.length === 0
+  const noFriends = home != null && inFeed(home.friends).length === 0
+
+  // someone became my trainee after these rows were loaded: their runs moved to Trainees
+  const trainees = new Set(home?.friends.filter(l => l.coachedByMe).map(l => l.person.id))
 
   return (
     <FlatList
-      data={feed ?? []}
+      data={(feed ?? []).filter(x => !trainees.has(x.owner))}
       keyExtractor={feedKey}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={s.list}
@@ -63,7 +66,7 @@ export function FriendsFeed() {
         <View style={s.head}>
           {home != null && (
             <TouchableOpacity style={s.link} activeOpacity={0.7} onPress={() => router.push('/friends')} accessibilityRole="button">
-              <Text style={font.bodyStrong}>Your friends ({home.friends.length})</Text>
+              <Text style={font.bodyStrong}>Your friends ({inFeed(home.friends).length})</Text>
               <Chevron />
             </TouchableOpacity>
           )}
@@ -73,6 +76,13 @@ export function FriendsFeed() {
               <Chevron />
             </TouchableOpacity>
           )}
+          {toChoose(home?.friends ?? []).map(({ person: p }) => (
+            <TouchableOpacity key={p.id} style={s.news} activeOpacity={0.7} accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/friends/[id]', params: { id: p.id, mode: 'choose', name: p.name, username: p.username ?? '' } })}>
+              <Text style={s.newsText}>{p.name.split(' ')[0]} no longer coaches you. You're still friends. Choose what {p.name.split(' ')[0]} sees.</Text>
+              <Chevron />
+            </TouchableOpacity>
+          ))}
           {failed && <Text style={font.caption}>Couldn't load new runs. Check your connection and pull down to try again.</Text>}
           {news.length > 0 && (
             <TouchableOpacity style={s.news} activeOpacity={0.7}

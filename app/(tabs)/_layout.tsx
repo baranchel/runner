@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useIsFocused, useRouter } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
 import { useNews } from '../../src/achievements/useAchievements'
+import { toChoose } from '../../src/friends/friends'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useProfileStore, useZoneStarts } from '../../src/store/useProfileStore'
@@ -36,7 +37,7 @@ function useSavedZones() {
 export default function TabLayout() {
   useMoment()
   useSavedZones()
-  const friendNews = useFriendsStore(s => !!s.home && s.home.received.length + s.home.kudos.length > 0)
+  const friendNews = useFriendsStore(s => !!s.home && s.home.received.length + s.home.kudos.length + toChoose(s.home.friends).length > 0)
   const coachRequest = useCoachStore(s => (s.home?.received.length ?? 0) > 0)  // RA-49
   const waiting = friendNews || coachRequest
   return (

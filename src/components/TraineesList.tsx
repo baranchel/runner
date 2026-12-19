@@ -4,9 +4,10 @@ import { useCallback, useState } from 'react'
 import { Alert, FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { removeCoaching } from '../api/coach'
-import { hasNew, lastRunText, traineeList, type Trainee } from '../coach/coach'
+import { hasNew, lastRunText, removeTraineeText, traineeList, type Trainee } from '../coach/coach'
 import { useAuthStore } from '../store/useAuthStore'
 import { useCoachStore } from '../store/useCoachStore'
+import { useFriendsStore } from '../store/useFriendsStore'
 import { useUnits } from '../store/useProfileStore'
 import { fmtDistance } from '../utils/format'
 import { buttons, font, palette, shape } from '../utils/tokens'
@@ -25,12 +26,14 @@ export function TraineesList() {
   useFocusEffect(useCallback(() => { loadHome() }, []))
 
   const pull = async () => { setRefreshing(true); await loadHome(); setRefreshing(false) }
-  const remove = (t: Trainee, close: () => void) => Alert.alert(`Remove ${t.name}?`, `You won't see ${t.name.split(' ')[0]}'s runs any more.`, [
+  const isFriend = (id: string) => !!useFriendsStore.getState().home?.friends.some(l => l.person.id === id)
+  const remove = (t: Trainee, close: () => void) => Alert.alert(`Remove ${t.name}?`, removeTraineeText(t.name.split(' ')[0], isFriend(t.id)), [
     { text: 'Cancel', style: 'cancel', onPress: close },
     { text: 'Remove', style: 'destructive', onPress: async () => {
       if (!me || !(await removeCoaching(me, t.id))) { close(); return Alert.alert("Couldn't save", 'Check your connection and try again.') }
       drop(t.id)
       loadHome()
+      useFriendsStore.getState().refresh()  // still a friend: back in that list
     } },
   ])
   const list = traineeList(home?.trainees ?? [], text)

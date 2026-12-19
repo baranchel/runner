@@ -3,15 +3,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { removeCoaching } from '../../src/api/coach'
-import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
+import { isNewRun, monthYear, newestAt, removeTraineeText, summary } from '../../src/coach/coach'
 import { PersonRow } from '../../src/components/Person'
 import { RunCard } from '../../src/components/RunCard'
 import { Gone, RunSourceProvider, useTraineeSource } from '../../src/run/RunSource'
 import { useAuthStore } from '../../src/store/useAuthStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
+import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDistance, fmtPace } from '../../src/utils/format'
-import { Section } from '../../src/components/ui'
+import { Chevron, Section } from '../../src/components/ui'
+import { linkMode } from '../../src/friends/friends'
 import { font, palette, shape } from '../../src/utils/tokens'
 
 const BAR_H = 56
@@ -24,6 +26,7 @@ export default function TraineePage() {
   const me = useAuthStore(s => s.session?.user.id)
   const gone = useCoachStore(s => s.trainees[tid] === 'gone')
   const since = useCoachStore(s => s.home?.trainees.find(t => t.id === tid)?.since)
+  const friend = useFriendsStore(s => s.home?.friends.find(l => l.person.id === tid))
   const seen = useCoachStore(s => s.seen[tid])
   const source = useTraineeSource(tid)
   const [before] = useState(seen)  // dots = runs newer than the last visit; kept while the page is open
@@ -39,11 +42,12 @@ export default function TraineePage() {
   }, [source, tid])
 
   const pull = async () => { setRefreshing(true); await load(); setRefreshing(false) }
-  const remove = () => Alert.alert(`Remove ${name}?`, `You won't see ${first}'s runs any more.`, [
+  const remove = () => Alert.alert(`Remove ${name}?`, removeTraineeText(first, !!friend), [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: async () => {
       if (!me || !(await removeCoaching(me, tid))) return Alert.alert("Couldn't save", 'Check your connection and try again.')
       useCoachStore.getState().loadHome()
+      useFriendsStore.getState().refresh()  // still a friend: back in that list
       if (navigation.isFocused()) router.back()
       useCoachStore.getState().drop(tid)
     } },
@@ -58,6 +62,14 @@ export default function TraineePage() {
   const header = (
     <View style={s.head}>
       <PersonRow name={name} sub={[username ? `@${username}` : null, since ? `your trainee since ${monthYear(since)}` : null].filter(Boolean).join(' · ')} />
+      {friend && (
+        <TouchableOpacity style={s.friend} activeOpacity={0.7} accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/friends/[id]', params: { id: tid, mode: linkMode(friend), name, username } })}>
+          <Text style={[font.body, { flex: 1 }]}>Also your friend</Text>
+          <Text style={font.support}>What {first} sees</Text>
+          <Chevron />
+        </TouchableOpacity>
+      )}
       {failed && <Text style={font.caption}>Couldn't load {first}'s runs. Check your connection and pull down to try again.</Text>}
       {sum && (
         <>
@@ -126,6 +138,7 @@ const s = StyleSheet.create({
   list:     { paddingHorizontal: 16, paddingBottom: 32 },
   head:     { gap: 12, marginBottom: 12 },
   card:     { ...shape.card, gap: 6 },
+  friend:   { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   title:    { fontWeight: '600' },
   bars:     { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: BAR_H, marginTop: 4 },
   barCol:   { flex: 1, height: BAR_H, justifyContent: 'flex-end' },

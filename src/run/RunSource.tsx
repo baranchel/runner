@@ -20,7 +20,7 @@ export interface RunSource {
   typeMap: Record<string, RunType>
   shoes: (ShoeRow | TraineeShoe)[]
   eff: Record<string, SubType | null>   // saved ?? detected sub-type per run
-  readOnly: boolean                     // a trainee's run: no edit, type, shoe, compare, kudos or badges
+  readOnly: boolean                     // a trainee's run: no edit, type, shoe, compare or badges; kudos can be given
   base: string                          // route of these run screens: '/run' or '/trainee/<id>/run'
 }
 type Given = RunSource & { starts: Starts }
