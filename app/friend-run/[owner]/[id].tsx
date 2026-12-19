@@ -1,15 +1,17 @@
 // RA-48: a friend's run, read-only. Shows only what the server sent: a field that isn't shared isn't there.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { Stack, useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { friendRun } from '../../../src/api/friends'
 import { HrRangeBarsChart } from '../../../src/components/Chart'
-import { MapPlaceholder } from '../../../src/components/MapPlaceholder'
+import { MapCard } from '../../../src/components/MapCard'
 import { PersonRow } from '../../../src/components/Person'
 import { Reactions } from '../../../src/components/Reactions'
 import { SegmentsTable } from '../../../src/components/SegmentsTable'
 import { SplitsTable } from '../../../src/components/SplitsTable'
 import { asRun, withKudos, type FriendRun } from '../../../src/friends/friends'
+import { theirPicture } from '../../../src/routes/picture'
+import { asLine } from '../../../src/routes/timed'
 import { useFriendsStore } from '../../../src/store/useFriendsStore'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { labelRows } from '../../../src/subtypes/subtypes'
@@ -62,6 +64,8 @@ export default function FriendRunScreen() {
 }
 
 function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; onKudos: () => void }) {
+  const router = useRouter()
+  const route = useMemo(() => asLine(run.route), [run.route])
   const r = asRun(run)
   const typeColor = run.typeHue != null ? runTypeColor(run.typeHue) : palette.inkQuaternary
   const sub = labelRows(run.subType ?? null, dist)
@@ -90,7 +94,10 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
           {sub && <Text style={s.type}>{sub}</Text>}
         </View>
       )}
-      {run.map && <MapPlaceholder />}
+      {route && (
+        <MapCard picture={theirPicture(run.owner, run.id)} route={route} color={run.typeHue != null ? runTypeColor(run.typeHue) : palette.running}
+          onPress={() => router.push(`/friend-run/${run.owner}/${run.id}/map`)} />
+      )}
       <View style={s.grid}>
         {stats.map(([k, v]) => (
           <View key={k} style={s.stat}><Text style={s.statLabel}>{k}</Text><Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{v}</Text></View>

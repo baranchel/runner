@@ -1,4 +1,5 @@
 // RA-48 pure friends logic. No React Native imports: `node src/friends/friends.check.ts` runs it.
+import type { Pt } from '../routes/route.ts'
 import type { Run, Segment, Split, SubType } from '../types/index.ts'
 import { MONTHS } from '../utils/format.ts'
 import type { ZoneSeconds } from '../utils/zones.ts'
@@ -11,12 +12,13 @@ export const validUsername = (u: string) => /^[a-z0-9_]{3,20}$/.test(u)
 
 // ─── Sharing ─────────────────────────────────────────────────────────────────
 
-/** Same names as the DB check and private.shared_run(). Date, distance, time and pace are always shared. */
-export const SHARES = ['map', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe'] as const
+/** Same names as the DB check and private.shared_run(). Date, distance, time and pace are always shared.
+ *  'route' replaced 'map', which was on by default with the promise to ask again. */
+export const SHARES = ['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe'] as const
 export type Share = (typeof SHARES)[number]
-export const DEFAULT_SHARES: Share[] = ['map']
+export const DEFAULT_SHARES: Share[] = []
 export const SHARE_LABEL: Record<Share, string> = {
-  map: 'Map', type: 'Run type and structure', splits: 'Splits', hr: 'Heart rate and zones',
+  route: 'Map', type: 'Run type and structure', splits: 'Splits', hr: 'Heart rate and zones',
   elevation: 'Elevation', cadence: 'Cadence and stride', notes: 'Notes', shoe: 'Shoe',
 }
 /** One switch flipped; always in SHARES order. */
@@ -37,17 +39,21 @@ export interface Link {
   lastDay?: string | null; lastLabel?: string | null  // a friend's latest run I may see, 'YYYY-MM-DD', and its type if shared
 }
 export interface NewKudos { person: Person; runId: string; createdAt: string }
-export interface Home { friends: Link[]; received: Link[]; sent: Link[]; kudos: NewKudos[] }  // kudos: not opened yet, newest first
+export interface Home {
+  friends: Link[]; received: Link[]; sent: Link[]
+  kudos: NewKudos[]   // not opened yet, newest first
+  askMaps?: boolean   // the question about maps is still open; missing from a server without the friends-maps migration
+}
 
 export interface FeedItem {
   id: string; owner: string; date: string; startedAt: string
   distanceKm: number; timeSec: number
   person: Person; kudos: number; mine: boolean  // mine = I gave kudos
   typeName?: string | null; typeHue?: number | null  // only when they share the type
+  route?: Pt[] | null  // only when they share it; null = no route. Read it with asLine()
 }
 /** One friend's run. A field that isn't shared is missing; shared without data is null. */
 export interface FriendRun extends FeedItem {
-  map?: true
   name?: string; subType?: SubType | null; segments?: Segment[] | null
   splits?: Split[] | null; splitsMi?: Split[] | null
   avgHr?: number | null; minHr?: number | null; maxHr?: number | null; hrCurve?: [number, number][] | null; zones?: ZoneSeconds | null
@@ -70,9 +76,14 @@ export const willSee = (l: Link): string =>
     : `${l.person.name.split(' ')[0]} chooses what you see after you approve.`  // asked while I was their coach
 /** Friends who see nothing of mine until I choose: they stopped coaching me. */
 export const toChoose = (friends: readonly Link[]): Link[] => friends.filter(l => l.shares == null && !l.coachesMe)
-/** Something is under the bell (and a dot on the People tab): requests, a choice to make, new kudos. */
+/** The friends on the page "Maps of your runs". My coach sees maps anyway; a former coach has their own row under the bell. */
+export const mapLinks = (home: Home): { link: Link; waiting: boolean }[] => [
+  ...home.friends.filter(l => l.shares != null && !l.coachesMe).map(link => ({ link, waiting: false })),
+  ...home.sent.filter(l => l.shares != null && !l.coachesMe).map(link => ({ link, waiting: true })),
+]
+/** Something is under the bell (and a dot on the People tab): requests, a choice to make, the maps question, new kudos. */
 export const waiting = (home: Home | null, coachRequests: number): boolean =>
-  coachRequests > 0 || (!!home && home.received.length + home.kudos.length + toChoose(home.friends).length > 0)
+  coachRequests > 0 || (!!home && (!!home.askMaps || home.received.length + home.kudos.length + toChoose(home.friends).length > 0))
 /** "Basics" = date, distance, time, pace. */
 export const sharedSummary = (on: readonly Share[]): string => (on.length ? `Basics + ${on.length} more` : 'Basics only')
 /** What the sharing page shows for a friend. */

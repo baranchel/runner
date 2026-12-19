@@ -1,6 +1,6 @@
 // Apple Maps for a route (local module modules/route-map). null in Expo Go.
 import { requireOptionalNativeModule } from 'expo'
-import { File, Paths } from 'expo-file-system'
+import { Directory, File, Paths } from 'expo-file-system'
 import type { Mark } from './place'
 import type { Pt, Rect } from './route'
 
@@ -24,6 +24,16 @@ export function savedPicture(name: string): string | null {
     const f = new File(Paths.cache, 'route-maps', `${name}.jpg`)   // the folder RouteMapModule.swift writes to
     return f.exists ? f.uri : null
   } catch { return null }
+}
+
+/** Street pictures of someone else's runs carry the owner's id: run ids aren't unique across people, and forgetPictures() finds them. */
+export const theirPicture = (owner: string, run: string) => `of_${owner}_${run}`
+/** The link with this person ended. */
+export function forgetPictures(owner: string) {
+  try {
+    const dir = new Directory(Paths.cache, 'route-maps')
+    if (dir.exists) for (const f of dir.list()) if (f.name.startsWith(`of_${owner}_`)) f.delete()
+  } catch { /* they go at logout, or when iOS clears the cache */ }
 }
 
 let queue: Promise<unknown> = Promise.resolve()

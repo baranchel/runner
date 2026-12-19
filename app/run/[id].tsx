@@ -3,10 +3,8 @@ import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, Sty
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { runKudos } from '../../src/api/friends'
 import { Icon, type IconName } from '../../src/components/Icon'
-import { RouteMap } from '../../src/components/RouteMap'
-import { hasLiveMap } from '../../src/routes/picture'
+import { MapCard } from '../../src/components/MapCard'
 import { usePlace } from '../../src/routes/usePlace'
-import { useRoute } from '../../src/routes/useRoute'
 import { TraineeKudos } from '../../src/components/TraineeKudos'
 import { RunCard } from '../../src/components/RunCard'
 import { names, type Person } from '../../src/friends/friends'
@@ -15,7 +13,7 @@ import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useTypeMap } from '../../src/store/useRunTypeStore'
-import { useRunSource, useSourceStarts } from '../../src/run/RunSource'
+import { useRunSource, useSourceRoute, useSourceStarts } from '../../src/run/RunSource'
 import { displayName } from '../../src/shoes/shoes'
 import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
@@ -100,30 +98,15 @@ function Hero({ run, unit }: { run: Run; unit: DistUnit }) {
 }
 
 // ─── Map ─────────────────────────────────────────────────────────────────────
-// A still picture: a live map here would catch the finger that scrolls the page. Tap → live map. No GPS → no card.
+// Own run or a trainee's. No GPS, or nothing shared → no card.
 
-function MapCard({ run, color }: { run: Run; color: string }) {
+function RunMapCard({ run, color }: { run: Run; color: string }) {
   const router = useRouter()
-  const route = useRoute(run.id)
-  const place = usePlace(run.id, route)
-  const [width, setWidth] = useState(0)
-  if (!route) return null
-  return (
-    <TouchableOpacity
-      style={s.mapCard}
-      activeOpacity={0.8}
-      disabled={!hasLiveMap}
-      onPress={() => router.push(`/run/${run.id}/map`)}
-      onLayout={e => setWidth(e.nativeEvent.layout.width)}
-      accessibilityRole="button"
-      accessibilityLabel={place ? `Route map, ${place}` : 'Route map'}
-    >
-      {width > 0 ? <RouteMap runId={run.id} route={route} color={color} width={width} height={MAP_H} radius={0} detail /> : <View style={{ height: MAP_H }} />}
-      {place ? <Text style={s.mapPlace} numberOfLines={1}>{place}</Text> : null}
-    </TouchableOpacity>
-  )
+  const { readOnly, base } = useRunSource()
+  const { route, picture } = useSourceRoute(run.id)
+  const place = usePlace(run.id, readOnly ? null : route)  // looking a place up sends points to Apple: own runs only
+  return route && <MapCard picture={picture} route={route} color={color} place={place} onPress={() => router.push(`${base}/${run.id}/map`)} />
 }
-const MAP_H = 200
 
 // ─── Stat Grid ───────────────────────────────────────────────────────────────
 
@@ -562,8 +545,7 @@ export default function RunDetail() {
           {readOnly ? <TraineeKudos run={run.id} /> : <KudosLine id={run.id} />}
         </View>
 
-        {/* own runs only: routes never leave the phone, so a trainee's run has none */}
-        {!readOnly && <MapCard run={run} color={typeColor} />}
+        <RunMapCard run={run} color={typeColor} />
 
         {/* summary */}
         <View style={s.summary}>
@@ -667,8 +649,6 @@ const s = StyleSheet.create({
   statNone: { ...font.support, fontWeight: '600' },
 
   fact:      { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  mapCard:   { ...shape.card, padding: 0, overflow: 'hidden' },
-  mapPlace:  { ...font.support, color: palette.ink, paddingVertical: 12, paddingHorizontal: 16 },
   wonRow:    { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
 
   chartCard:    { ...shape.card, padding: 0, overflow: 'hidden' },

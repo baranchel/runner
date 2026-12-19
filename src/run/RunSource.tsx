@@ -4,6 +4,10 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import type { TraineeShoe } from '../coach/coach'
+import { useTraineeRoute } from '../coach/traineeRoutes'
+import { theirPicture } from '../routes/picture'
+import type { Pt } from '../routes/route'
+import { useRoute } from '../routes/useRoute'
 import type { ShoeRow } from '../shoes/shoes'
 import { useCoachStore } from '../store/useCoachStore'
 import { useZoneStarts } from '../store/useProfileStore'
@@ -22,6 +26,8 @@ export interface RunSource {
   eff: Record<string, SubType | null>   // saved ?? detected sub-type per run
   readOnly: boolean                     // a trainee's run: no edit, type, shoe, compare or badges; kudos can be given
   base: string                          // route of these run screens: '/run' or '/trainee/<id>/run'
+  tid: string | null                    // whose runs: null = the user's own
+  maps: boolean                         // routes can show: always for own runs, a trainee's once they were told that a coach sees them
 }
 type Given = RunSource & { starts: Starts }
 
@@ -35,7 +41,7 @@ export function useRunSource(): RunSource {
   const typeMap = useTypeMap()
   const shoes = useShoeStore(s => s.shoes)
   const eff = useEffectiveSubTypes()
-  return given ?? { runs, typeMap, shoes, eff, readOnly: false, base: '/run' }
+  return given ?? { runs, typeMap, shoes, eff, readOnly: false, base: '/run', tid: null, maps: true }
 }
 
 /** The owner's zone starts. Apart from useRunSource: working them out scans every run, and RunCard doesn't need them. */
@@ -45,12 +51,20 @@ export function useSourceStarts(): Starts {
   return given?.starts ?? own
 }
 
+/** A run's route, and the name its street picture is kept under. */
+export function useSourceRoute(runId: string): { route: Pt[] | null; picture: string } {
+  const given = useContext(Ctx)
+  const own = useRoute(given ? '' : runId)   // '' = no such run; both are always called, so the hook order never changes
+  const theirs = useTraineeRoute(given?.maps ? given.tid : null, runId)
+  return given?.tid ? { route: theirs, picture: theirPicture(given.tid, runId) } : { route: own, picture: runId }
+}
+
 /** A trainee's runs as a source, once loaded; null = not loaded, or not my trainee any more. */
 export function useTraineeSource(tid: string): Given | null {
   const set = useCoachStore(s => s.trainees[tid])
   return useMemo(() => (set && set !== 'gone' ? {
     runs: set.runs, typeMap: set.typeMap, shoes: set.shoes, starts: set.starts,
-    eff: set.eff, readOnly: true, base: `/trainee/${tid}/run`,
+    eff: set.eff, readOnly: true, base: `/trainee/${tid}/run`, tid, maps: set.maps,
   } : null), [set, tid])
 }
 

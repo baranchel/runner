@@ -31,6 +31,7 @@ const navTheme = {
 
 // Native bars (spec 2026-12-18 §4a). Titles that depend on data, and the buttons, are set from the screens.
 const detail = { ...pageHeader, title: '' }                      // pushed detail page: transparent bar, back button only
+const liveMap = { ...pageHeader, presentation: 'fullScreenModal', title: 'Route' } as const
 const sheet = (title: string) => ({ ...solidHeader, presentation: 'modal' as const, title })  // modal: its own bar inside the sheet
 // Onboarding and edit share a screen: only ?mode=edit gets a bar (set here, so it is there from the first frame).
 const editBar = (title: string) => ({ route }: { route: { params?: object } }) =>
@@ -69,7 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="run/[id]/splits" options={sheet('Splits')} />
           <Stack.Screen name="run/[id]/zones" options={sheet('Heart Rate')} />
           <Stack.Screen name="run/[id]/sub-type" options={sheet('Sub-type')} />
-          <Stack.Screen name="run/[id]/map" options={{ ...pageHeader, presentation: 'fullScreenModal', title: 'Route' }} />
+          <Stack.Screen name="run/[id]/map" options={liveMap} />
           <Stack.Screen name="compare/result" options={detail} />
           <Stack.Screen name="insight/[key]" options={detail} />
           <Stack.Screen name="insight-run/[key]" options={detail} />
@@ -80,11 +81,14 @@ export default function RootLayout() {
           <Stack.Screen name="achievements/new" options={{ presentation: 'fullScreenModal' }} />
           <Stack.Screen name="friends/index" options={{ ...largeHeader, title: 'Add a person' }} />
           <Stack.Screen name="friends/waiting" options={{ ...largeHeader, title: 'Waiting for you' }} />
+          <Stack.Screen name="friends/maps" options={{ ...largeHeader, title: 'Maps of your runs' }} />
           <Stack.Screen name="person/[id]" options={detail} />
           <Stack.Screen name="friends/[id]" options={detail} />
           <Stack.Screen name="friend-run/[owner]/[id]" options={detail} />
+          <Stack.Screen name="friend-run/[owner]/[id]/map" options={liveMap} />
           <Stack.Screen name="trainee/[tid]" options={detail} />
           <Stack.Screen name="trainee/[tid]/run/[id]" options={detail} />
+          <Stack.Screen name="trainee/[tid]/run/[id]/map" options={liveMap} />
           <Stack.Screen name="trainee/[tid]/run/[id]/segments" options={sheet('Segments')} />
           <Stack.Screen name="trainee/[tid]/run/[id]/splits" options={sheet('Splits')} />
           <Stack.Screen name="trainee/[tid]/run/[id]/zones" options={sheet('Heart Rate')} />

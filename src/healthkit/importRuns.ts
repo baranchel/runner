@@ -15,6 +15,7 @@ import { getPlan, getStepKm, hasPlanModule, hk } from './native'
 import { applyPlan, historyFor } from './plan'
 import { needsHealthPrompt } from './permissions'
 import { readRoutes } from '../routes/readRoutes'
+import { uploadRoutes } from '../routes/uploadRoutes'
 
 const ANCHOR = 'healthkit_anchor'
 const PLAN_BACKFILL = 'plan_backfill_6'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps; _5: Fast / Steady / Easy levels + goal.kind; _6: planned unit kept on goals, RA-6)
@@ -125,7 +126,8 @@ async function run(epoch: number): Promise<number> {
   if (!getMeta(PLAN_BACKFILL)) backfillPlans(stale).catch(e => console.warn('[healthkit] plan backfill failed', e))
   if (!getMeta(STRIDE_BACKFILL)) backfillStride(stale).catch(e => console.warn('[healthkit] stride backfill failed', e))
   if (!getMeta(MILE_BACKFILL)) backfillMiles(stale).catch(e => console.warn('[healthkit] mile backfill failed', e))
-  readRoutes(stale).catch(e => console.warn('[routes] failed', e))
+  // then send them where someone may see them; new runs must be in the cloud first
+  readRoutes(stale).catch(e => console.warn('[routes] failed', e)).then(() => syncNow()).then(() => uploadRoutes())
   // RA-37: look for new achievements only once every run has its exact times; split times would be "beaten" by the same run.
   const bests = getMeta(BESTS_BACKFILL) ? Promise.resolve() : backfillBests(stale)
   bests.then(() => { if (!stale() && getMeta(BESTS_BACKFILL)) useNews.getState().check() })

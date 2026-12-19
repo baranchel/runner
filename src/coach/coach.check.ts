@@ -72,4 +72,8 @@ eq([lastRunText({ lastDay: '2026-06-10', lastLabel: 'Intervals' }, today), lastR
   lastRunText({ lastDay: '2026-06-07', lastLabel: 'Easy' }, today), lastRunText({ lastDay: null, lastLabel: null }, today)],
   ['Last run today · Intervals', 'Last run yesterday', 'Last run 3 days ago · Easy', 'No runs yet'], 'latest run')
 
+// maps
+const none = { runs: [], types: [], shoes: [], zoneStarts: null }
+eq([fromServer(none, new Date()).maps, fromServer({ ...none, maps: true }, new Date()).maps], [false, true], 'maps only once they were told')
+
 console.log('coach checks passed')

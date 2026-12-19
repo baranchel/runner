@@ -148,7 +148,7 @@ export function applyPulled(tbl: Table, rows: Record<string, unknown>[]) {
   })
 }
 
-// ─── Routes (this phone only: never queued, never uploaded) ──────────────────
+// ─── Routes (never in the outbox; what a friend or coach may see is sent by src/routes/uploadRoutes.ts) ───
 
 export function readRoute(runId: string): Pt[] | null {
   const p = db.getFirstSync<{ points: string }>('SELECT points FROM routes WHERE run_id = ?', [runId])?.points
