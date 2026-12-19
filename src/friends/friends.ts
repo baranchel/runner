@@ -1,5 +1,6 @@
 // RA-48 pure friends logic. No React Native imports: `node src/friends/friends.check.ts` runs it.
 import type { Run, Segment, Split, SubType } from '../types/index.ts'
+import { MONTHS } from '../utils/format.ts'
 import type { ZoneSeconds } from '../utils/zones.ts'
 
 // ─── Username ────────────────────────────────────────────────────────────────
@@ -31,7 +32,10 @@ export type Relation = 'none' | 'sent' | 'received' | 'friend' | 'self'
 export interface Found extends Person { relation: Relation; coaching: 'none' | 'sent' | 'coach'; coachesMe: boolean }  // coaching: whether I coach them (RA-49)
 /** friends + sent: what I share; received: what they will share. null = not chosen: the other side sees nothing
  *  (always so for a trainee towards their coach, who sees everything anyway). */
-export interface Link { person: Person; shares: Share[] | null; coachesMe: boolean; coachedByMe: boolean }
+export interface Link {
+  person: Person; shares: Share[] | null; coachesMe: boolean; coachedByMe: boolean
+  lastDay?: string | null; lastLabel?: string | null  // a friend's latest run I may see, 'YYYY-MM-DD', and its type if shared
+}
 export interface NewKudos { person: Person; runId: string; createdAt: string }
 export interface Home { friends: Link[]; received: Link[]; sent: Link[]; kudos: NewKudos[] }  // kudos: not opened yet, newest first
 
@@ -39,11 +43,12 @@ export interface FeedItem {
   id: string; owner: string; date: string; startedAt: string
   distanceKm: number; timeSec: number
   person: Person; kudos: number; mine: boolean  // mine = I gave kudos
+  typeName?: string | null; typeHue?: number | null  // only when they share the type
 }
 /** One friend's run. A field that isn't shared is missing; shared without data is null. */
 export interface FriendRun extends FeedItem {
   map?: true
-  name?: string; typeName?: string | null; typeHue?: number | null; subType?: SubType | null; segments?: Segment[] | null
+  name?: string; subType?: SubType | null; segments?: Segment[] | null
   splits?: Split[] | null; splitsMi?: Split[] | null
   avgHr?: number | null; minHr?: number | null; maxHr?: number | null; hrCurve?: [number, number][] | null; zones?: ZoneSeconds | null
   elevGain?: number | null; cadence?: number | null; strideM?: number | null; notes?: string | null
@@ -65,6 +70,11 @@ export const willSee = (l: Link): string =>
     : `${l.person.name.split(' ')[0]} chooses what you see after you approve.`  // asked while I was their coach
 /** Friends who see nothing of mine until I choose: they stopped coaching me. */
 export const toChoose = (friends: readonly Link[]): Link[] => friends.filter(l => l.shares == null && !l.coachesMe)
+/** Something is under the bell (and a dot on the People tab): requests, a choice to make, new kudos. */
+export const waiting = (home: Home | null, coachRequests: number): boolean =>
+  coachRequests > 0 || (!!home && home.received.length + home.kudos.length + toChoose(home.friends).length > 0)
+/** "Basics" = date, distance, time, pace. */
+export const sharedSummary = (on: readonly Share[]): string => (on.length ? `Basics + ${on.length} more` : 'Basics only')
 /** What the sharing page shows for a friend. */
 export const linkMode = (l: Link): 'coach' | 'choose' | 'edit' => (l.coachesMe ? 'coach' : l.shares == null ? 'choose' : 'edit')
 
@@ -75,6 +85,37 @@ export function removeFriendText(l: Pick<Link, 'person' | 'coachesMe' | 'coached
   if (l.coachesMe) return `You won't see ${first}'s runs any more. ${first} still sees yours as your coach.`
   if (l.coachedByMe) return `${first} won't see your runs any more. You still see theirs as their coach.`
   return "You won't see each other's runs any more, and kudos between you are deleted."
+}
+
+// ─── Feed ────────────────────────────────────────────────────────────────────
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** "Today" · "Yesterday" · "Thu, Dec 17" · "Wed, Dec 17, 2025". day = where it was run, 'YYYY-MM-DD'. */
+export function dayTitle(day: string, today: Date): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const at = new Date(y, m - 1, d)
+  const ago = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - at.getTime()) / 86400_000)
+  if (ago === 0) return 'Today'
+  if (ago === 1) return 'Yesterday'
+  return `${DAYS[at.getDay()]}, ${MONTHS[m - 1]} ${d}${y === today.getFullYear() ? '' : `, ${y}`}`
+}
+
+/** Runs under their day, in feed order. Friends in other time zones can bring a day back, so a day may come twice. */
+export function byDay(items: readonly FeedItem[], today: Date): { key: string; title: string; data: FeedItem[] }[] {
+  const out: { key: string; day: string; title: string; data: FeedItem[] }[] = []
+  for (const x of items) {
+    const last = out.at(-1)
+    if (last?.day === x.date) last.data.push(x)
+    else out.push({ key: `${x.date}/${feedKey(x)}`, day: x.date, title: dayTitle(x.date, today), data: [x] })
+  }
+  return out
+}
+
+/** New kudos as one row per run, the run with the newest kudos first. */
+export function kudosByRun(news: readonly NewKudos[]): { runId: string; people: Person[] }[] {
+  const runs = new Map<string, Person[]>()
+  for (const k of news) runs.set(k.runId, [...(runs.get(k.runId) ?? []), k.person])
+  return [...runs].map(([runId, people]) => ({ runId, people }))
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

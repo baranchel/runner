@@ -38,8 +38,9 @@ export const approveRequest = (other: string, shares: Share[] | null) => call<bo
 export const removeFriend = (other: string) => call<null>('remove_friend', { other })
 export const setShares = (other: string, shares: Share[]) => call<boolean>('set_shares', { other, shares })
 export const friendsHome = () => call<Home>('friends_home')
-export const friendFeed = (after?: FeedItem) =>
-  call<FeedItem[]>('friend_feed', { before_at: after?.startedAt ?? null, before_id: after?.id ?? null, max_rows: FEED_PAGE })
+/** who = only that friend's runs. Left out without one, so the feed also works before the people-design migration. */
+export const friendFeed = (after?: FeedItem, who?: string) =>
+  call<FeedItem[]>('friend_feed', { before_at: after?.startedAt ?? null, before_id: after?.id ?? null, max_rows: FEED_PAGE, ...(who ? { who } : {}) })
 /** data null = not visible (any more). */
 export const friendRun = (owner: string, run: string) => call<FriendRun | null>('friend_run', { owner_id: owner, run })
 export const setKudos = (owner: string, run: string, given: boolean) => call<boolean>('set_kudos', { owner_id: owner, run, given })

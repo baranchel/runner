@@ -8,6 +8,8 @@ type State = {
   feed: FeedItem[] | null    // null = not loaded yet
   more: boolean              // older runs left to load
   failed: boolean            // the last feed load didn't work; what was loaded before stays
+  homeFailed: boolean        // the same for home
+  given: Record<string, boolean>  // my kudos taps since the app opened, by feedKey: runs loaded elsewhere (a person's page) follow them
   loadHome: () => Promise<void>
   loadFeed: () => Promise<void>
   loadMore: () => Promise<void>
@@ -21,7 +23,7 @@ type State = {
   reset: () => void
 }
 
-const EMPTY = { home: null, feed: null, more: false, failed: false }
+const EMPTY = { home: null, feed: null, more: false, failed: false, homeFailed: false, given: {} }
 let epoch = 0     // bumped by reset (logout): an answer that was on its way must not show for the next user
 let request = 0   // bumped by each fresh feed load: an older answer is dropped
 let homeRequest = 0  // the same for home
@@ -35,7 +37,7 @@ export const useFriendsStore = create<State>((set, get) => ({
   loadHome: async () => {
     const e = epoch, r = ++homeRequest
     const res = await friendsHome()
-    if (res && e === epoch && r === homeRequest) set({ home: res.data })
+    if (e === epoch && r === homeRequest) set(res ? { home: res.data, homeFailed: false } : { homeFailed: true })
   },
 
   loadFeed: async () => {
@@ -82,7 +84,7 @@ export const useFriendsStore = create<State>((set, get) => ({
     givingKudos.add(key)
     request++  // a feed answer on its way doesn't know about this tap
     const e = epoch
-    const show = (v: boolean) => set(s => ({ feed: s.feed?.map(y => (feedKey(y) === key ? withKudos(y, v) : y)) ?? null }))
+    const show = (v: boolean) => set(s => ({ given: { ...s.given, [key]: v }, feed: s.feed?.map(y => (feedKey(y) === key ? withKudos(y, v) : y)) ?? null }))
     show(on)
     const ok = (await setKudos(x.owner, x.id, on))?.data === true
     givingKudos.delete(key)
