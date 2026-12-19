@@ -7,7 +7,7 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon, type IconName } from '../../../src/components/Icon'
 import { LiveMap, type LiveMapRef, type Piece } from '../../../src/components/LiveMap'
-import { readOptions, saveOptions, type MapOptions } from '../../../src/routes/mapOptions'
+import { nextSpeed, readOptions, saveOptions, type MapOptions } from '../../../src/routes/mapOptions'
 import { fineRoute } from '../../../src/routes/readRoutes'
 import { FINE, simplify, type Pt } from '../../../src/routes/route'
 import { atSec, endOf, hrAt, markers, paceAt, paceShades, slice, tapped, toTrack } from '../../../src/routes/track'
@@ -20,7 +20,8 @@ import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { font, paceColors, palette, runTypeColor, shape } from '../../../src/utils/tokens'
 import { fastestSplit, miToKm, splitsIn } from '../../../src/utils/units'
 
-const REPLAY_MS = 30_000
+const REPLAY_MS = 30_000   // at speed 1
+const MAX_FRAME_MS = 100   // after a hiccup the replay goes on instead of jumping ahead
 const NONE: Pt[] = []
 
 export default function RunMap() {
@@ -87,15 +88,19 @@ export default function RunMap() {
 
   const keepDot = useRef(options.tap)
   keepDot.current = options.tap
+  const speed = useRef(options.speed)   // read on every frame: a new speed goes on from where the dot is
+  speed.current = options.speed
   useEffect(() => {
     if (!playing || !track) return
-    const end = endOf(track).sec, from = performance.now()
-    let frame = 0, text = 0
+    const end = endOf(track).sec
+    let frame = 0, text = 0, last = performance.now(), done = 0   // done = share of the run
     const step = (now: number) => {
-      const sec = Math.min(1, Math.max(0, now - from) / REPLAY_MS) * end
+      done = Math.min(1, done + Math.min(MAX_FRAME_MS, Math.max(0, now - last)) * speed.current / REPLAY_MS)
+      last = now
+      const sec = done * end
       map.current?.dot(atSec(track, sec))
       if (now - text > 100) { text = now; setShown(sec) }   // the numbers are readable at 10 a second
-      if (sec < end) { frame = requestAnimationFrame(step); return }
+      if (done < 1) { frame = requestAnimationFrame(step); return }
       setPlaying(false)
       show(keepDot.current ? end : null)
     }
@@ -131,6 +136,7 @@ export default function RunMap() {
       </View>
 
       <View style={[s.right, { bottom: bottom + 16 }]}>
+        <Round text={`${options.speed}×`} label={`Replay speed, ${options.speed} times`} disabled={!track} onPress={() => change({ speed: nextSpeed(options.speed) })} />
         <Round icon="globe" label="Satellite" on={options.satellite} onPress={() => change({ satellite: !options.satellite })} />
         <Round icon={playing ? 'stop.fill' : 'play.fill'} label={playing ? 'Stop replay' : 'Replay'} on={playing} disabled={!track} onPress={replay} />
         <Round icon="arrow.down.right.and.arrow.up.left" label="Show whole route" onPress={() => map.current?.fit()} />
@@ -167,12 +173,14 @@ const Bar = memo(function Bar({ title, options, change, ready, fastest, mile }: 
   )
 })
 
-function Round({ icon, label, on, disabled = false, onPress }: { icon: IconName; label: string; on?: boolean; disabled?: boolean; onPress(): void }) {
+function Round({ icon, text, label, on, disabled = false, onPress }: { icon?: IconName; text?: string; label: string; on?: boolean; disabled?: boolean; onPress(): void }) {
+  const color = disabled ? palette.inkQuaternary : on ? palette.card : palette.ink
   return (
     <GlassView style={[s.round, !isLiquidGlassAvailable() && s.flat]} glassEffectStyle="regular" colorScheme="light">
       <TouchableOpacity style={[s.button, on && s.on]} disabled={disabled} onPress={onPress}
         accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected: !!on }}>
-        <Icon name={icon} size={18} weight="semibold" color={disabled ? palette.inkQuaternary : on ? palette.card : palette.ink} />
+        {icon && <Icon name={icon} size={18} weight="semibold" color={color} />}
+        {text && <Text style={[s.roundText, { color }]}>{text}</Text>}
       </TouchableOpacity>
     </GlassView>
   )
@@ -190,4 +198,5 @@ const s = StyleSheet.create({
   flat:   { backgroundColor: palette.card },   // before iOS 26
   button: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   on:     { backgroundColor: palette.ink },
+  roundText: font.bodyStrong,
 })
