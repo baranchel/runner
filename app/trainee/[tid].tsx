@@ -1,9 +1,10 @@
 // RA-49: one trainee for their coach: last 30 days, this week, 8 weeks, their runs. Memory only (useCoachStore).
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
+import Animated from 'react-native-reanimated'
 import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
-import { PersonTop, RemoveButton } from '../../src/components/Person'
+import { PersonTop, RemoveButton, usePersonScroll } from '../../src/components/Person'
 import { RunCard } from '../../src/components/RunCard'
 import { TraineeTargets } from '../../src/components/TraineeTargets'
 import { Gone, RunSourceProvider, useTraineeSource } from '../../src/run/RunSource'
@@ -33,6 +34,7 @@ export default function TraineePage() {
   const [failed, setFailed] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const first = name.split(' ')[0]
+  const { onScroll, scrolled, under } = usePersonScroll()
 
   const load = async () => setFailed(!(await useCoachStore.getState().loadTrainee(tid)))
   useEffect(() => { load() }, [tid])
@@ -55,7 +57,7 @@ export default function TraineePage() {
 
   const header = (
     <View style={s.head}>
-      <PersonTop name={name} username={username} role={[since ? `Your trainee since ${monthYear(since)}` : 'Your trainee', friend && 'Your friend'].filter(Boolean).join(' · ')} />
+      <PersonTop name={name} username={username} role={[since ? `Your trainee since ${monthYear(since)}` : 'Your trainee', friend && 'Your friend'].filter(Boolean).join(' · ')} scrolled={scrolled} />
       {friend && (
         <TouchableOpacity style={s.friend} activeOpacity={0.7} accessibilityRole="button"
           onPress={() => router.push({ pathname: '/friends/[id]', params: { id: tid, mode: linkMode(friend), name, username } })}>
@@ -99,9 +101,11 @@ export default function TraineePage() {
 
   return (
     <>
+      <Stack.Screen options={{ title: under ? name : '' }} />
       {source ? (
         <RunSourceProvider value={source}>
-          <FlatList
+          <Animated.FlatList
+            onScroll={onScroll}
             data={source.runs}
             keyExtractor={r => r.id}
             style={s.safe}
@@ -121,11 +125,11 @@ export default function TraineePage() {
           />
         </RunSourceProvider>
       ) : (
-        <ScrollView style={s.safe} contentContainerStyle={s.list} contentInsetAdjustmentBehavior="automatic"
+        <Animated.ScrollView onScroll={onScroll} style={s.safe} contentContainerStyle={s.list} contentInsetAdjustmentBehavior="automatic"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}>
           {header}
           {!failed && <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />}
-        </ScrollView>
+        </Animated.ScrollView>
       )}
     </>
   )
