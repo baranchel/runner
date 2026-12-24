@@ -101,13 +101,15 @@ Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid 
 - Type pill (ink on a light tint of the type colour), sub-type and shoe pills, name, date, source line.
 - **Map card** (runs with a route; a friend's or trainee's only when shared): full width, 200 pt, the Apple Maps look, route in the type's colour, start = green dot (`routeStart`), end = smaller red dot (`routeEnd`) on top, both with a white ring. The place name is under the map ("Tel Aviv, Israel"); no name, no line. The whole card opens the live map.
 - **Live map:** Apple Maps in full screen with a close button, the place name as title ("Route" without one) and round glass buttons at the bottom right, one tap each: replay speed (1× → 2× → 4× → 0.5×, as text), Satellite, Replay (Stop while it runs), Show whole route. A replay takes 30 s at 1×, however long the run was; a new speed goes on from where the dot is. A button that is on is filled with ink.
-  - **Menu in the bar** (set once, remembered): Route colour = Run type, Pace or Fastest km (one of three); Show = Km markers, Tap for details. Greyed out when the route's times can't be read.
+  - **Menu in the bar** (set once, remembered): Route colour = Run type, Pace or Fastest km (one of three); Show = Km markers, Hold for details. Greyed out when the route's times can't be read.
   - **Pace colours** (`paceColors`): five blues, light = slower, dark = faster, with a legend at the bottom left. Never green or red: those are start and end. Fastest km: that km in `running`, the rest grey.
-  - **Box** at the bottom left, for a tap and the replay: distance, then time · pace · heart rate. Ink on a white card, so it reads on satellite too.
+  - **Box** at the bottom left, for a held finger and the replay: distance, then time · pace · heart rate. Ink on a white card, so it reads on satellite too.
 - Distance card with time, pace and heart rate; stat grid with a grey symbol and label per value. Missing cadence / stride: "No data", explained on tap.
 - Run insights: the top fact is a card with a bolt, up to two plain rows below. Then achievements, splits, structure, pace chart, heart rate chart.
 - Splits, Segments, Zones and Sub-type are pages or sheets of their own. The bar or dot carries a colour, text stays ink.
 - Swipe back is off, because dragging reads the charts.
+- **Hold and slide (RA-63):** holding the route for about 0.2 s grabs it with a light vibration; the dot and the box follow the finger along the route, the map stands still, letting go hides both. Holding the same spot again shows the next pass. Not during a replay.
+- **Share run (RA-62):** Share in the bar of the user's own runs opens a full page: a switch Map | Sticker | Numbers | Video, the preview, then Copy, Save and More (the iPhone's share menu) as round white buttons with a word under each. Only the route, distance, time and pace, plus a small "Soleprint". Map = street map with a white strip below it; Sticker and Numbers = white on see-through, shown on grey; Video = the replay at 1× with the Map layout. A choice that doesn't work says why in place of the preview.
 - **A friend's map** (`simple`): the same live map with close, satellite and whole route only. Line in the type's colour when shared, else Tartan.
 - **Map in the feed card:** full card width, 140 pt, between the name and the distance; only runs with a shared route, no empty box. A tap opens the run.
 - **New targets** (under the bell): the target's name, "Set by Dana" or "Changed by Dana"; tap opens Targets.

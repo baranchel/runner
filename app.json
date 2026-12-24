@@ -2,7 +2,7 @@
   "expo": {
     "name": "Soleprint",
     "slug": "chronodrom",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "scheme": "chronodrom",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,7 +13,8 @@
       "bundleIdentifier": "com.chronodrom.app",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "Soleprint saves the pictures and videos you make of your runs to Photos."
       }
     },
     "web": {

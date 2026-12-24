@@ -3,6 +3,7 @@
 // rect = x, y, w, h as shares of the world map (0..1, Web Mercator);
 // size = width, height in points. Kept in the caches folder, so a picture is made once.
 // clear() removes them all (logout): the pictures show where someone runs.
+// share…: a run as a picture or video (RunShare.swift).
 import ExpoModulesCore
 import CoreLocation
 import MapKit
@@ -10,9 +11,11 @@ import MapKit
 public class RouteMapModule: Module {
   private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     .appendingPathComponent("route-maps", isDirectory: true)
+  private let share = RunShare()
 
   public func definition() -> ModuleDefinition {
     Name("RouteMap")
+    Events("onShareProgress")
 
     AsyncFunction("picture") { (name: String, rect: [Double], size: [Double], full: Bool) async -> String? in
       guard rect.count == 4, size.count == 2 else { return nil }
@@ -42,7 +45,21 @@ public class RouteMapModule: Module {
 
     Function("clear") {
       try? FileManager.default.removeItem(at: self.folder)
+      self.share.clear()
     }
+
+    AsyncFunction("sharePicture") { (name: String, scene: ShareScene) async throws -> String? in
+      try await self.share.picture(name, scene)
+    }
+    AsyncFunction("shareVideo") { (name: String, video: ShareVideo) async throws -> String? in
+      try await self.share.video(name, video) { done in self.sendEvent("onShareProgress", ["done": done]) }
+    }
+    Function("cancelShareVideo") { self.share.cancel() }
+    AsyncFunction("copyPicture") { (file: URL) in try self.share.copy(file) }.runOnQueue(.main)
+    AsyncFunction("saveToPhotos") { (file: URL, video: Bool) async throws -> Bool in
+      try await self.share.save(file, video: video)
+    }
+    Function("clearShare") { self.share.clear() }
 
     // points = shares of the world map. One { city, area, country } each (missing parts left out), nil = a lookup failed.
     AsyncFunction("places") { (points: [[Double]]) async -> [[String: String]]? in
@@ -66,7 +83,7 @@ public class RouteMapModule: Module {
     }
 
     View(LiveMapView.self) {
-      Events("onPick")
+      Events("onHold")
       Prop("points") { (view: LiveMapView, points: [Double]) in view.points = points }
       Prop("pieces") { (view: LiveMapView, pieces: [[Double]]) in view.pieces = pieces }
       Prop("colors") { (view: LiveMapView, colors: [UIColor]) in view.colors = colors }
@@ -74,6 +91,9 @@ public class RouteMapModule: Module {
       Prop("startColor") { (view: LiveMapView, color: UIColor) in view.startColor = color }
       Prop("endColor") { (view: LiveMapView, color: UIColor) in view.endColor = color }
       Prop("satellite") { (view: LiveMapView, on: Bool) in view.satellite = on }
+      Prop("hold") { (view: LiveMapView, on: Bool) in view.hold = on }
+      Prop("holdSec") { (view: LiveMapView, sec: Double) in view.holdSec = sec }
+      Prop("finger") { (view: LiveMapView, width: Double) in view.finger = width }
       OnViewDidUpdateProps { (view: LiveMapView) in view.redraw() }
       AsyncFunction("fit") { (view: LiveMapView) in view.fit(animated: true) }
       AsyncFunction("moveDot") { (view: LiveMapView, at: [Double]) in view.moveDot(at) }

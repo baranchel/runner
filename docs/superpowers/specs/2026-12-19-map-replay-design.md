@@ -3,6 +3,8 @@
 Date: 2026-12-19 · Branch: `feature/map-replay` (from `main`, after `feature/live-map` is merged) · Status: approved by Bar
 Tickets: RA-60 (speed), RA-63 (hold), RA-61 (video). RA-62, a picture of a run, belongs to the run screen and is not part of this.
 
+> **Step 2 is replaced** by `2026-12-19-share-run-design.md` (2026-12-19): Share moved to the run screen, the video has a fixed look, hold and slide is unchanged.
+
 ## Decisions (Bar, 2026-12-19)
 
 - **Two steps**, because EAS builds are limited (3 left in December 2026):
