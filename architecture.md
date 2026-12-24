@@ -95,7 +95,7 @@ app/
   _layout.tsx                  ← root layout: splash hold + auth gate (Stack.Protected)
   index.tsx                    ← picks the screen after login: login → health-access (prompt not shown, not skipped; asks the start date) → personal-info (profile incomplete) → dashboard
   health-access.tsx            ← "Connect Apple Health" → iOS prompt → first import with progress → back to index (or back to Settings)
-  personal-info.tsx            ← RA-11 form after onboarding; RA-10 edit from the More profile card (?mode=edit)
+  personal-info.tsx            ← RA-11 form after onboarding; RA-10 edit from More (?mode=edit)
   hr-zones.tsx                 ← RA-9 zone method picker after personal info; More → Heart-rate zones (?mode=edit)
   shoes/                       ← RA-8: index (My shoes, ?retired=1), edit (Add / Edit shoe), past-runs (assign runs after adding), [id] (shoe page)
   login.tsx                    ← email/password, Apple, Google
@@ -110,7 +110,7 @@ app/
     runs/index.tsx             ← Runs (run list, search, filters, select, compare) | Progress (`ProgressView`: targets, badges)
     health/index.tsx           ← Health (Apple Health trend cards, RA-29) | Insights (`InsightsFeed`, RA-45)
     people/index.tsx           ← Friends (`FriendsFeed` or `FriendsList`) | Trainees (`TraineesList`)
-    more/index.tsx             ← profile card + settings rows
+    more/index.tsx             ← big initials (PersonTop) + settings rows
   insight/[key].tsx           ← RA-29 metric detail (Month / 3 months / Year / All)
   insight-run/[key].tsx       ← RA-45 running insight detail
   achievements/                ← RA-37: index (all badges), [key] (badge + podium), runs (?from&to, runs of a streak / month), new (full-screen moment)
@@ -165,6 +165,9 @@ src/
 - `TrackOval.tsx` draws target progress with `stadium()` from `src/utils/chart.ts`.
 - `src/heatmap/heatmap.ts`: `heat()` (days, levels, stats), `layout()`, `pick()` (tap → nearest day with a run, because squares are small). Levels are quarters of the days shown. Nothing stored. Several runs on one day open `achievements/runs`.
 - `useArrivals()` (`Rolling.tsx`) counts new runs while a screen is open: one to three runs, newer than the newest one. First import, sync and a changed start date never animate.
+- **Achievements, profile header, share cards** (spec `2026-12-24-animations-design.md`): times, heights and the tilt are in `src/utils/motion.ts` (pure, self-check `node src/utils/motion.check.ts`). `src/components/Pop.tsx` = Reanimated `entering` animations (`popIn`, `lineIn`, `riseIn`, `Confetti`): they play when a view is first shown, so a new `key` plays them again, and Reduce Motion skips them. A page that plays one waits `PAGE_IN` ms for iOS to slide it in.
+- `usePersonScroll()` + `PersonTop` (`Person.tsx`): the circle shrinks with the scroll position, and the bar gets the name once the big one is under it. It counts from the tallest bar seen, because iOS 27 may shrink the bar while scrolling. Nothing of ours can be drawn above Apple's bar.
+- Share page: `nextToMake()` picks the next picture, the chosen card first, then its neighbours; one map and one other picture are made at a time, so a slow map doesn't hold up Sticker and Numbers. The scroll position decides which card is chosen; the switch only scrolls there.
 
 ### Routes (2026-12-18)
 

@@ -126,6 +126,8 @@ One style everywhere except the run screen's charts, which keep their colours an
 
 ## 7. Motion
 
+> Changed on 2026-12-24: an earned achievement animates too. See `2026-12-24-animations-design.md`.
+
 - **One moment:** when a new run arrives, Home's numbers roll to their new value and the target's track oval fills. Nowhere else animates on its own.
 - Motion that answers a tap stays native: sheets, pushes, the segmented control.
 - When iOS Reduce Motion is on, numbers and the oval appear at their final value.

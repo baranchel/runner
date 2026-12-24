@@ -73,7 +73,8 @@ Contrast is checked by `node src/utils/tokens.check.ts`: text 4.5:1, marks 3:1.
 - **Reading a chart:** touch or drag; a dark label shows the value and what it covers (a date, "Week of Dec 7" or "Dec 2026").
 - **Run screen charts** keep their own colours.
 - **Heatmap steps** (`heatColors`): grey for no run, then four steps of Tartan; white numbers from step 3.
-- **Motion:** when a new run arrives while Home is open, its three big numbers roll and the oval fills (0.9 s). Nothing else moves by itself. Reduce Motion shows the final value.
+- **Digits:** equal width everywhere numbers change or sit in columns; normal width (`listDigits`) for names listed under each other, such as blocks ("15 min", "5 min").
+- **Motion:** two things move by themselves. A new run while Home is open: its three big numbers roll and the oval fills (0.9 s). An achievement the runner earned: on the full-screen moment the badge springs in and the lines follow, with confetti only for a new 1st place; on the badge page the podium rises once, bronze, silver, gold. Everything else moves only as an answer to a touch. Reduce Motion shows the final state.
 
 ## Tabs
 
@@ -109,7 +110,7 @@ Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid 
 - Splits, Segments, Zones and Sub-type are pages or sheets of their own. The bar or dot carries a colour, text stays ink.
 - Swipe back is off, because dragging reads the charts.
 - **Hold and slide (RA-63):** holding the route for about 0.2 s grabs it with a light vibration; the dot and the box follow the finger along the route, the map stands still, letting go hides both. Holding the same spot again shows the next pass. Not during a replay.
-- **Share run (RA-62):** Share in the bar of the user's own runs opens a full page: a switch Map | Sticker | Numbers | Video, the preview, then Copy, Save and More (the iPhone's share menu) as round white buttons with a word under each. Only the route, distance, time and pace, plus a small "Soleprint". Map = street map with a white strip below it; Sticker and Numbers = white on see-through, shown on grey; Video = the replay at 1× with the Map layout. A choice that doesn't work says why in place of the preview.
+- **Share run (RA-62):** Share in the bar of the user's own runs opens a full page: a switch Map | Sticker | Numbers | Video, the four as cards to swipe through (the next one shows at the edge, turned 8°), then Copy, Save and More (the iPhone's share menu) as round white buttons with a word under each. Only the route, distance, time and pace, plus a small "Soleprint". Map = street map with a white strip below it; Sticker and Numbers = white on see-through, shown on grey; Video = the replay at 1× with the Map layout. A choice that doesn't work says why in place of the preview.
 - **A friend's map** (`simple`): the same live map with close, satellite and whole route only. Line in the type's colour when shared, else Tartan.
 - **Map in the feed card:** full card width, 140 pt, between the name and the distance; only runs with a shared route, no empty box. A tap opens the run.
 - **New targets** (under the bell): the target's name, "Set by Dana" or "Changed by Dana"; tap opens Targets.
@@ -124,7 +125,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Consistency:** a square per day, darker for more distance. Month, 20 weeks (first shown) or Year. Tap a day for its date and distance, tap that row for the run. Below: weeks in a row, longest run, days run.
 - **Targets:** the main one is marked "Main" in Tartan; sections Date passed and Reached; `medal.png` is never tinted. Reached has one entry per time reached (name with its period, date), the latest 5, then "Show all"; ⋯ on a target waiting for its next period ("Back on Jan 1"), ✕ on a finished one. Swipe left: Edit (grey) + Delete (red, at the edge), only Delete on finished ones; a long swipe makes the red cover the row and asks on release. Suggestions in New target: + sets the target, the text fills the form. A coach's target says "From Dana" before its progress (on the main card after the small title); tap: Make main · Remove, swipe: Remove only, no Edit.
 - **Badges:** white artwork tinted in one colour with the number drawn on it (always km; road and stopwatch have none). Three per row. A changing value is written under the badge, never on it.
-- **Badge page:** podium silver · gold · bronze on steps of 84 / 120 / 60 pt; streaks and totals have a progress card.
+- **Badge page:** podium silver · gold · bronze on steps of 140 / 172 / 116 pt, each holding its place, value, run name (one line) and date, or its period (two lines); the steps grow with the text size up to 1.3×; streaks and totals have a progress card.
 - **Moment:** full screen, badge at half of the short side, one filled button, "Continue" as text.
 
 ### Health and insights
@@ -140,14 +141,14 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **List:** Your coach, Friends (with their last run), Sent. Tap = their page, swipe left = remove.
 - **Bell page:** requests, "Choose what Avi sees" after a friend stops coaching you, new kudos with one row per run.
 - **Add a person:** own username and search by exact username, nothing else.
-- **Person page:** big initials, who they are to me, What Avi sees, their 3 latest runs as feed cards with "Show all runs", and Remove as coach / Remove friend in red at the end. The trainee page has the same top and end.
+- **Person page:** big initials that shrink while scrolling (then the bar shows the name), who they are to me, What Avi sees, their 3 latest runs as feed cards with "Show all runs", and Remove as coach / Remove friend in red at the end. The trainee page has the same top and end.
 - Each person has one place: a coach who is also a friend shows under Your coach, a trainee only under Trainees.
 - **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet; coach requests I sent at the bottom. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Targets, Runs. **Targets** (only those this coach set), with the link Set target: progress, then one grey line ("Reached 3 times · 4 days left", "Reached on Dec 17 · Back on Dec 21", "Date passed"); tap: Edit · Remove. One the trainee removed says "Removed by Noa" and has a ✕. The form is New target with "Suggested for Noa".
 - A trainee's run is read-only except the reactions.
 - Removing someone: swipe left, red Remove, confirm.
 
 ### More, preferences, forms
-- **More:** profile card, then lists with coloured symbol tiles. Log out in ink, Delete account in red, both without a symbol. At the bottom the app icon, "Soleprint" and the version.
+- **More:** big initials, name and @username like the person page (no large title), then lists with coloured symbol tiles, the first one Personal info. Log out in ink, Delete account in red, both without a symbol. At the bottom the app icon, "Soleprint" and the version.
 - **Preferences:** one list with a switch per setting; until one is picked it follows the phone's region.
 - **Personal info:** label left, value right. Sex is a native menu; date of birth opens the wheel under its row. Errors in red under the list.
 - **HR zones:** four methods, a comparison, and 44 pt steppers for own values.
