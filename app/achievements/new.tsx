@@ -1,19 +1,22 @@
 // RA-37 + RA-23: the full-screen moment. Reached targets first, one screen each; then the badges: 1–2 = one screen each,
 // more = one summary. Opened by app/(tabs)/_layout.tsx.
 import { useEffect, useState } from 'react'
-import { Image, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
 import { useRouter } from 'expo-router'
+import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { badgeOf } from '../../src/achievements/badges'
 import type { Moment, NewsItem, TargetNews } from '../../src/achievements/news'
 import { useAchievements, useNews } from '../../src/achievements/useAchievements'
 import { momentText } from '../../src/achievements/words'
 import { Badge } from '../../src/components/Badge'
+import { Confetti, lineIn, popIn } from '../../src/components/Pop'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useTargetStore } from '../../src/store/useTargetStore'
 import { nameOf } from '../../src/targets/words'
 import { fmtDate, fmtDistance } from '../../src/utils/format'
+import { PAGE_IN } from '../../src/utils/motion'
 import { buttons, font, shape } from '../../src/utils/tokens'
 
 type Step = { target: TargetNews } | { item: NewsItem } | { sum: Extract<Moment, { kind: 'sum' }> }
@@ -60,19 +63,23 @@ export default function NewAchievements() {
   const next = () => (i + 1 < steps.length ? setI(i + 1) : close())
 
   const title = target ? 'Target reached' : item ? `New ${item.kind === 'new' ? 'badge' : 'best'}: ${badges[0]?.name}` : `You earned ${sum?.count ?? 0} achievements`
+  const start = i === 0 ? PAGE_IN : 0   // Continue changes the step on the same page
+  const line = (n: number) => lineIn(start + 450 + n * 100)
   const button = target ? 'See your targets' : item ? (badges[0]?.family === 'total' ? 'See the badge' : 'See the podium') : run ? 'See them on the run' : 'See all achievements'
 
   return (
     <View style={[shape.screen, s.screen, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 18 }]}>
-      <View style={s.mid}>
+      {/* key: every step plays its own animation */}
+      <View key={i} style={s.mid}>
         <View style={s.fan}>
-          {target && <Image source={require('../../assets/medal.png')} style={{ width: size, height: size }} />}
-          {badges.map(b => <Badge key={b.key} badge={b} size={item ? size : size * 0.55} />)}
+          {item?.kind === 'best' && <Confetti delay={start + 300} />}
+          {target && <Animated.Image entering={popIn(start)} source={require('../../assets/medal.png')} style={{ width: size, height: size }} />}
+          {badges.map((b, n) => <Animated.View key={b.key} entering={popIn(start + n * 120)}><Badge badge={b} size={item ? size : size * 0.55} /></Animated.View>)}
         </View>
-        <Text style={[font.number, s.center]}>{title}</Text>
-        {target && goal && <Text style={[font.support, s.center]}>{nameOf(goal, units.dist, goal.kind === 'run' ? undefined : target.from)}</Text>}
-        {item && byKey[item.key] && <Text style={[font.support, s.center]}>{momentText(byKey[item.key], units.dist)}</Text>}
-        {run && <Text style={[font.caption, s.center]}>{run.name} · {fmtDate(run.date)} · {fmtDistance(run.distanceKm, units.dist)}</Text>}
+        <Animated.Text entering={line(0)} style={[font.number, s.center]}>{title}</Animated.Text>
+        {target && goal && <Animated.Text entering={line(1)} style={[font.support, s.center]}>{nameOf(goal, units.dist, goal.kind === 'run' ? undefined : target.from)}</Animated.Text>}
+        {item && byKey[item.key] && <Animated.Text entering={line(1)} style={[font.support, s.center]}>{momentText(byKey[item.key], units.dist)}</Animated.Text>}
+        {run && <Animated.Text entering={line(2)} style={[font.caption, s.center]}>{run.name} · {fmtDate(run.date)} · {fmtDistance(run.distanceKm, units.dist)}</Animated.Text>}
       </View>
       <TouchableOpacity style={[buttons.primary, s.btn]} activeOpacity={0.82} onPress={see}>
         <Text style={buttons.primaryText}>{button}</Text>
