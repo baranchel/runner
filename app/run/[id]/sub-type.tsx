@@ -16,7 +16,7 @@ import {
 } from '../../../src/subtypes/subtypes'
 import type { Effort, PlannedDist, SubStep, SubType } from '../../../src/types'
 import { fmtMMSS, parseMMSS } from '../../../src/utils/format'
-import { font, palette, shape } from '../../../src/utils/tokens'
+import { font, listDigits, palette, shape } from '../../../src/utils/tokens'
 import { kmToMi, miToKm, type DistUnit } from '../../../src/utils/units'
 
 const PRESET_TABS = (Object.keys(PRESETS) as PresetGroup[]).map(g => ({ key: g, label: g }))
@@ -214,7 +214,7 @@ export default function SubTypeSheet() {
         )}
 
         <Text style={s.dim}>Label</Text>
-        <Text style={s.preview}>{(!problem && labelRows(result, u)) || '—'}</Text>
+        <Text style={[s.preview, listDigits]}>{(!problem && labelRows(result, u)) || '—'}</Text>
       </ScrollView>
     </View>
   )
@@ -227,7 +227,7 @@ function Chips({ title, subs, u, onPick }: { title?: string; subs: SubType[]; u:
       <View style={s.chips}>
         {subs.map(sub => (
           <TouchableOpacity key={key(sub)} style={s.chip} hitSlop={{ top: 6, bottom: 6 }} onPress={() => onPick(sub)}>
-            <Text style={s.chipText}>{labelRows(sub, u)}</Text>
+            <Text style={[s.chipText, listDigits]}>{labelRows(sub, u)}</Text>
           </TouchableOpacity>
         ))}
       </View>

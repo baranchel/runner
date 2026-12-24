@@ -30,6 +30,9 @@ export const palette = {
 
 const num = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] }   // digits keep their width, so numbers don't jump
 
+/** For names listed under each other ("15 min", "5 min"): with equal-width digits a leading 1 looks pushed to the right. */
+export const listDigits = { fontVariant: ['proportional-nums'] as ('proportional-nums')[] }
+
 // Type scale (spec §3). The system font needs no fontFamily.
 export const font = {
   hero:       { fontSize: 34, fontWeight: '700', color: palette.ink, ...num },

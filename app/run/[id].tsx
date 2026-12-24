@@ -19,7 +19,7 @@ import { displayName } from '../../src/shoes/shoes'
 import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
 import { fmtDateFull, fmtDistance, fmtMMSS, fmtPace, fmtTemp, parseMMSS } from '../../src/utils/format'
-import { buttons, font, palette, runTypeColor, shape } from '../../src/utils/tokens'
+import { buttons, font, listDigits, palette, runTypeColor, shape } from '../../src/utils/tokens'
 import { computePrimaryZone } from '../../src/utils/zones'
 import { HrRangeBarsChart, PaceBarsChart } from '../../src/components/Chart'
 import type { PaceBar, PaceKind } from '../../src/components/Chart'
@@ -530,7 +530,7 @@ export default function RunDetail() {
             {/* RA-42: saved or detected sub-type; tap to confirm / edit */}
             {run.typeId && (!readOnly || label(eff[run.id] ?? null, units.dist)) && (
               <TouchableOpacity style={[s.pill, s.pillWhite, { flexShrink: 1 }]} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6 }} disabled={readOnly} onPress={() => router.push(`/run/${run.id}/sub-type`)}>
-                <Text style={[s.pillText, { flexShrink: 1 }]}>{labelRows(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'}</Text>
+                <Text style={[s.pillText, listDigits, { flexShrink: 1 }]}>{labelRows(eff[run.id] ?? null, units.dist) ?? 'Add sub-type'}</Text>
                 {!readOnly && <Icon name="chevron.down" size={10} color={palette.ink} weight="semibold" />}
               </TouchableOpacity>
             )}

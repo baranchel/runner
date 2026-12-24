@@ -21,7 +21,7 @@ import type { Run } from '../../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../../src/utils/format'
 import { getPeriodStats, inLast30Days } from '../../../src/utils/stats'
 import { daysIntoWeek, type DistUnit, type WeekStart } from '../../../src/utils/units'
-import { buttons, font, palette, runColors, runTypeColor, shape, zoneColor } from '../../../src/utils/tokens'
+import { buttons, font, listDigits, palette, runColors, runTypeColor, shape, zoneColor } from '../../../src/utils/tokens'
 import { sumZoneTimes, zonePcts } from '../../../src/utils/zones'
 
 // ─── Module-level constants ───────────────────────────────────────────────────
@@ -324,7 +324,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
         <NewRunHead />
         <Text style={font.bodyStrong} numberOfLines={1}>{confirmRun.name}</Text>
         <Text style={font.caption}>Sub-type</Text>
-        <Text style={[font.bodyStrong, s.blocks]}>{labelRows(sub, du)}</Text>
+        <Text style={[font.bodyStrong, listDigits, s.blocks]}>{labelRows(sub, du)}</Text>
         <View style={s.newRunActions}>
           <View style={s.newRunGroup}>
             <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { setSubType(confirmRun.id, sub); setConfirmId(null) }}>
@@ -378,7 +378,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
             <View style={[s.newRunDot, { backgroundColor: runTypeColor(suggested.hue) }]} />
             <Text style={[font.bodyStrong, { flexShrink: 1 }]} numberOfLines={1}>{suggested.name}</Text>
           </View>
-          {lines.map((l, i) => <Text key={i} style={s.block}>{l}</Text>)}
+          {lines.map((l, i) => <Text key={i} style={[s.block, listDigits]}>{l}</Text>)}
           <Text style={font.caption} numberOfLines={1}>{suggestion.reason}</Text>
         </>
       )}

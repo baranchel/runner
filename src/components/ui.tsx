@@ -1,7 +1,7 @@
 // Shared list and section parts (spec §4): iOS inset groups, section titles, check circles.
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { font, palette, shape } from '../utils/tokens'
+import { font, listDigits, palette, shape } from '../utils/tokens'
 import { Icon, type IconName } from './Icon'
 
 /** Title above a card or list, with an optional link on the right. */
@@ -43,7 +43,7 @@ export function Row({ label, tile, left, value, right, danger, chevron, selected
     <>
       {tile && <View style={[s.tile, { backgroundColor: tile.color }]}><Icon name={tile.name} size={17} color={palette.card} /></View>}
       {left}
-      <Text style={[font.body, s.label, danger && { color: palette.danger }]}>{label}</Text>
+      <Text style={[font.body, listDigits, s.label, danger && { color: palette.danger }]}>{label}</Text>
       {value && <Text style={[font.body, s.value]} numberOfLines={1}>{value}</Text>}
       {right}
       {chevron && <Chevron />}
