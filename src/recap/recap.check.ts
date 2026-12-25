@@ -51,9 +51,9 @@ const now = [...five.slice(1), run('2026-11-11', 15.5, { bests: { '5': 1633, '10
 assert.deepEqual(yearFacts([old, ...now.map(r => (r.bests?.['5'] ? r : { ...r, distanceKm: 3 }))], types, 2026, '2027-01-02')!.bests,
   [{ name: '5K', sec: 1633, before: 1700 }, { name: '15K', sec: 6753, before: null }])
 
-// every frame of every card: no NaN, nothing outside, and the finished one is plain (it goes to the native drawer)
-function sound(s: Frame, what: string) {
-  const ok = (x: number, y: number, rx: number, ry: number) => assert.ok(x - rx >= -0.01 && x + rx <= s.width + 0.01 && y - ry >= -0.01 && y + ry <= s.height + 0.01, `${what}: ${x}, ${y}, ${rx}`)
+// every frame of every card: no NaN; the finished one lies inside and is plain (while it moves, things may come from outside)
+function sound(s: Frame, what: string, inside = true) {
+  const ok = (x: number, y: number, rx: number, ry: number) => assert.ok(!inside ? Number.isFinite(x + y + rx + ry) : x - rx >= -0.01 && x + rx <= s.width + 0.01 && y - ry >= -0.01 && y + ry <= s.height + 0.01, `${what}: ${x}, ${y}, ${rx}`)
   for (const l of s.lines) { assert.ok(l.pts.length >= 4, what); for (let i = 0; i < l.pts.length; i += 2) ok(l.pts[i], l.pts[i + 1], l.width / 2, l.width / 2) }
   for (const t of s.texts) { assert.ok(!/NaN|Infinity|undefined/.test(t.text), `${what}: ${t.text}`); ok(t.x, t.y, t.text.length * t.size * 0.3, t.size * 0.6) }
 }
@@ -65,25 +65,28 @@ const years = [f, yearFacts([small, ...huge], types, 2024, '2025-01-02')!, yearF
 assert.equal(years[1].days.length, 366); assert.equal(years[1].bests.length, 4)
 assert.deepEqual(years[1].bests.map(b => b.name), ['15K', 'Half marathon', 'Marathon', '50K'], 'the longest four, short to long')
 assert.equal(years[1].beaten, 6, 'the headline counts all of them')
-assert.equal(cardsOf(years[1], 'bold', 'km', null)[4].at(Infinity).texts[1].text, '6')
+assert.equal(cardsOf(years[1], 'bold', 'km', null).find(c => c.key === 'bests')!.at(Infinity).texts[1].text, '6')
 for (const y of years) for (const look of ['bold', 'light'] as Look[]) for (const u of ['km', 'mi'] as const) for (const r of routes) for (const c of cardsOf(y, look, u, r)) {
-  for (let t = 0; t <= c.ms; t += 90) sound(c.at(t), `${c.key} at ${t}`)
+  for (let t = 0; t <= c.ms; t += 90) sound(c.at(t), `${c.key} at ${t}`, false)
   const end = c.at(Infinity)
   sound(end, c.key)
   assert.ok(end.texts.every(t => t.opacity == null && t.scale == null), c.key + ' ends plain')
+  assert.ok(!end.over?.length && !end.lines.some(l => l.width === 6 && l.color.length === 9), c.key + ' ends without confetti')
   assert.deepEqual(c.at(c.ms), end, `${c.key} is finished after ${c.ms} ms`)
 }
 for (const name of ['Long run with friends and dogs', 'MMMMMMMMMMMMMMMM', '長距離走長距離走長距離走長距離走長距離走']) {
-  const c = cardsOf({ ...years[2], types: { typed: 20, list: [{ name, hue: 20, n: 15 }, { name, hue: 70, n: 5 }] } }, 'bold', 'km', null)[3]
+  const c = cardsOf({ ...years[2], types: { typed: 20, list: [{ name, hue: 20, n: 15 }, { name, hue: 70, n: 5 }] } }, 'bold', 'km', null).find(c => c.key === 'type')!
   sound(c.at(Infinity), name)
   for (const t of c.at(Infinity).texts) assert.ok([...t.text].length <= 27, name + ' is cut')
 }
 const keys = (y: typeof f) => cardsOf(y, 'bold', 'km', null).map(c => c.key)
-assert.deepEqual(keys(years[0]), ['year', 'month', 'longest'])
-assert.deepEqual(keys(years[2]), ['year', 'month', 'longest', 'type', 'bests'])
-const first = cardsOf(years[1], 'bold', 'km', null)[0]
-assert.equal(first.at(Infinity).texts[0].text, 'My 2024')
+assert.deepEqual(keys(years[0]), ['all', 'year', 'longest', 'average', 'time', 'month'], 'five runs: no time of day')
+assert.deepEqual(keys(years[2]), ['all', 'year', 'bests', 'longest', 'average', 'time', 'month', 'when', 'type'])
+const first = cardsOf(years[1], 'bold', 'km', null)[1]
+assert.equal(first.at(Infinity).texts[0].text, 'Distance in 2024')
 assert.equal(first.at(Infinity).lines.length, 366 * 2, 'a leap year has 366 days')
-assert.equal(first.at(0).lines.length, 366, 'it starts without runs')
-assert.match(cardsOf(f, 'bold', 'mi', null)[0].says, /^My 2026 so far: 15\.5 mi, 5 runs, 2 hours$/)
+assert.equal(first.at(0).lines.length, 0, 'it starts empty')
+assert.match(cardsOf(f, 'bold', 'mi', null)[1].says, /^Distance in 2026 so far: 15\.5 mi, 5 runs$/)
+assert.match(cardsOf(f, 'bold', 'km', null)[0].says, /Total time 2 h 30 min.*Average distance 5\.0 km, Average time 30:00/)
+assert.equal(years[2].when!.timed, 15); assert.equal(years[2].when!.hours.reduce((a, b) => a + b), 15)
 console.log('recap.check: all passed')

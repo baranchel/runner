@@ -6,6 +6,7 @@ import type { Run, RunType } from '../types/index.ts'
 
 export const MIN_RUNS = 5          // a year with fewer has no recap
 const MIN_TYPED = 10               // fewer runs with a type say nothing about a favorite
+const MIN_TIMED = 10               // the same for the time of day
 const MAX_TYPES = 7, MAX_BESTS = 4
 
 export interface YearFacts {
@@ -13,6 +14,8 @@ export interface YearFacts {
   running: boolean                 // the year isn't over
   km: number; runs: number; sec: number
   days: string[]                   // dates with a run
+  each: number[]                   // km of every run, oldest first
+  when: { hours: number[]; weekdays: number[]; timed: number } | null            // runs per hour 0..23 and per weekday (0 = Sunday), on this phone's clock
   more: { km: number; than: number } | null                                     // further than the year before, never less
   month: { best: number; km: number; all: number[]; running: boolean } | null   // best = 0..11
   longest: { id: string; km: number; sec: number; date: string }
@@ -71,9 +74,17 @@ export function yearFacts(all: readonly Run[], types: Readonly<Record<string, Ru
     return sec != null && (before == null || sec < before) ? [{ name: badgeOf('d' + k)!.name, sec, before }] : []
   })
 
+  const hours = Array<number>(24).fill(0), weekdays = Array<number>(7).fill(0), timed = runs.filter(r => r.startedAt)
+  for (const r of timed) {
+    const d = new Date(r.startedAt!)
+    hours[d.getHours()]++
+    weekdays[d.getDay()]++
+  }
+
   return {
     year, running: year === yearOf(today), km, runs: runs.length, sec: runs.reduce((a, r) => a + r.timeSec, 0),
     days: [...new Set(runs.map(r => r.date))],
+    each: runs.map(r => r.distanceKm), when: timed.length < MIN_TIMED ? null : { hours, weekdays, timed: timed.length },
     more: last.length >= MIN_RUNS && ahead >= 0.1 ? { km: ahead, than: year - 1 } : null,
     month: months.filter(m => m > 0).length < 2 ? null
       : { best, km: months[best], all: months, running: today.slice(0, 7) === `${year}-${String(best + 1).padStart(2, '0')}` },

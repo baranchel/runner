@@ -69,10 +69,16 @@ export const paceColors = ['#6DB3EE', '#4596E0', '#2679CB', '#175AA6', '#0B3A7E'
 export const effortColors = ['#7CCB8B', '#63BF76', '#8CC63F', '#D9CB2E', '#F5B921', '#F79A1F', '#F47B20', '#EE5A24', '#DD3A22', '#B71C2E'] as const
 export const effortInk = (rpe: number): string => (rpe > 8 ? palette.onRunning : palette.ink)
 
+// RA-69 the recap as a story: what is around the card, and the round buttons on it.
+export const story = { ground: '#000000', control: '#3A3A3C' } as const
 // RA-69 year recap cards. best = what a card is about; quiet = the other bars; idle = days without a run (their size says it too).
-export const recapLooks = {
-  bold:  { fill: palette.runningDeep, ink: palette.card, soft: palette.runningPale, best: '#FFD25E', quiet: palette.runningSoft, idle: '#D9735B' },
-  light: { fill: palette.card, ink: palette.ink, soft: palette.inkSecondary, best: palette.runningStrong, quiet: palette.runningSoft, idle: palette.inkQuaternary },
+// tile = the boxes of the summary card. Bold changes its ground from card to card.
+export const recapGrounds = {
+  bold: [
+    { fill: palette.runningDeep, ink: palette.card, soft: palette.runningPale, best: '#FFD25E', quiet: palette.runningSoft, idle: '#D9735B', tile: '#75190B' },
+    { fill: palette.ink, ink: palette.card, soft: palette.runningPale, best: '#FFD25E', quiet: palette.running, idle: '#6E6E73', tile: '#3A3A3C' },
+  ],
+  light: [{ fill: palette.card, ink: palette.ink, soft: palette.inkSecondary, best: palette.runningStrong, quiet: palette.runningSoft, idle: palette.inkQuaternary, tile: palette.page }],
 } as const
 
 // oklch(0.66 0.17 hue) → hex. React Native can't read oklch().
