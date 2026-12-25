@@ -1,6 +1,6 @@
 // Run: node src/utils/tokens.check.ts — every text / mark pair of the light palette meets its contrast minimum.
 import assert from 'node:assert/strict'
-import { effortColors, effortInk, heatColors, paceColors, palette as p, groupLabelColors, runText, runTypeColor } from './tokens.ts'
+import { effortColors, effortInk, heatColors, paceColors, palette as p, groupLabelColors, recapLooks, runText, runTypeColor } from './tokens.ts'
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -32,6 +32,7 @@ const pairs: [string, string, number, string][] = [
   [p.inkTertiary, p.page, 3, 'times and hints on page'],
   ...Object.entries(groupLabelColors).map(([k, c]): [string, string, number, string] => [c, p.card, 4.5, 'group label ' + k]),
   ...effortColors.map((c, i): [string, string, number, string] => [effortInk(i + 1), c, 3, 'number (20 pt semibold) on effort ' + (i + 1)]),
+  ...Object.entries(recapLooks).flatMap(([k, l]): [string, string, number, string][] => [[l.ink, l.fill, 7, 'recap text, ' + k], [l.soft, l.fill, 4.5, 'recap second text, ' + k], [l.best, l.fill, 4.5, 'recap highlight, ' + k], [l.quiet, l.fill, 2.4, 'recap bars, ' + k], [l.idle, l.fill, 2, 'recap idle days, ' + k]]),
 ]
 
 for (const [fg, bg, min, what] of pairs) {
