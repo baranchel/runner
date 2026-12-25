@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runner loading preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F2F2F7;color:#1C1C1E;font:17px/1.4 -apple-system,"SF Pro Text","Segoe UI",sans-serif;padding:24px 16px 40px}
+main{max-width:420px;margin:auto;display:grid;gap:12px}h1{font-size:28px;margin:0 0 4px}h2{font-size:17px;margin:0}
+p{margin:0;font-size:15px;color:#5f5f66}.card{background:#fff;border-radius:14px;padding:16px;display:grid;gap:12px}
+.track{position:relative;margin-top:26px;justify-self:center}.track svg{display:block;overflow:visible}
+.in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.in b{font-size:28px;line-height:1.1}.in span{font-size:13px;color:#5f5f66}
+button{font:600 15px inherit;font-family:inherit;color:#C8361A;background:none;border:0;padding:10px;min-height:44px;justify-self:center;cursor:pointer}
+label{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}input{width:20px;height:20px;accent-color:#C8361A}
+</style></head><body><main>
+<div><h1>Runner loading</h1><p>One lap = finished. The runner figure is a stand-in.</p></div>
+<section class="card"><h2>When we know how much is left</h2><p>Importing runs, making a video</p><div class="track" id="a"></div><button id="again">Play again</button></section>
+<section class="card"><h2>When we don't know</h2><p>Friends, insights, a trainee's runs: laps until it's ready</p><div class="track" id="b"></div></section>
+<section class="card"><h2>Small, inside a card</h2><div class="track" id="c"></div></section>
+<label><input type="checkbox" id="still"> Reduce Motion: no runner moving, only the lap filling</label>
+</main><script>
+const T={run:'#E2401F',tint:'#FBE3DC',pale:'#F6C4B6'},NS='http://www.w3.org/2000/svg'
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e}
+function track(id,w,h,sw,size,text){
+  const box=document.getElementById(id);box.style.width=w+'px'
+  const svg=el('svg',{width:w,height:h},box),r=(h-sw)/2,t=sw/2,b=h-t,l=h/2,R=w-h/2
+  const d=`M ${w/2} ${t} H ${R} A ${r} ${r} 0 0 1 ${R} ${b} H ${l} A ${r} ${r} 0 0 1 ${l} ${t} Z`
+  el('path',{d,fill:'none',stroke:T.tint,'stroke-width':sw},svg)
+  el('path',{d,fill:'none',stroke:T.pale,'stroke-width':sw,'stroke-dasharray':'1.5 4.5'},svg)
+  const lap=el('path',{d,fill:'none',stroke:T.run,'stroke-width':sw,'stroke-linecap':'round'},svg),L=lap.getTotalLength()
+  const g=el('g',{},svg),halo={stroke:'#fff','stroke-width':6.5},ink={stroke:'#1C1C1E','stroke-width':3}
+  const parts=[halo,ink].map(st=>{const q=el('g',{...st,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'},g);return{limbs:[0,1,2,3,4].map(()=>el('path',{},q)),head:el('circle',{cx:3.5,cy:-27,r:2.4,fill:st.stroke},q)}})
+  let inside;if(text){inside=document.createElement('div');inside.className='in';box.append(inside)}
+  const bend=(x,y,a,b1,l1,l2)=>{const kx=x+Math.sin(a)*l1,ky=y+Math.cos(a)*l1;return`M ${x} ${y} L ${kx} ${ky} L ${kx+Math.sin(b1)*l2} ${ky+Math.cos(b1)*l2}`}
+  return{L,inside,draw(from,to,step,moving){
+    const len=Math.max(0,to-from)*L;lap.setAttribute('stroke-dasharray',`${len} ${L}`);lap.setAttribute('stroke-dashoffset',-(((from%1)+1)%1)*L);lap.style.opacity=len>0?1:0
+    if(to-from<1&&((from%1)+1)%1+(to-from)>1){const f=((from%1)+1)%1,first=(1-f)*L;lap.setAttribute('stroke-dasharray',`${len-first} ${L-len} ${first} 0`);lap.setAttribute('stroke-dashoffset',0)}
+    g.style.display=moving?'':'none';if(!moving)return
+    const u=((to%1)+1)%1,p=lap.getPointAtLength(u*L),q=lap.getPointAtLength(((u+.002)%1)*L),dir=q.x>=p.x-1e-3?1:-1
+    const s=step,sw1=Math.sin(s),bob=Math.abs(Math.cos(s))*1.6
+    g.setAttribute('transform',`translate(${p.x} ${p.y+2-bob}) scale(${dir*size/30} ${size/30})`)
+    const leg=o=>{const a=Math.sin(s+o)*.85+.15,k=a-.35-Math.max(0,Math.cos(s+o+Math.PI))*1.0-.15;return bend(0,-12,a,k,6.2,6.6)}
+    const arm=o=>{const a=Math.sin(s+o)*.8-.1;return bend(2,-21.5,a,a+1.35,4.6,4.4)}
+    for(const P of parts)[`M 0 -12 L 2.2 -21.8`,leg(0),leg(Math.PI),arm(Math.PI),arm(0)].forEach((v,i)=>P.limbs[i].setAttribute('d',v))
+  }}
+}
+const A=track('a',300,150,14,38,1),B=track('b',240,116,12,34,1),C=track('c',96,46,6,20)
+let start=performance.now();const still=document.getElementById('still');still.checked=matchMedia('(prefers-reduced-motion: reduce)').matches
+document.getElementById('again').onclick=()=>start=performance.now()
+const N=340,test=new URLSearchParams(location.search).get('t')
+function frame(now){
+  const e=test!=null?+test:(now-start)/1000,x=Math.min(1,e/6),v=Math.min(1,x+.035*Math.sin(x*Math.PI*4)*(1-x)),m=!still.checked,step=e*11
+  A.draw(0,v,step,m&&v<1);A.inside.innerHTML=v<1?`<b>${Math.round(v*N)}</b><span>of ${N} runs</span>`:'<b style="color:#C8361A">✓</b><span>All runs are here</span>'
+  if(m){const u=e/2.6;B.draw(u-.22,u,step,true);const w=e/1.9;C.draw(w-.25,w,step*1.1,true)}
+  else{const u=(e%2.6)/2.6;B.draw(0,u,0,false);C.draw(0,u,0,false)}
+  B.inside.innerHTML='<span style="font-size:15px">Loading runs</span>'
+  if(test==null)requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></body></html>
