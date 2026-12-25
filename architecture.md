@@ -97,6 +97,7 @@ app/
   health-access.tsx            ← "Connect Apple Health" → iOS prompt → first import with progress → back to index (or back to Settings)
   personal-info.tsx            ← RA-11 form after onboarding; RA-10 edit from More (?mode=edit)
   hr-zones.tsx                 ← RA-9 zone method picker after personal info; More → Heart-rate zones (?mode=edit)
+  run-types.tsx                ← RA-65 colour of each run type; More → Run types
   shoes/                       ← RA-8: index (My shoes, ?retired=1), edit (Add / Edit shoe), past-runs (assign runs after adding), [id] (shoe page)
   login.tsx                    ← email/password, Apple, Google
   signup.tsx                   ← first + last name, email, password → "check your email"
@@ -169,7 +170,7 @@ src/
 
 - `Chart.tsx`: `useScrub()` (touch and drag → index) and `Bubble` (dark label) are shared by every chart. `TrendChart` needs `bucket` (day / week / month) for the date in the label.
 - `TrackOval.tsx` draws target progress with `stadium()` from `src/utils/chart.ts`.
-- `src/heatmap/heatmap.ts`: `heat()` (days, levels, stats), `layout()`, `pick()` (tap → nearest day with a run, because squares are small). Levels are quarters of the days shown. Nothing stored. Several runs on one day open `achievements/runs`.
+- `src/heatmap/heatmap.ts`: `heat()` (days, levels, stats), `layout()`, `pick()` (tap → nearest day with a run, because squares are small). Levels are quarters of the days shown. Nothing stored. Several runs on one day open `achievements/runs`. RA-64: a day also has `typeId` (its longest run's) and `runs`; the colours are chosen in `Heatmap.tsx`.
 - `useArrivals()` (`Rolling.tsx`) counts new runs while a screen is open: one to three runs, newer than the newest one. First import, sync and a changed start date never animate.
 - **Achievements, profile header, share cards** (spec `2026-12-24-animations-design.md`): times, heights and the tilt are in `src/utils/motion.ts` (pure, self-check `node src/utils/motion.check.ts`). `src/components/Pop.tsx` = Reanimated `entering` animations (`popIn`, `lineIn`, `riseIn`, `Confetti`): they play when a view is first shown, so a new `key` plays them again, and Reduce Motion skips them. A page that plays one waits `PAGE_IN` ms for iOS to slide it in.
 - `usePersonScroll()` + `PersonTop` (`Person.tsx`): the circle shrinks with the scroll position, and the bar gets the name once the big one is under it. It counts from the tallest bar seen, because iOS 27 may shrink the bar while scrolling. Nothing of ours can be drawn above Apple's bar.
@@ -314,6 +315,8 @@ The Run Detail **Edit** button fixes bad HealthKit readings (name, distance, tim
 - **Picker:** `pickRunType(title, current, onPick)` in `src/components/RunPickerList.tsx`, the native `ActionSheetIOS` (same `pick()` as the All runs filters): Unclassified + the user's types, `✓` on `current` (`undefined` = no ✓, bulk). RA-15's **Change** button reuses it.
 - **Where:** Run Detail type pill (type colour, "Unclassified ▾" grey); Dashboard New run card; All runs **Select** mode (no limit, separate from Compare's 2-run mode) with Select all / Deselect all and **Set type** on the selected runs the current filter shows. The type filter has an **Unclassified** option (`UNCLASSIFIED` sentinel; `null` = all types).
 - **New runs must be answered:** `runs.needs_type` (bool, default false). The import sets it when the run started after the Supabase account was created (`needsType(startedAt, session.user.created_at)` in `src/healthkit/mapWorkout.ts`), so pre-signup history never asks and a run made while logged out still asks after the next login. While any run has it, a card tops the Dashboard (oldest first, "1 of N", **Choose type**; 2+ → **Set all N ›** opens All runs in Select mode with those runs checked, via the `bulk` route param). Any `setType` clears it.
+
+- **Colours (RA-65, spec `docs/superpowers/specs/2026-12-25-type-colors-design.md`):** More → Run types (`app/run-types.tsx`) → `useRunTypeStore.setColor(id, hue)`. The colour is only `run_types.hue`: +360 = light, +720 = dark, so it needed no migration, reaches friends and coaches through the functions that send the hue, and an older app shows the same hue at normal brightness. `src/runtypes/runTypes.ts` (pure, self-check `node src/runtypes/runTypes.check.ts`): `recolor()` swaps when another type has the colour; `inOrder()` is the order of types everywhere (default types, then by name), never the hue.
 
 ### Run sub-types (RA-42)
 
