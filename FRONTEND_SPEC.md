@@ -75,8 +75,8 @@ Contrast is checked by `node src/utils/tokens.check.ts`: text 4.5:1, marks 3:1.
 - **Run screen charts** keep their own colours.
 - **Heatmap steps** (`heatColors`): grey for no run, then four steps of Tartan; white numbers from step 3. By run type: the type's colour, `inkQuaternary` for a run without a type.
 - **Digits:** equal width everywhere numbers change or sit in columns; normal width (`listDigits`) for names listed under each other, such as blocks ("15 min", "5 min").
-- **Motion:** two things move by themselves. A new run while Home is open: its three big numbers roll and the oval fills (0.9 s). An achievement the runner earned: on the full-screen moment the badge springs in and the lines follow, with confetti only for a new 1st place; on the badge page the podium rises once, bronze, silver, gold. Everything else moves only as an answer to a touch; the year recap counts as one: the story plays when it opens, a card the first time it is in the middle and again on a tap. Reduce Motion shows the final state.
-- **Vibration** (`src/utils/haptics.ts`): light when a run type is confirmed or chosen on the New run card and when the recap changes cards; success when an achievement or reached target appears full screen. The live map has its own light one when the route is grabbed. Nowhere else.
+- **Motion:** three things move by themselves. The countdown to a race: its digits roll every second. A new run while Home is open: its three big numbers roll and the oval fills (0.9 s). An achievement the runner earned: on the full-screen moment the badge springs in and the lines follow, with confetti only for a new 1st place; on the badge page the podium rises once, bronze, silver, gold. Everything else moves only as an answer to a touch; the year recap counts as one: the story plays when it opens, a card the first time it is in the middle and again on a tap. Reduce Motion shows the final state.
+- **Vibration** (`src/utils/haptics.ts`): light when a run type is confirmed or chosen on the New run card, when a race is chosen, and when the recap changes cards; success when an achievement or reached target appears full screen. The live map has its own light one when the route is grabbed. Nowhere else.
 
 ## Tabs
 
@@ -151,6 +151,14 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet; coach requests I sent at the bottom. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Targets, Runs. **Targets** (only those this coach set), with the link Set target: progress, then one grey line ("Reached 3 times · 4 days left", "Reached on Dec 17 · Back on Dec 21", "Date passed"); tap: Edit · Remove. One the trainee removed says "Removed by Noa" and has a ✕. The form is New target with "Suggested for Noa".
 - A trainee's run is read-only except the reactions.
 - Removing someone: swipe left, red Remove, confirm.
+
+### Calendar and races
+- **Calendar** (More → Training, value "JLM in 83 days"): number on top (distance run for past months and this one, time to the next race or number of races later), then the page of a wall calendar with rings, always six weeks. Arrows or a swipe turn it: it rolls up and away, or back down (0.55 s). The only place with shading (`paper` in tokens).
+- **Tiles:** my race = its city code, filled Tartan (signed up) or outlined (interested); runs = distance in the type's colour; another race = code on grey, only from today on. The date is small at the bottom right, "+2" (more races that day) at the top right, never beside the date.
+- **Below:** All races | the phone's country | Mine, then the races and runs of the month. A tapped day shows a large picture card per race.
+- **Race page:** the city's picture reaches under the bar, with the name and the days large on it and hours, minutes, seconds below, also for a race that isn't mine. The page has the colour of the light at the start (`skies`: night, dawn, day, dusk) and fades to another when the distance changes. Then a white card: distances, "I'm signed up" (the one filled button) and Interested, facts, website, photo credit.
+- **Home countdown:** under the New run card, only for races signed up for; swipe or arrows for the next. After the race: "Is this your race?" with the run of that day.
+- **Add a race** (+): native sheet. For a race of the list only status, distance and target time can be changed.
 
 ### More, preferences, forms
 - **More:** big initials, name and @username like the person page (no large title), then lists with coloured symbol tiles, the first one Personal info. Log out in ink, Delete account in red, both without a symbol. At the bottom the app icon, "Soleprint" and the version.
