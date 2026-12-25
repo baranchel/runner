@@ -301,6 +301,8 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const { dist: du } = useUnits()
   // RA-42 step 2: the run whose type was just chosen. Screen state only: leaving keeps the detected sub-type.
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  // RA-79 last step: the run to rate. Screen state only: gone after an answer or a restart; the run screen still offers it.
+  const [feelId, setFeelId] = useState<string | null>(null)
   const waiting = runs.filter(r => r.needsType)  // store is newest first
   const run: Run | undefined = waiting[waiting.length - 1]  // oldest first
   // Recomputed, never stored. Hook stays above the early returns.
@@ -315,6 +317,11 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   // A run with no sub-type step goes straight to the next waiting run, whose Confirm sits in the same place:
   // a quick double tap must not type that run unseen.
   const lastChoice = useRef(0)
+  const tooSoon = () => {
+    if (Date.now() - lastChoice.current < 800) return true
+    lastChoice.current = Date.now()
+    return false
+  }
 
   const confirmRun = confirmId ? runs.find(r => r.id === confirmId) : undefined
   const sub = confirmRun ? eff[confirmRun.id] ?? null : null
@@ -327,14 +334,33 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
         <Text style={[font.bodyStrong, listDigits, s.blocks]}>{labelRows(sub, du)}</Text>
         <View style={s.newRunActions}>
           <View style={s.newRunGroup}>
-            <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { setSubType(confirmRun.id, sub); setConfirmId(null) }}>
+            <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { lastChoice.current = Date.now(); setSubType(confirmRun.id, sub); setConfirmId(null) }}>
               <Text style={buttons.primaryText}>Confirm</Text>
             </TouchableOpacity>
             <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { setConfirmId(null); router.push(`/run/${confirmRun.id}/sub-type`) }}>
               <Text style={buttons.linkText}>Edit</Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => setConfirmId(null)}>
+          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { lastChoice.current = Date.now(); setConfirmId(null) }}>
+            <Text style={buttons.linkText}>Skip</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    )
+  }
+  // already rated meanwhile (on the run screen) → nothing to ask
+  const feelRun = feelId ? runs.find(r => r.id === feelId && r.rpe == null) : undefined
+  if (feelRun) {
+    return (
+      <View style={s.newRun}>
+        <NewRunHead />
+        <Text style={font.bodyStrong} numberOfLines={1}>{feelRun.name}</Text>
+        <Text style={font.support}>How hard was it?</Text>
+        <View style={s.newRunActions}>
+          <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { if (tooSoon()) return; setFeelId(null); router.push(`/run/${feelRun.id}/feel`) }}>
+            <Text style={buttons.primaryText}>Rate</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { if (!tooSoon()) setFeelId(null) }}>
             <Text style={buttons.linkText}>Skip</Text>
           </TouchableOpacity>
         </View>
@@ -342,14 +368,10 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
     )
   }
   if (!run) return null
-  const tooSoon = () => {
-    if (Date.now() - lastChoice.current < 800) return true
-    lastChoice.current = Date.now()
-    return false
-  }
   const choose = (typeId: string | null) => {
     if (tooSoon()) return
     setType([run.id], typeId)
+    setFeelId(run.id)
     if (typeId) setConfirmId(run.id)  // Unclassified has no sub-type → no step 2
   }
   const suggested = suggestion ? types.find(t => t.id === suggestion.typeId) : undefined
@@ -358,11 +380,13 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
     if (!blocks) return choose(typeId)
     if (tooSoon()) return
     setType([run.id], typeId)
+    setFeelId(run.id)
     setSubType(run.id, blocks)
   }
   const editBlocks = (typeId: string) => {
     if (tooSoon()) return
     setType([run.id], typeId)
+    setFeelId(run.id)
     router.push(`/run/${run.id}/sub-type`)
   }
   const lines = blockLabels(blocks, du)
@@ -403,7 +427,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
           </TouchableOpacity>
         )}
         {waiting.length > 1 && (
-          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => router.navigate({ pathname: '/runs', params: { bulk: '1' } })}>
+          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { if (!tooSoon()) router.navigate({ pathname: '/runs', params: { bulk: '1' } }) }}>
             <Text style={buttons.linkText}>Set all {waiting.length} ›</Text>
           </TouchableOpacity>
         )}
