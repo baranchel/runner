@@ -18,8 +18,10 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 - **Now (2026-12-25), `feature/year-recap` (RA-69, merged):** spec `docs/superpowers/specs/2026-12-25-year-recap-design.md` (approved), plan `docs/superpowers/plans/2026-12-25-year-recap.md`. "Your 2026" on Home (Dec 26 – Jan 14) and "Your years" under Runs → Progress open five cards that play and can be shared as pictures, in a bold and a light look. JS only, no migration, no new build.
   - tsc, all 37 self-checks and the iOS bundle pass. The finished cards were drawn on the PC with Bar's real 2026 numbers. An independent review found no change in Share run and six points (wrong headline with more than 4 bests, replay on every return, VoiceOver, long type names); all fixed.
-  - **Phone test:** spec §7, seven points. **Not done yet when this was written (2026-12-25): ask Bar.** Share run needs a second look too: its cards and buttons moved into shared parts.
-  - **Can come later:** a video of a card (needs Swift and a build), friends' recaps, a notification (RA-59).
+  - **Phone test:** "its good" (Bar, 2026-12-25). **Still to see:** the Home card, which only shows from Dec 26 (open it, close it, restart: it stays closed).
+  - The current year is in "Your years" all year, from 5 runs on (Bar, 2026-12-25).
+  - **Next build (1.6.0), decided by Bar 2026-12-25:** the full recap as a video, in the same build as notifications (RA-59) and the small vibrations. The page then opens on **Full video**, with **One card** (as now) as the second option. The video has a preview in the app: all cards in a row. Saving it needs Swift: `RunShare.video()` can only film the route replay. The preview alone needs no build (`at(t)` in `src/recap/cards.ts` gives every frame). Proposed by Claude, not decided: 1.5 s rest per card, bars at the top as in stories, the file made only on Save / More, frames sent from JS so that looks can still change by `eas update`. Needs its own spec.
+  - **Can come later:** friends' recaps, a recap notification (RA-59).
 - **Before that (2026-12-25), `feature/run-screen` (RA-77 + RA-79 + RA-80, merged):** spec `docs/superpowers/specs/2026-12-25-run-screen-design.md` (approved), plan `docs/superpowers/plans/2026-12-25-run-screen.md`. "How it felt" card on the run screen (effort 1–10 and notes, edited on a full-screen page), "How hard was it?" as last step on Home, treadmill in place of the map for indoor runs. JS + one SQL migration, no new build.
   - **Setup that was needed (done):** `supabase/migrations/2026-12-25-run-screen.sql` **before** the `eas update` (a change sent to a missing column is marked failed for good), then the five SQL tests.
   - tsc, all 36 self-checks and the iOS bundle pass; the five SQL tests pass on a local Postgres, on a fresh and on a migrated database. An independent review found no leak and no data loss; its finding about sliding down in a sheet and three smaller ones are fixed. Known limit: a run edit the server refused earlier is replaced by the cloud value when the runs are pulled again after this update.
@@ -61,7 +63,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
   - Sub-types show one row per block and are not cut (`labelRows()`); only the filter chips above All runs stay on one line.
 - **Checks:** `npx tsc --noEmit` and all `*.check.ts` pass. Bar saw the tables and units on his phone ("looks better"). One row per block came after that; he hasn't reported on it.
 - **Next steps:**
-  1. Notifications (RA-59): ask Bar which ones to send, then design; needs a new build.
+  1. Notifications (RA-59): ask Bar which ones to send, then design; needs a new build. The recap video goes into the same build (see the top).
   2. The "Phone check" lines below were not all reported on by Bar: ask if something looks wrong. JS fixes go out with `eas update --branch preview --environment preview --message "…"`.
 - **Small left-over:** Edit run still says "Time must be m:ss or h:mm:ss" (`app/run/[id].tsx`); the sub-type editor says min:sec.
 
