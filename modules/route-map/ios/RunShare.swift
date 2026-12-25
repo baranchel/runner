@@ -1,4 +1,4 @@
-// A run as a picture or a replay video. It only draws what JS says (src/share/scene.ts): places and sizes in points, from the top left.
+// A run as a picture or a replay video, and the year recap as a film. It only draws what JS says (src/share/scene.ts, src/recap/film.ts): places and sizes in points, from the top left.
 import AVFoundation
 import ExpoModulesCore
 import MapKit
@@ -11,12 +11,16 @@ struct ShareText: Record {
   @Field var size: Double = 13
   @Field var bold: Bool = false
   @Field var color: UIColor = .black
+  @Field var opacity: Double = 1
+  @Field var scale: Double = 1     // around the centre
 }
 
 struct ShareLine: Record {
   @Field var pts: [Double] = []
   @Field var color: UIColor = .black
   @Field var width: Double = 1
+  @Field var parts: [Int] = []     // points of each part, when the pen is lifted in between; empty = one line
+  @Field var fill: Bool = false    // a closed shape instead of a line
 }
 
 struct ShareDot: Record {
@@ -41,6 +45,12 @@ struct ShareScene: Record {
   @Field var lines: [ShareLine] = []
   @Field var dots: [ShareDot] = []
   @Field var texts: [ShareText] = []
+  @Field var over: [ShareLine] = []   // on top of the texts
+}
+
+struct ShareFrame: Record {
+  @Field var scene: ShareScene = ShareScene()
+  @Field var times: Int = 1   // how many frames it is shown
 }
 
 struct ShareVideo: Record {
@@ -65,6 +75,7 @@ final class RunShare {
     .appendingPathComponent("share", isDirectory: true)
   private let lock = NSLock()
   private var job = 0                                   // goes up with every video and every cancel
+  private var film: (job: Int, recorder: Recorder)?     // being made, see filmStart
   private var kept: (key: String, image: UIImage)?      // the last map: the picture and the video use the same one
 
   func clear() {
@@ -120,15 +131,39 @@ final class RunShare {
     format.opaque = scene.fill != nil
     format.preferredRange = .standard
     let size = CGSize(width: scene.width, height: scene.height)
-    return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-      if let fill = scene.fill {
-        fill.setFill()
-        UIRectFill(CGRect(origin: .zero, size: size))
-      }
-      if let part = scene.map { map.draw(in: CGRect(x: 0, y: 0, width: scene.width, height: part.height)) }
-      for line in scene.lines { stroke(points(line.pts), line.color, line.width) }
-      for spot in scene.dots { dot(spot, at: CGPoint(x: spot.x, y: spot.y)) }
-      for text in scene.texts { write(text.text, text) }
+    return UIGraphicsImageRenderer(size: size, format: format).image { _ in render(scene, map) }
+  }
+
+  /// Into the current context.
+  private func render(_ scene: ShareScene, _ map: UIImage) {
+    if let fill = scene.fill {
+      fill.setFill()
+      UIRectFill(CGRect(x: 0, y: 0, width: scene.width, height: scene.height))
+    }
+    if let part = scene.map { map.draw(in: CGRect(x: 0, y: 0, width: scene.width, height: part.height)) }
+    for line in scene.lines { draw(line) }
+    for spot in scene.dots { dot(spot, at: CGPoint(x: spot.x, y: spot.y)) }
+    for text in scene.texts { write(text.text, text) }
+    for line in scene.over { draw(line) }
+  }
+
+  private func draw(_ line: ShareLine) {
+    let all = points(line.pts)
+    var from = 0
+    let path = UIBezierPath()
+    let parts = line.parts.isEmpty ? [all.count] : line.parts
+    for count in parts {
+      guard count > 1, from + count <= all.count else { return }
+      path.move(to: all[from])
+      for p in all[(from + 1)..<(from + count)] { path.addLine(to: p) }
+      if line.fill { path.close() }
+      from += count
+    }
+    if line.fill {
+      line.color.setFill()
+      path.fill()
+    } else {
+      ink(path, line.color, line.width)
     }
   }
 
@@ -141,6 +176,10 @@ final class RunShare {
     let path = UIBezierPath()
     path.move(to: first)
     for p in pts.dropFirst() { path.addLine(to: p) }
+    ink(path, color, width)
+  }
+
+  private func ink(_ path: UIBezierPath, _ color: UIColor, _ width: Double) {
     path.lineWidth = width
     path.lineCapStyle = .round
     path.lineJoinStyle = .round
@@ -162,7 +201,16 @@ final class RunShare {
     let looks: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: style.color]
     let size = (text as NSString).size(withAttributes: looks)
     let x = CGFloat(style.x) - size.width / 2, y = CGFloat(style.y) - size.height / 2
-    (text as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: looks)
+    guard style.opacity != 1 || style.scale != 1, let context = UIGraphicsGetCurrentContext() else {
+      (text as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: looks)
+      return
+    }
+    context.saveGState()
+    context.translateBy(x: CGFloat(style.x), y: CGFloat(style.y))
+    context.scaleBy(x: CGFloat(style.scale), y: CGFloat(style.scale))
+    context.setAlpha(CGFloat(style.opacity))
+    (text as NSString).draw(at: CGPoint(x: -size.width / 2, y: -size.height / 2), withAttributes: looks)
+    context.restoreGState()
   }
 
   // MARK: video
@@ -175,90 +223,69 @@ final class RunShare {
     let moving = v.frames.count / 3, all = moving + v.lastFrames, slots = v.slots.count
     guard moving > 0, v.fps > 0, v.numbers.count == moving * slots else { throw RunShareError.failed }
 
-    let scale = v.base.scale, wide = Int(v.base.width * scale), high = Int(v.base.height * scale)
     let file = try place(name + ".mp4")
-    let writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
-    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-      AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: wide, AVVideoHeightKey: high,
-      AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 6_000_000],
-      AVVideoColorPropertiesKey: [   // else players guess, and the route's colour is a little off
-        AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
-        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
-      ],
-    ])
-    input.expectsMediaDataInRealTime = false
-    let feed = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
-      kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
-      kCVPixelBufferWidthKey as String: wide, kCVPixelBufferHeightKey as String: high,
-      kCVPixelBufferCGImageCompatibilityKey as String: true, kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
-    ])
-    guard writer.canAdd(input) else { throw RunShareError.failed }
-    writer.add(input)
-    guard writer.startWriting() else { throw writer.error ?? RunShareError.failed }
-    writer.startSession(atSourceTime: .zero)
-
+    let recorder = try Recorder(file, width: v.base.width, height: v.base.height, scale: v.base.scale, fps: v.fps)
+    let whole = CGRect(x: 0, y: 0, width: v.base.width, height: v.base.height)
     do {
       for n in 0..<all {
-        while !input.isReadyForMoreMediaData, writer.status == .writing, !stopped(mine) {
-          try await Task.sleep(nanoseconds: 3_000_000)
-        }
-        if stopped(mine) { throw RunShareError.cancelled }
-        guard writer.status == .writing else { throw writer.error ?? RunShareError.failed }
-        try autoreleasepool {
-          guard let pool = feed.pixelBufferPool else { throw RunShareError.failed }
-          var made: CVPixelBuffer?
-          CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
-          guard let buffer = made else { throw RunShareError.failed }
-          try paint(buffer, scale: scale) {
-            let whole = CGRect(x: 0, y: 0, width: v.base.width, height: v.base.height)
-            guard n < moving else { last.draw(in: whole); return }
-            still.draw(in: whole)
-            let at = CGPoint(x: v.frames[3 * n + 1], y: v.frames[3 * n + 2])
-            let passed = min(path.count, max(0, Int(v.frames[3 * n])))
-            stroke(Array(path[0..<passed]) + [at], v.color, v.width)
-            for spot in v.dots { dot(spot, at: CGPoint(x: spot.x, y: spot.y)) }
-            dot(v.dot, at: at)
-            for (i, slot) in v.slots.enumerated() { write(v.numbers[n * slots + i], slot) }
-          }
-          guard feed.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(v.fps))) else {
-            throw writer.error ?? RunShareError.failed
-          }
+        try await recorder.add(stopped: { self.stopped(mine) }) {
+          guard n < moving else { last.draw(in: whole); return }
+          still.draw(in: whole)
+          let at = CGPoint(x: v.frames[3 * n + 1], y: v.frames[3 * n + 2])
+          let passed = min(path.count, max(0, Int(v.frames[3 * n])))
+          stroke(Array(path[0..<passed]) + [at], v.color, v.width)
+          for spot in v.dots { dot(spot, at: CGPoint(x: spot.x, y: spot.y)) }
+          dot(v.dot, at: at)
+          for (i, slot) in v.slots.enumerated() { write(v.numbers[n * slots + i], slot) }
         }
         if n % 15 == 0 { progress(Double(n) / Double(all)) }
       }
-      guard writer.status == .writing else { throw writer.error ?? RunShareError.failed }   // finishing a failed writer would crash
-      writer.endSession(atSourceTime: CMTime(value: CMTimeValue(all), timescale: CMTimeScale(v.fps)))   // else the last frame has no length
-      input.markAsFinished()
-      await writer.finishWriting()
-      guard writer.status == .completed else { throw writer.error ?? RunShareError.failed }
-      if stopped(mine) { throw RunShareError.cancelled }
-      return file.absoluteString
+      return try await recorder.end(stopped: { self.stopped(mine) })
     } catch {
-      if writer.status == .writing { writer.cancelWriting() }
-      try? FileManager.default.removeItem(at: file)
+      recorder.drop()
+      throw error
+    }
+  }
+
+  // MARK: film: a video that JS sends picture by picture (src/recap/film.ts)
+
+  func filmStart(_ name: String, width: Double, height: Double, scale: Double, fps: Int) throws {
+    let recorder = try Recorder(try place(name + ".mp4"), width: width, height: height, scale: scale, fps: fps)
+    lock.withLock { () -> Void in
+      job += 1
+      film = (job, recorder)
+    }
+  }
+
+  /// Throws when it was cancelled or can't be written (also when the app was left); then the film is gone.
+  func filmAdd(_ frames: [ShareFrame]) async throws {
+    try await withFilm { recorder, stopped in
+      for frame in frames {
+        guard let map = try await self.background(frame.scene) else { throw RunShareError.failed }
+        try await recorder.add(times: frame.times, stopped: stopped) { self.render(frame.scene, map) }
+      }
+    }
+  }
+
+  func filmEnd() async throws -> String {
+    try await withFilm(last: true) { recorder, stopped in try await recorder.end(stopped: stopped) }
+  }
+
+  private func withFilm<T>(last: Bool = false, _ body: (Recorder, @escaping () -> Bool) async throws -> T) async throws -> T {
+    func forget(_ mine: Int) { lock.withLock { () -> Void in if film?.job == mine { film = nil } } }   // not a newer one
+    guard let (mine, recorder) = lock.withLock({ film }) else { throw RunShareError.cancelled }
+    do {
+      let result = try await body(recorder, { self.stopped(mine) })
+      if last { forget(mine) }
+      return result
+    } catch {
+      recorder.drop()
+      forget(mine)
       throw error
     }
   }
 
   private func stopped(_ mine: Int) -> Bool { lock.withLock { job != mine } }
-
-  /// UIKit drawing into a video frame: points, from the top left.
-  private func paint(_ buffer: CVPixelBuffer, scale: Double, _ body: () -> Void) throws {
-    CVPixelBufferLockBaseAddress(buffer, [])
-    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-          let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: CVPixelBufferGetWidth(buffer),
-                                  height: CVPixelBufferGetHeight(buffer), bitsPerComponent: 8,
-                                  bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-    else { throw RunShareError.failed }
-    context.translateBy(x: 0, y: CGFloat(CVPixelBufferGetHeight(buffer)))
-    context.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
-    UIGraphicsPushContext(context)
-    defer { UIGraphicsPopContext() }
-    body()
-  }
 
   // MARK: where it goes
 
@@ -276,5 +303,100 @@ final class RunShare {
       PHAssetCreationRequest.forAsset().addResource(with: video ? .video : .photo, fileURL: file, options: nil)
     }
     return true
+  }
+}
+
+/// Writes drawings into an mp4, one after the other.
+private final class Recorder {
+  private let file: URL, scale: Double, fps: Int
+  private let writer: AVAssetWriter, input: AVAssetWriterInput, feed: AVAssetWriterInputPixelBufferAdaptor
+  private var count = 0   // pictures so far
+
+  init(_ file: URL, width: Double, height: Double, scale: Double, fps: Int) throws {
+    let wide = Int(width * scale), high = Int(height * scale)
+    guard wide > 0, high > 0, fps > 0 else { throw RunShareError.failed }
+    self.file = file
+    self.scale = scale
+    self.fps = fps
+    writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
+    input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+      AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: wide, AVVideoHeightKey: high,
+      AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 6_000_000],
+      AVVideoColorPropertiesKey: [   // else players guess, and the route's colour is a little off
+        AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+      ],
+    ])
+    input.expectsMediaDataInRealTime = false
+    feed = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+      kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
+      kCVPixelBufferWidthKey as String: wide, kCVPixelBufferHeightKey as String: high,
+      kCVPixelBufferCGImageCompatibilityKey as String: true, kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
+    ])
+    guard writer.canAdd(input) else { throw RunShareError.failed }
+    writer.add(input)
+    guard writer.startWriting() else { throw writer.error ?? RunShareError.failed }
+    writer.startSession(atSourceTime: .zero)
+  }
+
+  /// One picture, shown `times` frames long. It is drawn once.
+  func add(times: Int = 1, stopped: () -> Bool, _ body: () -> Void) async throws {
+    var drawn: CVPixelBuffer?
+    for _ in 0..<max(1, times) {
+      while !input.isReadyForMoreMediaData, writer.status == .writing, !stopped() {
+        try await Task.sleep(nanoseconds: 3_000_000)
+      }
+      if stopped() { throw RunShareError.cancelled }
+      guard writer.status == .writing else { throw writer.error ?? RunShareError.failed }
+      try autoreleasepool {
+        if drawn == nil {
+          guard let pool = feed.pixelBufferPool else { throw RunShareError.failed }
+          CVPixelBufferPoolCreatePixelBuffer(nil, pool, &drawn)
+          guard let fresh = drawn else { throw RunShareError.failed }
+          try paint(fresh, scale: scale, body)
+        }
+        guard let buffer = drawn,
+              feed.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(count), timescale: CMTimeScale(fps))) else {
+          throw writer.error ?? RunShareError.failed
+        }
+      }
+      count += 1
+    }
+  }
+
+  /// The file's URL.
+  func end(stopped: () -> Bool) async throws -> String {
+    if stopped() { throw RunShareError.cancelled }
+    guard count > 0, writer.status == .writing else { throw writer.error ?? RunShareError.failed }   // finishing a failed writer would crash
+    writer.endSession(atSourceTime: CMTime(value: CMTimeValue(count), timescale: CMTimeScale(fps)))   // else the last frame has no length
+    input.markAsFinished()
+    await writer.finishWriting()
+    guard writer.status == .completed else { throw writer.error ?? RunShareError.failed }
+    if stopped() { throw RunShareError.cancelled }
+    return file.absoluteString
+  }
+
+  /// It failed or was cancelled.
+  func drop() {
+    if writer.status == .writing { writer.cancelWriting() }
+    try? FileManager.default.removeItem(at: file)
+  }
+
+  /// UIKit drawing into a video frame: points, from the top left.
+  private func paint(_ buffer: CVPixelBuffer, scale: Double, _ body: () -> Void) throws {
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: CVPixelBufferGetWidth(buffer),
+                                  height: CVPixelBufferGetHeight(buffer), bitsPerComponent: 8,
+                                  bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    else { throw RunShareError.failed }
+    context.translateBy(x: 0, y: CGFloat(CVPixelBufferGetHeight(buffer)))
+    context.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
+    UIGraphicsPushContext(context)
+    defer { UIGraphicsPopContext() }
+    body()
   }
 }

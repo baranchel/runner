@@ -54,6 +54,12 @@ public class RouteMapModule: Module {
     AsyncFunction("shareVideo") { (name: String, video: ShareVideo) async throws -> String? in
       try await self.share.video(name, video) { done in self.sendEvent("onShareProgress", ["done": done]) }
     }
+    // The year recap: JS sends the pictures, a few at a time, and waits for each call.
+    AsyncFunction("filmStart") { (name: String, width: Double, height: Double, scale: Double, fps: Int) in
+      try self.share.filmStart(name, width: width, height: height, scale: scale, fps: fps)
+    }
+    AsyncFunction("filmAdd") { (frames: [ShareFrame]) async throws -> Void in try await self.share.filmAdd(frames) }
+    AsyncFunction("filmEnd") { () async throws -> String in try await self.share.filmEnd() }
     Function("cancelShareVideo") { self.share.cancel() }
     AsyncFunction("copyPicture") { (file: URL) in try self.share.copy(file) }.runOnQueue(.main)
     AsyncFunction("saveToPhotos") { (file: URL, video: Bool) async throws -> Bool in

@@ -23,6 +23,7 @@ import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
 import { blockLabels, defaultFor, detect, isFartlek, label, labelRows, subProblem } from '../../../src/subtypes/subtypes'
 import type { Run } from '../../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../../src/utils/format'
+import { tapFeel } from '../../../src/utils/haptics'
 import { getPeriodStats, inLast30Days } from '../../../src/utils/stats'
 import { daysIntoWeek, type DistUnit, type WeekStart } from '../../../src/utils/units'
 import { buttons, font, listDigits, palette, runColors, runTypeColor, shape, zoneColor } from '../../../src/utils/tokens'
@@ -382,6 +383,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const choose = (typeId: string | null) => {
     if (tooSoon()) return
     setType([run.id], typeId)
+    tapFeel()
     setFeelId(run.id)
     if (typeId) setConfirmId(run.id)  // Unclassified has no sub-type → no step 2
   }
@@ -391,12 +393,14 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
     if (!blocks) return choose(typeId)
     if (tooSoon()) return
     setType([run.id], typeId)
+    tapFeel()
     setFeelId(run.id)
     setSubType(run.id, blocks)
   }
   const editBlocks = (typeId: string) => {
     if (tooSoon()) return
     setType([run.id], typeId)
+    tapFeel()
     setFeelId(run.id)
     router.push(`/run/${run.id}/sub-type`)
   }

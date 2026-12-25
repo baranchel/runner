@@ -16,6 +16,7 @@ import { useRunStore } from '../../src/store/useRunStore'
 import { useTargetStore } from '../../src/store/useTargetStore'
 import { nameOf } from '../../src/targets/words'
 import { fmtDate, fmtDistance } from '../../src/utils/format'
+import { successFeel } from '../../src/utils/haptics'
 import { PAGE_IN } from '../../src/utils/motion'
 import { buttons, font, shape } from '../../src/utils/tokens'
 
@@ -38,6 +39,7 @@ export default function NewAchievements() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
   // saved as seen once it is on screen, so a killed app doesn't show it twice
   useEffect(() => { if (steps.length) useNews.getState().opened(); else close() }, [])
+  useEffect(() => { if (steps[i]) successFeel() }, [i])
   const step = steps[i]
   if (!step) return null
 

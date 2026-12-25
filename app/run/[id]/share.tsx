@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Circle, Svg } from 'react-native-svg'
 import { CardDeck } from '../../../src/components/CardDeck'
 import { Icon } from '../../../src/components/Icon'
+import { Making } from '../../../src/components/Making'
 import { Segmented } from '../../../src/components/Segmented'
 import { ShareActions } from '../../../src/components/ShareActions'
 import { fineRoute } from '../../../src/routes/readRoutes'
@@ -129,13 +129,7 @@ export default function ShareRun() {
           ) : <ActivityIndicator color={seeThrough ? palette.card : undefined} />}
         {k === 'video' && !reason && !!its?.file && !making && <View style={s.over} pointerEvents="none"><View style={s.play}><Icon name="play.fill" size={26} color={palette.card} /></View></View>}
         {k === 'video' && making && (
-          <View style={s.over}>
-            <View style={s.making}>
-              <Ring done={progress} />
-              <Text style={font.support}>Making the video</Text>
-              <TouchableOpacity style={buttons.link} onPress={() => { cancelled.current = true; cancelVideo() }}><Text style={buttons.linkText}>Cancel</Text></TouchableOpacity>
-            </View>
-          </View>
+          <Making done={progress} onCancel={() => { cancelled.current = true; cancelVideo() }} />
         )}
       </View>
     )
@@ -169,19 +163,6 @@ const Bar = ({ onClose }: { onClose(): void }) => (
   </Stack.Toolbar>
 )
 
-const R = 22, AROUND = 2 * Math.PI * R
-function Ring({ done }: { done: number }) {
-  return (
-    <View accessible accessibilityLabel="Making the video" accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(done * 100) }}>
-      <Svg width={52} height={52}>
-        <Circle cx={26} cy={26} r={R} fill="none" stroke={palette.fill} strokeWidth={5} />
-        <Circle cx={26} cy={26} r={R} fill="none" stroke={palette.running} strokeWidth={5}
-          strokeDasharray={[AROUND * done, AROUND]} transform="rotate(-90 26 26)" />
-      </Svg>
-    </View>
-  )
-}
-
 const s = StyleSheet.create({
   screen:  { ...shape.screen, paddingHorizontal: 16, paddingTop: 12, gap: 16 },
   card:    { flex: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center', gap: 8 },
@@ -191,5 +172,4 @@ const s = StyleSheet.create({
   onDark:  { color: palette.card },
   over:    { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   play:    { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
-  making:  { ...shape.card, alignItems: 'center', gap: 8, minWidth: 180 },
 })

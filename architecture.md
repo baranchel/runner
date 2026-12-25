@@ -124,7 +124,8 @@ app/
     [id].tsx                   ← Run Detail screen (+ compare sheet)
     [id]/feel.tsx              ← RA-79 / RA-80: full-screen page for effort 1–10 and notes
   notifications.tsx            ← RA-59: More → Notifications
-  recap/[year].tsx             ← RA-69: a year as cards that play, each to share
+  recap/[year].tsx             ← RA-69: a year as a full-screen story, to save as a video
+  recap/[year]/cards.tsx       ← its cards one by one, each to share
   compare/
     result.tsx                 ← Comparison screen (?a=<runId>&b=<runId>)
 
@@ -141,7 +142,7 @@ src/
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
   achievements/                ← RA-37 pure: badges.ts, news.ts, words.ts (`node src/achievements/achievements.check.ts`); useAchievements.ts (shared result + waiting moment)
   notify/                      ← RA-59: notify.ts (pure rules, texts, taps), native.ts (iOS notifications), usePermission.ts
-  recap/                       ← RA-69 pure: recap.ts (the year's facts), cards.ts (facts + time → scene; `node src/recap/recap.check.ts`)
+  recap/                       ← RA-69 pure: recap.ts (the year's facts), cards.ts (facts + time → scene; `node src/recap/recap.check.ts`), film.ts (all cards as one video; `node src/recap/film.check.ts`)
   insights/                    ← RA-29 pure: metrics.ts (catalogue, groups), summary.ts (buckets, compare, sleep nights, card text, layout; `node src/insights/summary.check.ts`). RA-45: rules.ts, rank.ts, phrases.ts, useFeed.ts
   modules/workout-plan/     ← RA-40 local Expo module (Swift, WorkoutKit): getPlan(uuid); needs the dev build
   healthkit/                   ← native.ts (lazy module load; getPlan from modules/workout-plan), permissions.ts, importRuns.ts, insights.ts (live Insights reader), bodyData.ts (personal-info prefill); pure: mapWorkout.ts, bests.ts (RA-37 fastest stretches), plan.ts (RA-40 workout plan → segments, `node src/healthkit/plan.check.ts`), dedupe.ts (`node src/healthkit/import.check.ts`)
@@ -447,12 +448,14 @@ Spec `docs/superpowers/specs/2026-12-25-run-screen-design.md`, migration `supaba
 
 ## Year recap (RA-69)
 
-Spec `docs/superpowers/specs/2026-12-25-year-recap-design.md`. Computed from `loadRuns()`, nothing stored except `sync_state` `recap_closed:<year>` (Home card closed; per phone, a logout wipes it). JS only, needs build 1.5.0 to share.
+Spec `docs/superpowers/specs/2026-12-25-year-recap-design.md`. Computed from `loadRuns()`, nothing stored except `sync_state` `recap_closed:<year>` (Home card closed; per phone, a logout wipes it). Needs build 1.6.0: earlier ones can't draw filled shapes or lines with several parts, nor save the video. Video and new cards: spec `docs/superpowers/specs/2026-12-25-recap-video-design.md`.
 - **Facts:** `yearFacts()` in `src/recap/recap.ts`. A year needs 5 runs. Runs → Progress lists every year, the current one "so far" (`recapYears()`); Home offers it from Dec 26 to Jan 14 (`homeYear()`). Best times come from `timeFor()`, as for the badges. A card with nothing to say isn't made.
-- **Cards:** `cardsOf()` in `src/recap/cards.ts` returns cards with `at(t)`: the scene (same type as Share run) `t` ms after the start. `RecapCard` draws `at(t)` while it plays; the shared picture is `at(Infinity)` drawn by `RunShare.swift`. One source, so they can't differ. The picture allows only plain lines and centred texts: `opacity` and `scale` exist only while a card moves (the self-check makes sure).
+- **Cards:** `cardsOf()` in `src/recap/cards.ts` returns cards with `at(t)`: the scene (same type as Share run) `t` ms after the start. `RecapCard` draws `at(t)` while it plays; the shared picture is `at(Infinity)` drawn by `RunShare.swift`. One source, so they can't differ. Allowed are lines, filled shapes (`fill`) and centred texts with `opacity` and `scale`; nothing else, because Swift only draws these. The order of the cards is Bar's.
+- **Video:** `filmOf()` in `src/recap/film.ts` puts an opening, every card (motion + 1.5 s of rest), the sweeps between them and the bars into one `at(t)`. `Story` (`RecapCard.tsx`) plays it full screen; `jump()` in `film.ts` says where a tap goes. The single cards are a page of their own (`[year]/cards.tsx`, data from `useRecap()`): never change `headerShown` on an open full-screen modal, react-native-screens then rebuilds the page and its state is lost. The file is made on Save / More: `makeFilm()` (`src/share/share.ts`) sends `shots(30)` to `filmStart` / `filmAdd` / `filmEnd` in `RunShare.swift`, four pictures per call, and waits each time. The looks stay in JS. `joined()` turns neighbours with the same colour and width into one line with `parts`: Expo converts every line on the JS thread, and a year is hundreds of dots.
+- **`Recorder`** in `RunShare.swift` writes the mp4 for both the film and the replay of Share run. A cancelled or failed film is removed by the call that notices it, so JS always makes one more call after a cancel.
 - **Dots are very short lines** with round ends: the native `dot()` puts white under every dot, which would leave a light edge on red.
 - The still dots of the year card have their own SVG layer, so a frame draws only what moves.
-- `CardDeck` (swiping) and `ShareActions` (Copy, Save, More) are shared with Share run.
+- `CardDeck` (swiping) and `ShareActions` (Copy, Save, More; `useShare()` for the story's own buttons) are shared with Share run.
 
 ## Notifications (RA-59)
 
