@@ -158,6 +158,8 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Below:** All races | the phone's country | Mine, then the races and runs of the month. A tapped day shows a large picture card per race.
 - **Race page:** the city's picture reaches under the bar, with the name and the days large on it and hours, minutes, seconds below, also for a race that isn't mine. The page has the colour of the light at the start (`skies`: night, dawn, day, dusk) and fades to another when the distance changes. Then a white card, as wide as the screen and always down to its bottom edge: distances, "I'm signed up" (the one filled button) and Interested, facts, website, photo credit.
 - **Home countdown:** under the New run card, only for races signed up for; swipe or arrows for the next. After the race: "Is this your race?" with the run of that day.
+- **Added by a friend:** a card on Home over the countdown, and in its month and on its day in the calendar: city picture, "Dana added you to a race", name, date, place, "I'm in" (filled) and "No thanks". Its tile is outlined with a small dot. "I'm in" asks for the distance (menu of the race's distances; typed for a race by hand).
+- **Friends in this race** (race page, my races): one row per friend with "Signed up · Marathon", "Interested", "Not answered yet" or "Not running" (the last two paler), then Add friends → sheet with a round check per friend.
 - **Add a race** (+): native sheet. For a race of the list only status, distance and target time can be changed.
 
 ### More, preferences, forms
