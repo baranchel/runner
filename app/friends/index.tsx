@@ -6,6 +6,7 @@ import { sendCoachRequest } from '../../src/api/coach'
 import { findUser, sendRequest } from '../../src/api/friends'
 import { PersonRow, Small } from '../../src/components/Person'
 import { reloadPeople } from '../../src/friends/endLinks'
+import { askOnce } from '../../src/notify/native'
 import { cleanUsername, validUsername, type Found } from '../../src/friends/friends'
 import { useProfileStore } from '../../src/store/useProfileStore'
 import { buttons, font, palette, shape } from '../../src/utils/tokens'
@@ -46,6 +47,7 @@ export default function AddPerson() {
     if (!res) return Alert.alert("Couldn't send", NO_CONNECTION)
     setFound({ ...p, relation: res.data })
     reloadPeople()
+    askOnce()
   }
 
   // RA-49: ask to coach someone found by username; they approve or decline.
@@ -56,6 +58,7 @@ export default function AddPerson() {
       if (!res) return Alert.alert("Couldn't send", NO_CONNECTION)
       setFound({ ...p, coaching: res.data })
       reloadPeople()
+      askOnce()
     } },
   ])
 

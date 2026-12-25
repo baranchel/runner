@@ -1,7 +1,7 @@
 // RA-49: where the run screens (app/run/[id].tsx with its Splits / Zones / Segments, and RunCard) get their runs from.
 // The user's own by default; a trainee's inside <RunSourceProvider>, read-only. Nothing is copied into the run store.
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import type { TraineeShoe } from '../coach/coach'
 import { useTraineeRoute } from '../coach/traineeRoutes'
@@ -70,10 +70,18 @@ export function useTraineeSource(tid: string): Given | null {
 
 /** Wraps a run screen route under app/trainee/[tid]/run: the same screen, the trainee's runs. */
 export function TraineeRuns({ children }: { children: ReactNode }) {
-  const { tid } = useLocalSearchParams<{ tid: string }>()
+  const { tid, id } = useLocalSearchParams<{ tid: string; id: string }>()
   const source = useTraineeSource(tid)
   const gone = useCoachStore(s => s.trainees[tid] === 'gone')
-  if (!source) return <Gone text={gone ? "This person isn't your trainee any more." : "This run isn't available any more."} />
+  // RA-59: opened from a message, their runs may not be loaded yet, or were loaded before this run
+  const missing = !gone && !source?.runs.some(r => r.id === id)
+  const [state, setState] = useState<'loading' | 'done' | 'failed'>('loading')
+  useEffect(() => {
+    if (missing) useCoachStore.getState().loadTrainee(tid).then(ok => setState(ok ? 'done' : 'failed'))
+  }, [missing, tid])
+  if (missing && state === 'loading') return <View style={s.gone}><ActivityIndicator color={palette.inkSecondary} /></View>
+  if (missing && state === 'failed') return <Gone text="Couldn't load this run. Check your connection and try again." />
+  if (!source || missing) return <Gone text={gone ? "This person isn't your trainee any more." : "This run isn't available any more."} />
   return <RunSourceProvider value={source}>{children}</RunSourceProvider>
 }
 

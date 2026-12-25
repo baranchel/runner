@@ -8,6 +8,7 @@ import { CardDeck } from '../../src/components/CardDeck'
 import { RecapCard } from '../../src/components/RecapCard'
 import { Segmented } from '../../src/components/Segmented'
 import { ShareActions } from '../../src/components/ShareActions'
+import { recapDone } from '../../src/notify/native'
 import { cardsOf, type Card, type Look } from '../../src/recap/cards'
 import { yearFacts } from '../../src/recap/recap'
 import { useRoute } from '../../src/routes/useRoute'
@@ -31,7 +32,7 @@ export default function Recap() {
   const [hide, setHide] = useState(false)   // the route
   const [at, setAt] = useState(0)
   const [moving, setMoving] = useState(false)
-  useEffect(() => { clearShare() }, [])
+  useEffect(() => { clearShare(); recapDone(Number(year)) }, [])
 
   const facts = useMemo(() => yearFacts(runs, types, Number(year), isoDate(new Date())), [runs, types, year])
   const route = useRoute(facts?.longest.id ?? '')

@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated'
 import { FEED_PAGE, friendFeed } from '../../src/api/friends'
 import { FeedDay, FeedGap, feedStyles } from '../../src/components/FriendsFeed'
 import { FriendRunCard } from '../../src/components/FriendRunCard'
+import { PersonNotify } from '../../src/components/PersonNotify'
 import { PersonTop, RemoveButton, usePersonScroll } from '../../src/components/Person'
 import { Chevron, Group, Row, Section } from '../../src/components/ui'
 import { askRemoveCoach, askRemoveFriend, reloadPeople } from '../../src/friends/endLinks'
@@ -62,6 +63,7 @@ export default function PersonPage() {
           <Chevron />
         </TouchableOpacity>
       )}
+      {friend && !isTrainee && <PersonNotify id={id} first={first} asTrainee={false} saved={friend.notify} />}
       {showRuns && <Section title={`${first}'s runs`} />}
       {showRuns && failed && !listFailed && <Text style={font.caption}>Couldn't load {first}'s runs. Check your connection and pull down to try again.</Text>}
     </View>

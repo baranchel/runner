@@ -1,6 +1,6 @@
 // People tab: Friends (RA-48), as a feed or a list of people | Trainees (RA-49). Each list is built when first shown, then stays mounted and reloads on focus.
-import { useMemo, useState } from 'react'
-import { Stack, useRouter } from 'expo-router'
+import { useEffect, useMemo, useState } from 'react'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { Bell } from '../../../src/components/Bell'
 import { FriendsFeed } from '../../../src/components/FriendsFeed'
 import { FriendsList } from '../../../src/components/FriendsList'
@@ -17,6 +17,8 @@ const VIEWS = [{ key: 'friends', label: 'Friends' }, { key: 'trainees', label: '
 export default function People() {
   const router = useRouter()
   const [view, setView] = useState<'friends' | 'trainees'>('friends')  // the tab keeps its side while the app is open
+  const { side } = useLocalSearchParams<{ side?: string }>()  // RA-59: a tapped daily review
+  useEffect(() => { if (side === 'trainees') { setView('trainees'); router.setParams({ side: undefined }) } }, [side])
   const [list, setList] = useState(false)  // Friends as a list of people; opens on the feed
   const coachRequests = useCoachStore(s => s.home?.received.length ?? 0)
   const newTargets = useNewTargets()

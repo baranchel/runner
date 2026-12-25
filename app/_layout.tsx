@@ -64,6 +64,7 @@ export default function RootLayout() {
           <Stack.Screen name="personal-info" options={editBar('Personal info')} />
           <Stack.Screen name="hr-zones" options={editBar('Heart-rate zones')} />
           <Stack.Screen name="preferences" options={{ ...largeHeader, title: 'Preferences' }} />
+          <Stack.Screen name="notifications" options={{ ...largeHeader, title: 'Notifications' }} />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="run/[id]" options={detail} />
           <Stack.Screen name="run/[id]/segments" options={sheet('Segments')} />
