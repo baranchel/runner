@@ -1,6 +1,6 @@
 // Run: node src/utils/tokens.check.ts — every text / mark pair of the light palette meets its contrast minimum.
 import assert from 'node:assert/strict'
-import { effortColors, effortInk, heatColors, paceColors, palette as p, groupLabelColors, recapGrounds, runText, runTypeColor } from './tokens.ts'
+import { effortColors, effortInk, heatColors, paceColors, palette as p, groupLabelColors, recapGrounds, runText, runTypeColor, runTypeInk, typePalette } from './tokens.ts'
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -44,7 +44,24 @@ for (const [name, hex] of Object.entries(runText)) assert.ok(contrast(hex, p.car
 // every default run type has its own colour (they fell back to one grey before)
 const typeHues = [20, 70, 120, 170, 220, 270, 320]
 assert.equal(new Set(typeHues.map(runTypeColor)).size, typeHues.length, 'run types share a colour')
-for (const h of typeHues) assert.match(runTypeColor(h), /^#[0-9a-f]{6}$/)
+assert.deepEqual(typeHues.map(runTypeColor), ['#e75f66', '#d27b00', '#86a000', '#00b282', '#00a7d9', '#6b89f9', '#bf6bd2'], 'the default colours stay as they were')
+// RA-65: the colours to choose from
+// how different two colours look (distance in oklab; under about 0.02 nobody sees it)
+const oklab = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+}
+const apart = (a: string, b: string) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]))
+const typeColors = typePalette.map(t => runTypeColor(t.hue))
+assert.deepEqual([typePalette.length, new Set(typePalette.map(t => t.name)).size], [28, 28])
+for (const h of typeHues) assert.ok(typePalette.some(t => t.hue === h), 'a default colour can be chosen again: ' + h)
+typePalette.forEach(({ hue, name }, i) => {
+  assert.match(typeColors[i], /^#[0-9a-f]{6}$/)
+  assert.ok(contrast(runTypeInk(hue), typeColors[i]) >= 4.5, 'day number on ' + name)
+  for (const grey of [p.inkQuaternary, p.fill]) assert.ok(apart(typeColors[i], grey) > 0.12, name + ' looks like no type or no run')
+  typeColors.forEach((c, j) => { if (j > i) assert.ok(apart(typeColors[i], c) > 0.05, name + ' looks like ' + typePalette[j].name) })
+})
 
 paceColors.forEach((c, i) => { if (i) assert.ok(lum(c) < lum(paceColors[i - 1]) * 0.75, 'each pace shade is clearly darker than the last') })
 assert.ok(contrast(p.card, paceColors[0]) >= 2, 'the lightest shade on its white edge')

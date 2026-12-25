@@ -77,7 +77,7 @@ export function getRunRow(id: string): RunRow | null {
 }
 
 export const loadRunTypes = (): RunTypeRow[] =>
-  db.getAllSync<RunTypeRow>('SELECT * FROM run_types WHERE deleted = 0 ORDER BY hue')
+  db.getAllSync<RunTypeRow>('SELECT * FROM run_types WHERE deleted = 0')   // the store puts them in order
 
 export const loadShoes = (): ShoeRow[] =>
   db.getAllSync<Record<string, unknown>>('SELECT * FROM shoes ORDER BY in_use_from DESC')

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import type { Pt } from '../routes/route.ts'
 import { toTrack, type Fix } from '../routes/track.ts'
-import { runTypeColor } from '../utils/tokens.ts'
+import { runTypeColor, typePalette } from '../utils/tokens.ts'
 import { mapScene, NO_TYPE, numbersOf, stickerScene, videoOf, type Scene } from './scene.ts'
 
 const run = { distanceKm: 10.02, timeSec: 3126 }
@@ -54,7 +54,7 @@ for (let i = 3; i < v.frames.length; i += 3) {
 }
 inside(v.base, 'video')
 assert.deepEqual(v.base.texts.map(t => t.text), ['Soleprint'], 'the numbers are drawn per frame')
-for (const c of [NO_TYPE, ...[20, 70, 120, 170, 220, 270, 320].map(runTypeColor)]) assert.notEqual(v.base.lines[1].color.toLowerCase(), c.toLowerCase(), 'the progress can be seen')
+for (const c of [NO_TYPE, ...typePalette.map(t => runTypeColor(t.hue))]) assert.notEqual(v.base.lines[1].color.toLowerCase(), c.toLowerCase(), 'the progress can be seen')
 assert.ok(v.last.lines[0].pts.length / 2 < 300, 'no more points than can be seen')
 const edited = videoOf({ distanceKm: 8, timeSec: 2880 }, ring, track, '#ff0000', 'km')
 assert.deepEqual(edited.numbers.slice(-3), ['8 km', '48:00', '6:00/km'], 'an edited run ends at its edited numbers')
