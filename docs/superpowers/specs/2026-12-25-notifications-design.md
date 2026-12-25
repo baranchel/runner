@@ -98,7 +98,8 @@ Not now is final for these moments; More → Notifications can always turn them 
 1. `background: true` for the Health library in `app.json`. After Health access, the app registers workouts with `configureBackgroundTypes`; logout clears it.
 2. iOS wakes the app when a workout is added. The library keeps it awake for about 25 seconds.
 3. `importNewRuns()` runs as now, with a short version for the background: the sync before the import waits at most 5 seconds (and is required only until the first full pull), and backfills, routes and shoe pop-ups wait for the next opening.
-4. The run is saved and uploaded, then the phone shows the message itself (a local notification with the run's id, so it can't show twice).
+4. **App closed by iOS:** since SDK 58 Expo starts the app's code only with a screen. A small config plugin (`plugins/background-start.js`) starts it without one, and the screen takes over when the user opens the app. Added after the review.
+5. The run is saved and uploaded, then the phone shows the message itself (a local notification with the run's id, so it can't show twice).
 
 **Rules**
 - Only for runs that started in the last 24 hours, only while the app is not open, and never for a first import.
