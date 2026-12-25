@@ -7,7 +7,7 @@ import { fmtDistance, fmtDuration, fmtPace } from '../utils/format.ts'
 import { isoDate } from '../utils/profile.ts'
 import type { DistUnit } from '../utils/units.ts'
 
-export type Switch = 'run' | 'best' | 'request' | 'accepted' | 'kudos' | 'friendRuns' | 'coachRequest' | 'coachTarget' | 'coachAccepted' | 'recap'
+export type Switch = 'run' | 'best' | 'request' | 'accepted' | 'kudos' | 'friendRuns' | 'raceInvite' | 'coachRequest' | 'coachTarget' | 'coachAccepted' | 'recap'
 export type TraineeMode = 'each' | 'daily' | 'off'
 /** profiles.notify: only what differs from the default. dailyAt = 'HH:MM' in quarter hours. */
 export type Notify = Partial<Record<Switch, boolean>> & { trainees?: TraineeMode; dailyAt?: string }
@@ -94,6 +94,7 @@ export function routeOf(data: unknown): Route {
     case 'traineeRun': if (person && run) return `/trainee/${person}/run/${run}`; break
     case 'person': if (person && who) return { pathname: '/person/[id]', params: { id: person, ...who } }; break
     case 'trainee': if (person && who) return { pathname: '/trainee/[tid]', params: { tid: person, ...who } }; break
+    case 'race': if (typeof x.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.day)) return `/calendar?day=${x.day}`; break
     case 'recap': if (Number.isInteger(x.year)) return `/recap/${x.year}`; break
   }
   return '/dashboard'

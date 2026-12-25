@@ -1,6 +1,6 @@
 // Run: node src/races/races.check.ts
 import assert from 'node:assert/strict'
-import { addMonths, codeOf, coming, creditOf, distName, guessRun, inWords, mine, month, skyOf, parseSite, parseTarget, top, type Cell, type MyRaceRow, type Race, type Shown } from './races.ts'
+import { addMonths, codeOf, coming, creditOf, distName, guessRun, invited, inWords, mine, month, skyOf, parseSite, parseTarget, runnersOf, runnerText, top, type Cell, type Invite, type MyRaceRow, type Race, type Runner, type Shown } from './races.ts'
 
 const today = '2026-12-25', now = new Date(2026, 11, 25, 12).getTime(), onDay = (d: string) => new Date(`${d}T12:00`).getTime()
 const race = (id: string, date: string, code: string, more: Partial<Race> = {}): Race => ({
@@ -38,16 +38,35 @@ for (const ws of [0, 1] as const) for (const ym of ['2026-02', '2026-12', '2027-
   assert.equal((new Date(`${days[0].date}T12:00`).getDay() - ws + 7) % 7, p.indexOf(days[0]), `${ym}: the 1st under its weekday`)
 }
 const runs = [{ date: '2027-03-19', distanceKm: 5, typeId: 'easy' }, { date: '2026-12-08', distanceKm: 4, typeId: 'easy' }, { date: '2026-12-08', distanceKm: 6, typeId: 'long' }, { date: '2026-12-09', distanceKm: 0 }]
+const dana = { id: 'dana', username: 'dana', name: 'Dana Levi' }, tom = { id: 'tom', username: 'tom', name: 'Tom' }
+const ask = (entry: string, raceId: string | null, more: Partial<Invite> = {}): Invite => ({ entry, person: dana, raceId, km: null, name: null, date: null, city: null, start: null, ...more })
+const byHand = ask('h', null, { name: 'Park run', date: '2027-01-02', city: 'Haifa', start: '08:00', km: 5 })
 const mar = (d: Partial<Shown>) => at(month('2027-03', { ...base, ...d }, 0), '2027-03-19')
 assert.deepEqual(mar({}).tile, { kind: 'race', code: 'JLM' })
 assert.equal(mar({}).more, 0, 'a cancelled race is not counted')
 assert.deepEqual(mar({ runs }).tile, { kind: 'run', km: 5, typeId: 'easy' }, 'my run before a race of others')
 assert.equal(mar({ runs }).more, 1)
-assert.deepEqual(mar({ runs, invited: [races[0]] }).tile, { kind: 'invited', code: 'JLM' })
-assert.deepEqual(mar({ runs, mine: m, invited: [races[0]] }).tile, { kind: 'mine', code: 'JLM', signed: true }, 'mine first, and not counted twice')
+assert.deepEqual(mar({ runs, invited: invited([ask('1', 'jlm')], races, [], now) }).tile, { kind: 'invited', code: 'JLM' })
+assert.deepEqual(mar({ runs, mine: m, invited: invited([ask('1', 'jlm')], races, m, now) }).tile, { kind: 'mine', code: 'JLM', signed: true }, 'mine first, and not counted twice')
 assert.equal(mar({ mine: m, races: [...races, race('x', '2027-03-19', 'X'), race('y', '2027-03-19', 'Y')] }).more, 2)
 assert.deepEqual(at(month('2027-02', { ...base, mine: m }, 0), '2027-02-26').tile, { kind: 'mine', code: 'TLV', signed: false })
 assert.deepEqual(mar({ mine: mine([row('x', { race_id: 'off' })], races), races: [] }).tile, { kind: 'mine', code: 'OFF', signed: true }, 'who has a cancelled race still sees it')
+assert.equal(mar({ invited: invited([ask('1', 'jlm')], races, [], now) }).more, 0, 'the race I was added to is not counted again among the others')
+assert.deepEqual(at(month('2027-01', { ...base, mine: m, invited: invited([{ ...byHand, name: 'Fun run' }], [], m, now) }, 0), '2027-01-02'), { date: '2027-01-02', day: 2, tile: { kind: 'mine', code: 'PAR', signed: true }, more: 1 }, 'mine first, a race by hand is counted')
+
+// Friends
+const asked = invited([ask('1', 'jlm', { km: 10 }), byHand, ask('2', 'jlm', { person: tom }), ask('3', 'off'), ask('4', 'gone'), ask('5', 'old')], races, [], now)
+assert.deepEqual(asked.map(i => [i.entry, i.name, i.code, i.start, i.people.map(p => p.id).join()]), [['h', 'Park run', 'HAI', '08:00', 'dana'], ['1', 'jlm', 'JLM', null, 'dana,tom']],
+  'by date, one per race, without cancelled, unknown and past ones')
+assert.deepEqual(invited([ask('1', 'jlm'), byHand, { ...byHand, entry: 'i', name: 'Fun run' }], races, m, now).map(i => i.entry), ['i'], 'a race that is mine needs no answer, by hand too')
+assert.deepEqual(invited([byHand, { ...byHand, entry: 'i', person: tom }], races, [], now).map(i => [i.entry, i.people.length]), [['h', 2]], 'the same race by hand from two friends')
+const runner = (id: string, state: Runner['state'], more: Partial<Runner> = {}): Runner => ({ mine: 'a', raceId: 'jlm', person: { id, username: null, name: id }, state, status: state === 'in' ? 'signed' : null, km: null, ...more })
+const people = [runner('x', 'out'), runner('y', 'open'), runner('x', 'in', { mine: 'c' }), runner('z', 'in', { mine: 'd', raceId: null })]
+assert.deepEqual(runnersOf(m[2], people).map(r => [r.person.id, r.state]), [['x', 'in'], ['y', 'open']], 'each once, also through the double of my race')
+assert.deepEqual(runnersOf(m[0], people).map(r => r.person.id), ['z'], 'by hand: only its own row')
+assert.deepEqual([runner('x', 'in', { km: 42.195 }), runner('x', 'in'), runner('x', 'in', { status: 'interested', km: 10 }), runner('x', 'open'), runner('x', 'out')].map(r => runnerText(r, 'km')),
+  ['Signed up · Marathon', 'Signed up', 'Interested', 'Not answered yet', 'Not running'])
+
 const dec = month('2026-12', { ...base, runs }, 0)
 assert.deepEqual(at(dec, '2026-12-08').tile, { kind: 'run', km: 10, typeId: 'long' }, "the day's distance, the longest run's type")
 assert.equal(at(dec, '2026-12-04').tile, null, 'past races of others are not shown')
