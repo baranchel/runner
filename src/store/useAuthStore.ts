@@ -9,6 +9,7 @@ import { clearMessages, register } from '../notify/native'
 import { useCoachStore } from './useCoachStore'
 import { useFriendsStore } from './useFriendsStore'
 import { useProfileStore } from './useProfileStore'
+import { useRaceStore } from './useRaceStore'
 import { useRunStore } from './useRunStore'
 import { useRunTypeStore } from './useRunTypeStore'
 import { useShoeStore } from './useShoeStore'
@@ -24,6 +25,7 @@ function loadStores() {
   useRunTypeStore.getState().load()
   useRunStore.getState().load()
   useTargetStore.getState().load()
+  useRaceStore.getState().load()
 }
 onPulled(loadStores)
 
@@ -60,6 +62,7 @@ onSessionChange(session => {
       useRunTypeStore.getState().reset()
       useShoeStore.getState().reset()
       useTargetStore.getState().reset()
+      useRaceStore.getState().reset()
       useProfileStore.getState().reset()
       useNews.getState().reset()
     }

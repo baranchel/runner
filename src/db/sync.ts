@@ -2,7 +2,7 @@
 import { pullSince, pushOp } from '../api/sync'
 import { applyPulled, deleteOp, getEpoch, getMeta, markOpFailed, pendingOps, setMeta, type Table } from './queries'
 
-const TABLES: Table[] = ['profiles', 'shoes', 'run_types', 'runs', 'targets']  // shoes before types/runs: they point at shoes
+const TABLES: Table[] = ['profiles', 'shoes', 'run_types', 'runs', 'targets', 'races', 'my_races']  // shoes before types/runs, races before my_races: they point at them
 
 const listeners = new Set<() => void>()
 /** Called after a pull changed local data (stores reload). */

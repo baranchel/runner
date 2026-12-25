@@ -7,8 +7,9 @@ import type { ShoeRow } from '../shoes/shoes'
 import type { TargetRow } from '../targets/targets'
 import { clearPictures } from '../routes/picture'
 import type { Pt } from '../routes/route'
+import type { MyRaceRow, Race } from '../races/races'
 
-export type Table = 'runs' | 'run_types' | 'profiles' | 'shoes' | 'targets'
+export type Table = 'runs' | 'run_types' | 'profiles' | 'shoes' | 'targets' | 'races' | 'my_races'
 export interface RunTypeRow { id: string; name: string; hue: number; deleted: number; default_shoe_id: string | null }
 export interface PendingOp { seq: number; tbl: Table; row_id: string; kind: OpKind; patch: string }
 export type OpKind = 'insert' | 'update' | 'delete'
@@ -23,6 +24,8 @@ const COLS: Record<Table, readonly string[]> = {
     'alert_level', 'card_dismissed', 'updated_at'],
   targets: ['id', 'kind', 'period', 'repeats', 'goal_km', 'goal_runs', 'goal_sec', 'starts_on', 'due_on', 'ended_on',
     'position', 'celebrated_on', 'set_by', 'notice', 'deleted', 'updated_at'],
+  races: ['id', 'name', 'date', 'confirmed', 'city', 'code', 'country', 'country_name', 'tz', 'surface', 'distances', 'website', 'photo', 'photo_credit', 'cancelled', 'updated_at'],
+  my_races: ['id', 'race_id', 'status', 'distance_km', 'target_sec', 'run_id', 'no_run', 'name', 'date', 'city', 'start_time', 'website', 'added_at', 'deleted', 'updated_at'],
 }
 
 // JS value → SQLite value: objects/arrays as JSON text, booleans as 0/1
@@ -86,6 +89,14 @@ export const loadShoes = (): ShoeRow[] =>
 export const loadTargets = (): TargetRow[] =>
   db.getAllSync<Record<string, unknown>>('SELECT * FROM targets WHERE deleted = 0 ORDER BY position')
     .map(r => ({ ...r, repeats: r.repeats === 1 }) as unknown as TargetRow)
+
+/** The shared list, from the last sync. */
+export const loadRaces = (): Race[] =>
+  db.getAllSync<Record<string, unknown>>('SELECT * FROM races ORDER BY date, name')
+    .map(r => ({ ...r, confirmed: r.confirmed === 1, cancelled: r.cancelled === 1, distances: JSON.parse(r.distances as string) }) as unknown as Race)
+export const loadMyRaces = (): MyRaceRow[] =>
+  db.getAllSync<Record<string, unknown>>('SELECT * FROM my_races WHERE deleted = 0')
+    .map(r => ({ ...r, no_run: r.no_run === 1 }) as unknown as MyRaceRow)
 
 // ─── Writes ──────────────────────────────────────────────────────────────────
 
@@ -193,6 +204,6 @@ export const getEpoch = () => epoch
 export function clearAll() {
   epoch++
   parsed.clear()
-  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM routes; DELETE FROM pending_ops; DELETE FROM sync_state;')
+  db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM races; DELETE FROM my_races; DELETE FROM routes; DELETE FROM pending_ops; DELETE FROM sync_state;')
   clearPictures()
 }
