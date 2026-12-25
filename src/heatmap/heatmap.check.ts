@@ -36,4 +36,12 @@ const lm = layout(m, 'month', 311)
 assert.equal(pick(m.days, lm, ...at(on(m, '2026-12-02'), lm))?.date, '2026-12-02', 'Month: exactly the tapped day')
 assert.equal(pick(m.days, lm, ...at(on(m, '2026-12-25'), lm)), null, 'not a future day')
 assert.deepEqual([on(heat([r(today, 0)], 'month', today, 1), today).level, heat([r(today, 0)], 'month', today, 1).stats.daysRun], [0, 0], 'a 0 km run is no run')
+
+// RA-64: the type of a day = its longest run's
+const t = (date: string, distanceKm: number, typeId: string | null) => ({ date, distanceKm, typeId })
+const y = heat([t('2026-12-01', 3, 'easy'), t('2026-12-01', 12, 'long'), t('2026-12-01', 5, 'race'), t('2026-12-02', 9, null), t('2026-12-02', 4, 'easy'), t('2026-12-03', 0, 'easy')], 'month', today, 1)
+const typeOn = (d: string) => [on(y, d).typeId, on(y, d).runs]
+assert.deepEqual(typeOn('2026-12-01'), ['long', 3], 'the longest run wins, wherever it is in the list')
+assert.deepEqual(typeOn('2026-12-02'), [null, 2], 'the longest run has no type')
+assert.deepEqual([typeOn('2026-12-03'), typeOn('2026-12-04')], [[null, 0], [null, 0]], 'no run')
 console.log('heatmap.check: all passed')

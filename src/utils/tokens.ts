@@ -81,12 +81,28 @@ export const recapGrounds = {
   light: [{ fill: palette.card, ink: palette.ink, soft: palette.inkSecondary, best: palette.runningStrong, quiet: palette.runningSoft, idle: palette.inkQuaternary, tile: palette.page }],
 } as const
 
-// oklch(0.66 0.17 hue) → hex. React Native can't read oklch().
+// RA-65: a run type's colour is one number, RunType.hue: 0-359 normal, +360 light, +720 dark (yellow = 95 + 360).
+// Hues repeat every 360, so an app version that doesn't know the shades shows the same hue at normal brightness.
+const SHADES = [[0.66, 0.17], [0.83, 0.16], [0.43, 0.12]] as const   // oklch lightness, chroma
+const DARK = 2
+const shadeOf = (hue: number) => { const i = Math.floor(hue / 360); return i > 0 && i < SHADES.length ? i : 0 }
+/** Text on a run type's colour. */
+export const runTypeInk = (hue: number): string => (shadeOf(hue) === DARK ? palette.onRunning : palette.ink)
+/** The colours to choose from, in the order shown. The names are for VoiceOver. */
+export const typePalette: readonly { hue: number; name: string }[] = ([
+    [20, 'Red'], [45, 'Orange'], [70, 'Amber'], [95, 'Mustard'], [120, 'Moss green'], [145, 'Green'], [170, 'Jade'],
+    [195, 'Teal'], [220, 'Cyan'], [245, 'Blue'], [270, 'Indigo'], [295, 'Violet'], [320, 'Purple'], [350, 'Magenta'],
+    [360 + 20, 'Pink'], [360 + 60, 'Light orange'], [360 + 95, 'Yellow'], [360 + 125, 'Lime'], [360 + 165, 'Mint'], [360 + 230, 'Sky blue'], [360 + 310, 'Lilac'],
+    [720 + 20, 'Dark red'], [720 + 55, 'Brown'], [720 + 110, 'Olive'], [720 + 150, 'Forest green'], [720 + 215, 'Petrol'], [720 + 265, 'Navy'], [720 + 320, 'Plum'],
+  ] as const).map(([hue, name]) => ({ hue, name }))
+
+// oklch → hex. React Native can't read oklch().
 export function runTypeColor(hue: number): string {
-  const a = 0.17 * Math.cos(hue * Math.PI / 180), b = 0.17 * Math.sin(hue * Math.PI / 180)
-  const l = (0.66 + 0.3963377774 * a + 0.2158037573 * b) ** 3
-  const m = (0.66 - 0.1055613458 * a - 0.0638541728 * b) ** 3
-  const s = (0.66 - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const [light, chroma] = SHADES[shadeOf(hue)]
+  const a = chroma * Math.cos(hue * Math.PI / 180), b = chroma * Math.sin(hue * Math.PI / 180)
+  const l = (light + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (light - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (light - 0.0894841775 * a - 1.291485548 * b) ** 3
   const rgb = [
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,

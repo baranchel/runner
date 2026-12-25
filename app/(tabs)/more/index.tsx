@@ -91,6 +91,7 @@ export default function More() {
       <Group title="Training">
         <Row label="Heart-rate zones" tile={{ name: 'heart.text.square.fill', color: groupColors.heart }} chevron
           onPress={() => router.push({ pathname: '/hr-zones', params: { mode: 'edit' } })} />
+        <Row label="Run types" tile={{ name: 'paintpalette.fill', color: palette.running }} chevron onPress={() => router.push('/run-types')} />
       </Group>
 
       <Group title="Gear">

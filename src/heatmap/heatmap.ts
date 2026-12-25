@@ -9,8 +9,9 @@ export const VIEWS: readonly { key: View; label: string }[] = [
 ]
 const WEEKS = { '20w': 20, year: 53 }
 
-type R = { date: string; distanceKm: number }
-export interface Day { date: string; km: number; level: 0 | 1 | 2 | 3 | 4; col: number; row: number; future: boolean }
+type R = { date: string; distanceKm: number; typeId?: string | null }
+/** typeId = the type of the day's longest run (RA-64); runs = how many that day. */
+export interface Day { date: string; km: number; runs: number; typeId: string | null; level: 0 | 1 | 2 | 3 | 4; col: number; row: number; future: boolean }
 export interface Heat {
   days: Day[]
   cols: number
@@ -25,10 +26,12 @@ export function heat(runs: readonly R[], view: View, today: string, ws: WeekStar
   const from = isMonth ? today.slice(0, 8) + '01' : addDays(weekStartDate(today, ws), -7 * (WEEKS[view] - 1))
   const to = isMonth ? addDays(addDays(from, 31).slice(0, 8) + '01', -1) : today
 
-  const kmOn = new Map<string, number>()
+  const kmOn = new Map<string, number>(), ran = new Map<string, { n: number; longest: R }>()
   let longestKm = 0
   for (const r of runs) if (r.distanceKm > 0 && r.date >= from && r.date <= to) {
     kmOn.set(r.date, (kmOn.get(r.date) ?? 0) + r.distanceKm)
+    const on = ran.get(r.date)
+    ran.set(r.date, { n: (on?.n ?? 0) + 1, longest: on && on.longest.distanceKm >= r.distanceKm ? on.longest : r })
     longestKm = Math.max(longestKm, r.distanceKm)
   }
   // Levels are quarters of the days shown: the top quarter is the darkest. Equal days get the same level.
@@ -44,7 +47,7 @@ export function heat(runs: readonly R[], view: View, today: string, ws: WeekStar
     const month = Number(d.slice(5, 7)) - 1
     if (!isMonth && months[months.length - 1]?.month !== month) months.push({ col: week, month })
     const km = kmOn.get(d) ?? 0
-    days.push({ date: d, km, level: kmOn.has(d) ? level(km) : 0, col: isMonth ? dow : week, row: isMonth ? week : dow, future: d > today })
+    days.push({ date: d, km, runs: ran.get(d)?.n ?? 0, typeId: ran.get(d)?.longest.typeId ?? null, level: kmOn.has(d) ? level(km) : 0, col: isMonth ? dow : week, row: isMonth ? week : dow, future: d > today })
   }
 
   return {
