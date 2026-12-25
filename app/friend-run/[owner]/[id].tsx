@@ -4,11 +4,13 @@ import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacit
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { friendRun } from '../../../src/api/friends'
 import { HrRangeBarsChart } from '../../../src/components/Chart'
+import { EffortLine } from '../../../src/components/FeelCard'
 import { MapCard } from '../../../src/components/MapCard'
 import { PersonRow } from '../../../src/components/Person'
 import { Reactions } from '../../../src/components/Reactions'
 import { SegmentsTable } from '../../../src/components/SegmentsTable'
 import { SplitsTable } from '../../../src/components/SplitsTable'
+import { Treadmill } from '../../../src/components/Treadmill'
 import { asRun, withKudos, type FriendRun } from '../../../src/friends/friends'
 import { theirPicture } from '../../../src/routes/picture'
 import { asLine } from '../../../src/routes/timed'
@@ -98,6 +100,7 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
         <MapCard picture={theirPicture(run.owner, run.id)} route={route} color={run.typeHue != null ? runTypeColor(run.typeHue) : palette.running}
           onPress={() => router.push(`/friend-run/${run.owner}/${run.id}/map`)} />
       )}
+      {!route && run.indoor && <Treadmill height={100} radius={14} card />}
       <View style={s.grid}>
         {stats.map(([k, v]) => (
           <View key={k} style={s.stat}><Text style={s.statLabel}>{k}</Text><Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{v}</Text></View>
@@ -105,6 +108,7 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
       </View>
       <Reactions item={run} onKudos={onKudos} />
       {run.shoe && <Text style={s.text}>Shoe: {run.shoe.brand} {run.shoe.model}{run.shoe.name ? ` (${run.shoe.name})` : ''}</Text>}
+      {run.rpe != null && <Section title="How it felt"><View style={shape.card}><EffortLine rpe={run.rpe} /></View></Section>}
       {run.notes ? <Section title="Notes"><Text style={s.text}>{run.notes}</Text></Section> : null}
       {(run.splits?.length || run.splitsMi?.length) ? <Section title="Splits"><SplitsTable run={r} unit={dist} hideHr={!hasHr} /></Section> : null}
       {run.segments?.length ? <Section title="Structure"><SegmentsTable run={r} typeColor={typeColor} unit={dist} showHr={hasHr} /></Section> : null}

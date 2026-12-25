@@ -4,6 +4,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { runKudos } from '../../src/api/friends'
 import { Icon, type IconName } from '../../src/components/Icon'
 import { MapCard } from '../../src/components/MapCard'
+import { FeelCard } from '../../src/components/FeelCard'
+import { Treadmill } from '../../src/components/Treadmill'
 import { usePlace } from '../../src/routes/usePlace'
 import { TraineeKudos } from '../../src/components/TraineeKudos'
 import { RunCard } from '../../src/components/RunCard'
@@ -103,10 +105,11 @@ function Hero({ run, unit }: { run: Run; unit: DistUnit }) {
 
 function RunMapCard({ run, color }: { run: Run; color: string }) {
   const router = useRouter()
-  const { readOnly, base } = useRunSource()
+  const { readOnly, base, maps } = useRunSource()
   const { route, picture } = useSourceRoute(run.id)
   const place = usePlace(run.id, readOnly ? null : route)  // looking a place up sends points to Apple: own runs only
-  return route && <MapCard picture={picture} route={route} color={color} place={place} onPress={() => router.push(`${base}/${run.id}/map`)} />
+  if (!route) return maps && run.indoor ? <Treadmill height={100} radius={14} card /> : null
+  return <MapCard picture={picture} route={route} color={color} place={place} onPress={() => router.push(`${base}/${run.id}/map`)} />
 }
 
 // ─── Stat Grid ───────────────────────────────────────────────────────────────
@@ -335,7 +338,7 @@ function EditRunModal({ run, onClose, onSave }: {
   const error =
     f.name.trim() === '' ? 'Name is required'
     : !(distanceKm > 0) ? 'Distance must be a positive number'
-    : !timeSec ? 'Time must be m:ss or h:mm:ss'
+    : !timeSec ? 'Time must be min:sec or h:min:sec'
     : Object.values(ints).some(Number.isNaN) ? 'HR and elevation must be whole numbers'
     : null
 
@@ -552,6 +555,7 @@ export default function RunDetail() {
         {/* summary */}
         <View style={s.summary}>
           <Hero run={run} unit={units.dist} />
+          <FeelCard run={run} onEdit={readOnly ? undefined : () => router.push(`/run/${run.id}/feel`)} />
           <StatGrid run={run} unit={units.dist} />
           {facts.map((f, i) => (
             <TouchableOpacity
