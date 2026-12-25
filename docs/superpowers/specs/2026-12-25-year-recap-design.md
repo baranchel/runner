@@ -23,7 +23,7 @@ Five moving cards about a year of running, to swipe through and share as picture
 | **Best month** | Month name, its distance, a bar per month | Runs in fewer than 2 months |
 | **Longest run** | Distance, time, date, the route | Never. Without a route: only the numbers |
 | **Favorite type** | The type with the most runs, "15 of 39 runs with a type", a bar per type (7 at most) | Fewer than 10 runs with a type |
-| **New bests** | 5K … 50K: new time and "50 s faster" or "first time", 4 at most, longest distances first | None, or no runs before this year |
+| **New bests** | 5K … 50K: new time and "50 s faster" or "first time", 4 at most, short to long; with more the longest 4, and the headline counts all | None, or no runs before this year |
 
 - Ties: more distance wins, then the earlier one.
 - Best times come from `timeForKm()`, as for the badges, compared with every earlier run the app shows.
@@ -48,15 +48,15 @@ A switch Bold | Light above the cards, Bold first. The choice is remembered whil
 
 ## 4. Motion
 
-A card plays once when it comes to the middle, and again on a tap. Swiping on never waits for it.
+A card plays the first time it comes to the middle, and again on a tap; coming back to it shows it finished. Swiping on never waits for it.
 
 | Card | What moves | Length |
 |---|---|---|
-| My 2026 | The year fills day by day; distance, runs and hours count up with it; the comparison comes last | 2.6 s |
+| My 2026 | The year fills day by day; distance, runs and hours count up with it; the comparison comes last | 2.4 s |
 | Best month | Bars grow one after the other; the best one shoots up last and the month springs in | 1.7 s |
 | Longest run | A dot runs the route and draws it; distance and time count along | 2.6 s |
 | Favorite type | All bars start together and stop at their own number; the winner springs in | 1.9 s |
-| New bests | Each new time lands and counts down from the old one; confetti at the end | 2.7 s |
+| New bests | Each new time lands and counts down from the old one; confetti at the end | 1.9–3.7 s, by the number of rows |
 
 - The cards tilt at the sides, like the share cards (`tilt()`).
 - Motion rule: this is an answer to a touch (opening, swiping), so the rule stays; `FRONTEND_SPEC.md` names the recap as a case.

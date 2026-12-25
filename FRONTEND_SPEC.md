@@ -75,7 +75,7 @@ Contrast is checked by `node src/utils/tokens.check.ts`: text 4.5:1, marks 3:1.
 - **Run screen charts** keep their own colours.
 - **Heatmap steps** (`heatColors`): grey for no run, then four steps of Tartan; white numbers from step 3.
 - **Digits:** equal width everywhere numbers change or sit in columns; normal width (`listDigits`) for names listed under each other, such as blocks ("15 min", "5 min").
-- **Motion:** two things move by themselves. A new run while Home is open: its three big numbers roll and the oval fills (0.9 s). An achievement the runner earned: on the full-screen moment the badge springs in and the lines follow, with confetti only for a new 1st place; on the badge page the podium rises once, bronze, silver, gold. Everything else moves only as an answer to a touch. Reduce Motion shows the final state.
+- **Motion:** two things move by themselves. A new run while Home is open: its three big numbers roll and the oval fills (0.9 s). An achievement the runner earned: on the full-screen moment the badge springs in and the lines follow, with confetti only for a new 1st place; on the badge page the podium rises once, bronze, silver, gold. Everything else moves only as an answer to a touch; a year recap card counts as one: it plays the first time it is in the middle, and again on a tap. Reduce Motion shows the final state.
 
 ## Tabs
 
@@ -128,6 +128,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Consistency:** a square per day, darker for more distance. Month, 20 weeks (first shown) or Year. Tap a day for its date and distance, tap that row for the run. Below: weeks in a row, longest run, days run.
 - **Targets:** the main one is marked "Main" in Tartan; sections Date passed and Reached; `medal.png` is never tinted. Reached has one entry per time reached (name with its period, date), the latest 5, then "Show all"; ⋯ on a target waiting for its next period ("Back on Jan 1"), ✕ on a finished one. Swipe left: Edit (grey) + Delete (red, at the edge), only Delete on finished ones; a long swipe makes the red cover the row and asks on release. Suggestions in New target: + sets the target, the text fills the form. A coach's target says "From Dana" before its progress (on the main card after the small title); tap: Make main · Remove, swipe: Remove only, no Edit.
 - **Badges:** white artwork tinted in one colour with the number drawn on it (always km; road and stopwatch have none). Three per row. A changing value is written under the badge, never on it.
+- **Year recap (RA-69):** full page with a switch Bold | Light, up to five cards (My 2026, Best month, Longest run, Favorite type, New bests) in the same deck as Share run, page dots (on Longest run with a Hide route switch beside them), then Copy, Save, More. Bold = `runningDeep` with white text and a yellow highlight, Light = white with Tartan (`recapLooks`). Home: a card "Your 2026" with See your year and a close button. Progress: "Your years", a row per year.
 - **Badge page:** podium silver · gold · bronze on steps of 140 / 172 / 116 pt, each holding its place, value, run name (one line) and date, or its period (two lines); the steps grow with the text size up to 1.3×; streaks and totals have a progress card.
 - **Moment:** full screen, badge at half of the short side, one filled button, "Continue" as text.
 
