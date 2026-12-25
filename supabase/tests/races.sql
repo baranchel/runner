@@ -11,6 +11,14 @@ begin
   return false;
 exception when insufficient_privilege or check_violation or foreign_key_violation or not_null_violation then return true; end $$;
 
+-- No right to read, or no rows: which of the two depends on the project's default rights. Run as text, because a missing right inside an assert stops the whole test.
+create function pg_temp.hidden(tbl text) returns boolean language plpgsql as $$
+declare n int;
+begin
+  execute 'select count(*) from ' || tbl into n;
+  return n = 0;
+exception when insufficient_privilege then return true; end $$;
+
 do $$
 declare
   ann uuid := gen_random_uuid(); bob uuid := gen_random_uuid(); a1 uuid := gen_random_uuid(); a2 uuid := gen_random_uuid();
@@ -49,8 +57,8 @@ begin
   -- signed out: nothing
   reset role; set local role anon;
   perform set_config('request.jwt.claims', '{"role": "anon"}', true);
-  assert pg_temp.refused('select * from public.races') or not exists (select 1 from public.races), 'signed out: no list';
-  assert pg_temp.refused('select * from public.my_races') or not exists (select 1 from public.my_races), 'signed out: no races of others';
+  assert pg_temp.hidden('public.races'), 'signed out: no list';
+  assert pg_temp.hidden('public.my_races'), 'signed out: no races of others';
 
   -- a deleted account takes its races along, the list stays
   reset role;
