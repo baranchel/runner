@@ -2,7 +2,7 @@
   "expo": {
     "name": "Soleprint",
     "slug": "chronodrom",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "scheme": "chronodrom",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -28,6 +28,8 @@
       "@react-native-community/datetimepicker",
       "expo-status-bar",
       "expo-apple-authentication",
+      "expo-notifications",
+      "./plugins/background-start",
       [
         "@react-native-google-signin/google-signin",
         {
@@ -39,7 +41,7 @@
         {
           "NSHealthShareUsageDescription": "Soleprint reads your runs and their routes, heart rate, sleep, activity and body data from Apple Health to build your run history and Insights. It never writes to Apple Health.",
           "NSHealthUpdateUsageDescription": false,
-          "background": false
+          "background": true
         }
       ]
     ],

@@ -7,7 +7,9 @@ import { expo } from '../../../app.json'
 import { signOut, deleteAccount } from '../../../src/api/auth'
 import { clearAll, pendingCount } from '../../../src/db/queries'
 import { syncNow } from '../../../src/db/sync'
+import { stopWatching } from '../../../src/healthkit/background'
 import { needsHealthPrompt } from '../../../src/healthkit/permissions'
+import { clearMessages, forget, stay } from '../../../src/notify/native'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
 import { PersonTop, usePersonScroll } from '../../../src/components/Person'
 import { Group, Row } from '../../../src/components/ui'
@@ -34,9 +36,12 @@ export default function More() {
   useFocusEffect(useCallback(() => { needsHealthPrompt().then(setCanConnect) }, []))
 
   // gate redirects to login on success; an explicit logout wipes the phone's copy
+  const wipe = () => { stopWatching(); clearMessages(); clearAll() }
   const doLogOut = async () => {
+    await forget()  // while the server still knows us
     const err = await signOut()
-    if (!err) clearAll()
+    if (err) stay()
+    else wipe()
     setError(err)
   }
 
@@ -63,12 +68,12 @@ export default function More() {
     const err = await deleteAccount()
     setBusy(false)
     if (err) setError(err)  // on success the gate redirects to login
-    else clearAll()
+    else wipe()
   }
 
   const healthHelp = () => Alert.alert('Apple Health',
     'Runs missing? Open the iPhone Settings app → Health → Data Access & Devices → Soleprint, and turn on all categories. ' +
-    'New runs are imported when you open the app or pull down on Runs.')
+    'New runs load by themselves, sometimes only when you open the app. You can also pull down on Runs.')
 
   return (
     <>
@@ -99,6 +104,7 @@ export default function More() {
       </Group>
 
       <Group title="App">
+        <Row label="Notifications" tile={{ name: 'bell.fill', color: palette.running }} chevron onPress={() => router.push('/notifications')} />
         <Row label="Preferences" tile={{ name: 'slider.horizontal.3', color: palette.inkSecondary }}
           value={`${units.dist} · ${units.temp === 'f' ? '°F' : '°C'}`} chevron onPress={() => router.push('/preferences')} />
       </Group>

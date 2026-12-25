@@ -37,6 +37,7 @@ export interface Found extends Person { relation: Relation; coaching: 'none' | '
 export interface Link {
   person: Person; shares: Share[] | null; coachesMe: boolean; coachedByMe: boolean
   lastDay?: string | null; lastLabel?: string | null  // a friend's latest run I may see, 'YYYY-MM-DD', and its type if shared
+  notify?: boolean | null  // RA-59: I hear about each of their runs; null = as in my settings
 }
 export interface NewKudos { person: Person; runId: string; createdAt: string }
 export interface Home {

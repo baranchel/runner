@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react'
-import { useIsFocused, useRouter } from 'expo-router'
+import { useEffect, useRef, useState } from 'react'
+import { AppState } from 'react-native'
+import { useIsFocused, useRouter, type Href } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
 import { useNews } from '../../src/achievements/useAchievements'
 import { DrawDotIcon, type DotIcon } from '../../src/components/TabDot'
+import { syncNow } from '../../src/db/sync'
+import { reloadPeople } from '../../src/friends/endLinks'
 import { waiting } from '../../src/friends/friends'
+import { onMessages } from '../../src/notify/native'
+import { routeOf } from '../../src/notify/notify'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { unitsNow, useProfileStore, useZoneStarts } from '../../src/store/useProfileStore'
@@ -18,11 +23,29 @@ function useMoment() {
   const focused = useIsFocused()
   const router = useRouter()
   const ready = useNews(s => (s.moment !== null || s.targets.length > 0) && !s.hold)
+  const [front, setFront] = useState(AppState.currentState !== 'background')  // RA-59: a run that loads in the background must not play it unseen
   useEffect(() => {
-    if (!focused || !ready) return
+    const sub = AppState.addEventListener('change', x => setFront(x !== 'background'))
+    return () => sub.remove()
+  }, [])
+  useEffect(() => {
+    if (!focused || !ready || !front) return
     const t = setTimeout(() => router.push('/achievements/new'), 600)  // iOS drops a modal opened while another is still closing
     return () => clearTimeout(t)
-  }, [focused, ready])
+  }, [focused, ready, front])
+}
+
+// RA-59: a tapped message opens its page over the tabs. Here, because the tabs only exist after login and onboarding.
+function useTaps() {
+  const router = useRouter()
+  const focused = useIsFocused(), now = useRef(focused)
+  now.current = focused
+  useEffect(() => onMessages(data => {
+    const to = routeOf(data) as Href
+    if (now.current) return router.navigate(to)
+    router.dismissAll()  // pages and sheets over the tabs: iOS would open the new one behind a sheet
+    setTimeout(() => router.navigate(to), 600)
+  }, () => { reloadPeople(); syncNow() }), [])
 }
 
 // RA-48: the server adds up the time per zone of a shared run; it needs the zones this phone works out.
@@ -46,6 +69,7 @@ function useSavedWeek() {
 
 export default function TabLayout() {
   useMoment()
+  useTaps()
   useSavedZones()
   useSavedWeek()
   const newTargets = useNewTargets()

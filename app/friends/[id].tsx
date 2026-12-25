@@ -6,6 +6,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { approveRequest, sendRequest } from '../../src/api/friends'
 import { PersonRow } from '../../src/components/Person'
 import { DEFAULT_SHARES, SHARE_LABEL, SHARES, toggleShare, type Share } from '../../src/friends/friends'
+import { askOnce } from '../../src/notify/native'
 import { uploadRoutes } from '../../src/routes/uploadRoutes'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { Group, Section } from '../../src/components/ui'
@@ -55,6 +56,7 @@ export default function FriendSharing() {
     if (mode === 'approve' && res.data === true) uploadRoutes()
     if (res.data === 'received') Alert.alert(`${first} already asked you`, 'Their request is under the bell, on the People tab.')
     else if (res.data === false) Alert.alert('Request not there any more', `${first} cancelled it.`)
+    else askOnce()
     leave()
   }
 

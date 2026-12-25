@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { Icon, type IconName } from '../../../src/components/Icon'
 import { Section } from '../../../src/components/ui'
 import { RollingNumber, useArrivals } from '../../../src/components/Rolling'
@@ -8,6 +8,7 @@ import { RunCard } from '../../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
 import { TargetHero, TargetRow } from '../../../src/components/TargetCard'
 import { getMeta, setMeta } from '../../../src/db/queries'
+import { askOnce, recapDone } from '../../../src/notify/native'
 import { inShort } from '../../../src/recap/cards'
 import { homeYear, recapYears } from '../../../src/recap/recap'
 import { useUnits, useZoneStarts } from '../../../src/store/useProfileStore'
@@ -320,6 +321,13 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   // A run with no sub-type step goes straight to the next waiting run, whose Confirm sits in the same place:
   // a quick double tap must not type that run unseen.
   const lastChoice = useRef(0)
+  // RA-59: a run got its type and its questions are over → a good moment to ask about notifications (at most once per phone)
+  const answered = lastChoice.current > 0 && !confirmId && !feelId
+  useFocusEffect(useCallback(() => {
+    if (!answered) return
+    const t = setTimeout(askOnce, 1000)
+    return () => clearTimeout(t)
+  }, [answered]))
   const tooSoon = () => {
     if (Date.now() - lastChoice.current < 800) return true
     lastChoice.current = Date.now()
@@ -494,7 +502,7 @@ function RecapInvite({ router }: { router: ReturnType<typeof useRouter> }) {
     <View style={s.shoeAlert}>
       <View style={s.shoeAlertRow}>
         <Text style={[font.section, s.flex]} accessibilityRole="header">Your {y.year}</Text>
-        <TouchableOpacity hitSlop={16} accessibilityLabel="Dismiss" accessibilityRole="button" onPress={() => { setMeta(`recap_closed:${y.year}`, '1'); redraw(n => n + 1) }}>
+        <TouchableOpacity hitSlop={16} accessibilityLabel="Dismiss" accessibilityRole="button" onPress={() => { setMeta(`recap_closed:${y.year}`, '1'); recapDone(y.year); redraw(n => n + 1) }}>
           <Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" />
         </TouchableOpacity>
       </View>

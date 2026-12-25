@@ -153,6 +153,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 
 ### More, preferences, forms
 - **More:** big initials, name and @username like the person page (no large title), then lists with coloured symbol tiles, the first one Personal info. Log out in ink, Delete account in red, both without a symbol. At the bottom the app icon, "Soleprint" and the version.
+- **Notifications (RA-59):** row with a bell above Preferences. Groups My runs, Friends, My coach, My trainees (only for a coach) and Soleprint, one iOS switch per message. Trainees' runs opens Per trainee | Daily review, and Daily review a time in steps of 15 minutes. When iOS doesn't allow notifications, a card on top says so with one button. The page of a friend or trainee has one switch, "Tell me when Dana runs".
 - **Preferences:** one list with a switch per setting; until one is picked it follows the phone's region.
 - **Personal info:** label left, value right. Sex is a native menu; date of birth opens the wheel under its row. Errors in red under the list.
 - **HR zones:** four methods, a comparison, and 44 pt steppers for own values.

@@ -1,5 +1,6 @@
 // Pure profile logic (RA-11). No React Native imports: `node src/utils/profile.check.ts` runs it.
 import type { InsightsLayout } from '../insights/metrics.ts'
+import type { Notify } from '../notify/notify.ts'
 
 export type Sex = 'female' | 'male' | 'undisclosed'  // undisclosed = "Prefer not to say"
 export type ZoneMethod = 'hrmax' | 'hrr' | 'lthr' | 'manual'  // RA-9; hrmax = % of max HR (default)
@@ -30,6 +31,7 @@ export interface ProfileRow {
   runs_from?: string | null  // 'YYYY-MM-DD': runs before this day aren't imported or shown; null = all runs
   username?: string | null     // RA-48: unique, claimed on the server first (claimUsername)
   zone_starts?: number[] | null  // RA-48: useZoneStarts() as last saved; the server adds up a shared run's zones with it
+  notify?: Notify | null  // RA-59: only what differs from the default (src/notify/notify.ts)
   updated_at?: string | null
 }
 

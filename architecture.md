@@ -123,6 +123,7 @@ app/
   run/
     [id].tsx                   ← Run Detail screen (+ compare sheet)
     [id]/feel.tsx              ← RA-79 / RA-80: full-screen page for effort 1–10 and notes
+  notifications.tsx            ← RA-59: More → Notifications
   recap/[year].tsx             ← RA-69: a year as cards that play, each to share
   compare/
     result.tsx                 ← Comparison screen (?a=<runId>&b=<runId>)
@@ -139,6 +140,7 @@ src/
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
   achievements/                ← RA-37 pure: badges.ts, news.ts, words.ts (`node src/achievements/achievements.check.ts`); useAchievements.ts (shared result + waiting moment)
+  notify/                      ← RA-59: notify.ts (pure rules, texts, taps), native.ts (iOS notifications), usePermission.ts
   recap/                       ← RA-69 pure: recap.ts (the year's facts), cards.ts (facts + time → scene; `node src/recap/recap.check.ts`)
   insights/                    ← RA-29 pure: metrics.ts (catalogue, groups), summary.ts (buckets, compare, sleep nights, card text, layout; `node src/insights/summary.check.ts`). RA-45: rules.ts, rank.ts, phrases.ts, useFeed.ts
   modules/workout-plan/     ← RA-40 local Expo module (Swift, WorkoutKit): getPlan(uuid); needs the dev build
@@ -452,6 +454,19 @@ Spec `docs/superpowers/specs/2026-12-25-year-recap-design.md`. Computed from `lo
 - The still dots of the year card have their own SVG layer, so a frame draws only what moves.
 - `CardDeck` (swiping) and `ShareActions` (Copy, Save, More) are shared with Share run.
 
+## Notifications (RA-59)
+
+Spec `docs/superpowers/specs/2026-12-25-notifications-design.md` (every message, default and limit). Needs build 1.6.0 (`expo-notifications`, Health background entitlement) and `supabase/migrations/2026-12-25-notifications.sql`.
+- **Rules:** `src/notify/notify.ts` (pure, `node src/notify/notify.check.ts`). `profiles.notify` holds only what differs from the default. A person's own switch (`friendships.requester_notify` / `addressee_notify`, `coachings.notify`) is stronger than the general one; null follows it. The SQL functions apply the same defaults: change both together.
+- **Own runs and the year recap** are local notifications made by the phone (`src/notify/native.ts`, the only file that loads `expo-notifications`, lazily). One message per run, id `run-<id>`, only while the app is in the background.
+- **People:** database triggers → `private.tell()` → `private.send()` (`pg_net`) → Expo → Apple. A trigger catches every error, so a failed message never undoes a request, kudos, target or run. `private.tell_run()` repeats the rules of `private.friend_runs` / `private.trainee_runs` from the runner's side: change them together. Night (22–7 at the receiver) arrives without sound, and so do repeats within an hour: one sound per runner, and per coach for targets, however many runs or targets. Daily review: `pg_cron` every 15 minutes → `private.send_reviews()`.
+- **Phones:** `public.devices`, written only by `register_device()` (every opening) and `forget_device()` (logout). A token belongs to the last user who logged in on that phone.
+- **Taps** carry a kind and ids; `routeOf()` turns them into a page, anything unknown opens Home. Handled in `app/(tabs)/_layout.tsx`, which exists only after login.
+- **Background loading:** `src/healthkit/background.ts` registers workouts once per login; iOS wakes the app and `importNewRuns()` makes a short pass (sync waits 5 s at most; no backfills, routes or people). A wake during a pass starts one more. A run copied by another app that ended less than an hour ago waits for the next wake, so the Watch's copy can win (`waitsForWatch()`). The Watch can send samples after the workout, so a run read less than an hour after its end is read again at later openings (`late.ts`, `node src/healthkit/late.check.ts`): only values from samples, never less than what is saved, and a Watch plan stays when it can't be read again.
+- **Starting without a screen:** since SDK 58 Expo starts JavaScript only when a screen connects (`SceneDelegate`), which a background wake of a closed app may never do. `plugins/background-start.js` changes the two generated Swift files so that the app starts then too, and the screen takes over the running app. Release builds only. After every Expo upgrade run `node plugins/background-start.check.js`. Not tried on a phone yet.
+- **Survives a logout** (AsyncStorage): that this phone was asked, and the recap plan per user, so neither comes twice.
+- **After any change in the SQL** run `supabase/tests/notifications.sql` and the five others.
+
 ## Personal targets (RA-23)
 
 - **Stored:** only what the user set, in the synced `targets` table (SQLite v14). Progress, reached periods and medals are computed from the runs by `standing()`, so deleting or editing a run corrects them.
@@ -535,4 +550,3 @@ Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers
 - Real-time GPS tracking
 - Writing data back to HealthKit
 - Web app
-- Push notifications

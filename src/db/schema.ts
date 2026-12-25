@@ -105,4 +105,6 @@ if (!hasColumn('routes', 'place')) db.execSync('ALTER TABLE routes ADD COLUMN pl
 // RA-79 how hard a run felt; RA-77 indoor. Pull the runs again: an older app version may have pulled one and dropped these two.
 if (!hasColumn('runs', 'rpe')) db.execSync("ALTER TABLE runs ADD COLUMN rpe INTEGER; DELETE FROM sync_state WHERE key = 'pulled:runs';")
 if (!hasColumn('runs', 'indoor')) db.execSync('ALTER TABLE runs ADD COLUMN indoor INTEGER;')
+// RA-59: which messages the user wants (JSON text). Pull the profile again: an older app version may have dropped it.
+if (!hasColumn('profiles', 'notify')) db.execSync("ALTER TABLE profiles ADD COLUMN notify TEXT; DELETE FROM sync_state WHERE key = 'pulled:profiles';")
 if (v < 16) db.execSync(`PRAGMA user_version = ${VERSION};`)

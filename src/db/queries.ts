@@ -18,7 +18,7 @@ const COLS: Record<Table, readonly string[]> = {
     'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'rpe', 'indoor', 'weather', 'edits', 'updated_at'],
   run_types: ['id', 'name', 'hue', 'deleted', 'default_shoe_id', 'updated_at'],
   profiles: ['id', 'unit', 'temp_unit', 'weight_unit', 'height_unit', 'week_start', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
-    'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'username', 'zone_starts', 'updated_at'],
+    'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'username', 'zone_starts', 'notify', 'updated_at'],
   shoes: ['id', 'brand', 'model', 'name', 'color', 'in_use_from', 'limit_km', 'extra_km', 'retired',
     'alert_level', 'card_dismissed', 'updated_at'],
   targets: ['id', 'kind', 'period', 'repeats', 'goal_km', 'goal_runs', 'goal_sec', 'starts_on', 'due_on', 'ended_on',
@@ -51,6 +51,7 @@ export function loadProfile(): ProfileRow | null {
     zone_bounds: r.zone_bounds == null ? null : JSON.parse(r.zone_bounds as string),
     zone_starts: r.zone_starts == null ? null : JSON.parse(r.zone_starts as string),
     insights_layout: r.insights_layout == null ? null : JSON.parse(r.insights_layout as string),
+    notify: r.notify == null ? null : JSON.parse(r.notify as string),
     badges_seen: r.badges_seen == null ? null : JSON.parse(r.badges_seen as string),
   } as unknown as ProfileRow
 }

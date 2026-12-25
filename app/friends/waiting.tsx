@@ -7,6 +7,7 @@ import { approveRequest } from '../../src/api/friends'
 import { COACH_SEES, PersonRow, Small } from '../../src/components/Person'
 import { Chevron, Group } from '../../src/components/ui'
 import { declineCoach, dropFriendRequest, reloadPeople } from '../../src/friends/endLinks'
+import { askOnce } from '../../src/notify/native'
 import { uploadRoutes } from '../../src/routes/uploadRoutes'
 import { kudosByRun, names, toChoose, willSee, type Link, type NewKudos, type Person } from '../../src/friends/friends'
 import { syncNow } from '../../src/db/sync'
@@ -62,6 +63,7 @@ export default function Waiting() {
     setBusy(false)
     if (!res) return Alert.alert("Couldn't save", 'Check your connection and try again.')
     if (!res.data) Alert.alert('Request not there any more', `${first(p)} cancelled it.`)
+    else askOnce()
     reloadPeople()
     uploadRoutes(true)  // asks the server first: nothing is sent when nobody may see routes
   }

@@ -4,6 +4,7 @@ import { ActivityIndicator, RefreshControl, StyleSheet, Text, TouchableOpacity, 
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
+import { PersonNotify } from '../../src/components/PersonNotify'
 import { PersonTop, RemoveButton, usePersonScroll } from '../../src/components/Person'
 import { RunCard } from '../../src/components/RunCard'
 import { TraineeTargets } from '../../src/components/TraineeTargets'
@@ -26,7 +27,7 @@ export default function TraineePage() {
   const units = useUnits()
   const set = useCoachStore(s => s.trainees[tid])
   const gone = set === 'gone'
-  const since = useCoachStore(s => s.home?.trainees.find(t => t.id === tid)?.since)
+  const link = useCoachStore(s => s.home?.trainees.find(t => t.id === tid)), since = link?.since
   const friend = useFriendsStore(s => s.home?.friends.find(l => l.person.id === tid))
   const seen = useCoachStore(s => s.seen[tid])
   const source = useTraineeSource(tid)
@@ -66,6 +67,7 @@ export default function TraineePage() {
           <Chevron />
         </TouchableOpacity>
       )}
+      {link && <PersonNotify id={tid} first={first} asTrainee saved={link.notify} />}
       {failed && <Text style={font.caption}>Couldn't load {first}'s runs. Check your connection and pull down to try again.</Text>}
       {sum && (
         <>
