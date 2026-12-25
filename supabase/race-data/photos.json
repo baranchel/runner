@@ -1,0 +1,1433 @@
+[
+ {
+  "code": "TLV",
+  "city": "Tel Aviv",
+  "title": "Tel Aviv Promenade panoramics.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tel_Aviv_Promenade_panoramics.jpg",
+  "by": "israeltourism from Israel",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "JLM",
+  "city": "Jerusalem",
+  "title": "2014-06 East Jerusalem 090 (14936890061).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2014-06_East_Jerusalem_090_(14936890061).jpg",
+  "by": "Edmund Gall",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "TBR",
+  "city": "Tiberias",
+  "title": "Kinneret cropped.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Kinneret_cropped.jpg",
+  "by": "Zachi Evenor and User:MathKnight",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "CSR",
+  "city": "Caesarea",
+  "title": "Caesarea Maritima aqueduct.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Caesarea_Maritima_aqueduct.jpg",
+  "by": "The original uploader was Mark87 at English Wikipedia.",
+  "lic": "Public domain",
+  "licUrl": null
+ },
+ {
+  "code": "HFA",
+  "city": "Haifa",
+  "title": "Israel - Haifa - Bahai Gardens 004.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Israel_-_Haifa_-_Bahai_Gardens_004.jpg",
+  "by": "Piture taken by User:EdoM during august 2005 by a Nikon Camedia 4600",
+  "lic": "Public domain",
+  "licUrl": null
+ },
+ {
+  "code": "ETH",
+  "city": "Eilat",
+  "title": "North Beach Eilat.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:North_Beach_Eilat.jpg",
+  "by": "Henrik Sendelbach",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "DSE",
+  "city": "Ein Bokek",
+  "title": "Dead Sea beach 00.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Dead_Sea_beach_00.JPG",
+  "by": "لا روسا",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "BSV",
+  "city": "Beer Sheva",
+  "title": "Tel Be'er Sheva Overview 2007041.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Tel_Be%27er_Sheva_Overview_2007041.JPG",
+  "by": "gugganij",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+ },
+ {
+  "code": "BSN",
+  "city": "Beit Shean",
+  "title": "Beit Shean 2.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Beit_Shean_2.jpg",
+  "by": "עומר מרקובסקי",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "ASK",
+  "city": "Ashkelon",
+  "title": "93439 marina ashkelon PikiWiki Israel.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:93439_marina_ashkelon_PikiWiki_Israel.jpg",
+  "by": "דוידי ורדי",
+  "lic": "CC BY 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by/2.5"
+ },
+ {
+  "code": "HRZ",
+  "city": "Herzliya",
+  "title": "Apollonia-103.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Apollonia-103.jpg",
+  "by": "Bukvoed",
+  "lic": "CC BY 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ {
+  "code": "HRM",
+  "city": "Mount Hermon",
+  "title": "Hermonsnow.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hermonsnow.jpg",
+  "by": "Almog",
+  "lic": "Public domain",
+  "licUrl": null
+ },
+ {
+  "code": "TAV",
+  "city": "Beit Keshet",
+  "title": "הר תבור במבט מדרום מערב.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:%D7%94%D7%A8_%D7%AA%D7%91%D7%95%D7%A8_%D7%91%D7%9E%D7%91%D7%98_%D7%9E%D7%93%D7%A8%D7%95%D7%9D_%D7%9E%D7%A2%D7%A8%D7%91.jpg",
+  "by": "Noamdahary",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "HUL",
+  "city": "Hula Lake",
+  "title": "PikiWiki Israel 10062 Hula lake.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_10062_Hula_lake.jpg",
+  "by": "דרור פייטלסון",
+  "lic": "CC BY 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by/2.5"
+ },
+ {
+  "code": "MGL",
+  "city": "Merom Golan",
+  "title": "117867 kibbutz merom golan golan heights PikiWiki Israel.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:117867_kibbutz_merom_golan_golan_heights_PikiWiki_Israel.jpg",
+  "by": "זאב שטיין",
+  "lic": "CC BY 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by/2.5"
+ },
+ {
+  "code": "MOD",
+  "city": "Modiin",
+  "title": "93658 central modi'in PikiWiki Israel.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:93658_central_modi%27in_PikiWiki_Israel.jpg",
+  "by": "דוידי ורדי",
+  "lic": "CC BY 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by/2.5"
+ },
+ {
+  "code": "OTF",
+  "city": "Gaza Envelope",
+  "title": "Anemones5.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Anemones5.jpg",
+  "by": "Aviad2001",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "BRI",
+  "city": "Be'eri",
+  "title": "Anemones5.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Anemones5.jpg",
+  "by": "Aviad2001",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "LCH",
+  "city": "Zohar",
+  "title": "Remains of the Palace at Tel Lachish.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Remains_of_the_Palace_at_Tel_Lachish.jpg",
+  "by": "DaringDonna",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "HCR",
+  "city": "Hof HaCarmel",
+  "title": "Dor beach 1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dor_beach_1.jpg",
+  "by": "Shabatashtiot",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "ZCH",
+  "city": "Zichron Yaakov",
+  "title": "Ramat HaNadiv (6055302205).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ramat_HaNadiv_(6055302205).jpg",
+  "by": "israeltourism from Israel",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "RSH",
+  "city": "Rosh HaAyin",
+  "title": "Aphek Yarkon park 271012 02.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Aphek_Yarkon_park_271012_02.jpg",
+  "by": "Oren Rozen",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "TZF",
+  "city": "Tzofar",
+  "title": "MakhteshRamonMar262022 04.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:MakhteshRamonMar262022_04.jpg",
+  "by": "Hagai Agmon-Snir حچاي اچمون-سنير חגי אגמון-שניר",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "DLT",
+  "city": "Dalton Plateau",
+  "title": "Lemon Orchard in the Galilee by David Shankbone.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lemon_Orchard_in_the_Galilee_by_David_Shankbone.jpg",
+  "by": "David Shankbone",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+ },
+ {
+  "code": "HLD",
+  "city": "Hulda",
+  "title": "Latrun-Monastery.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Latrun-Monastery.jpg",
+  "by": "No machine-readable author provided. Bukvoed assumed (based on copyrig",
+  "lic": "CC BY 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by/2.5"
+ },
+ {
+  "code": "KRM",
+  "city": "Karmiel",
+  "title": "Karmiel view from hills.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Karmiel_view_from_hills.jpg",
+  "by": "Aklyuch",
+  "lic": "Public domain",
+  "licUrl": null
+ },
+ {
+  "code": "NSR",
+  "city": "Nesher",
+  "title": "Rainbow on Nesher.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rainbow_on_Nesher.jpg",
+  "by": "אלכס רינגר Alex Ringer",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "NYC",
+  "city": "New York",
+  "title": "בניין האמפייר סטייט על רקע מגדל הסחר העולמי החדש.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:%D7%91%D7%A0%D7%99%D7%99%D7%9F_%D7%94%D7%90%D7%9E%D7%A4%D7%99%D7%99%D7%A8_%D7%A1%D7%98%D7%99%D7%99%D7%98_%D7%A2%D7%9C_%D7%A8%D7%A7%D7%A2_%D7%9E%D7%92%D7%93%D7%9C_%D7%94%D7%A1%D7%97%D7%A8_%D7%94%D7%A2%D7%95%D7%9C%D7%9E%D7%99_%D7%94%D7%97%D7%93%D7%A9.jpg",
+  "by": "Dibumartinez23",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "LDN",
+  "city": "London",
+  "title": "Big Ben from the Westminster Bridge.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Big_Ben_from_the_Westminster_Bridge.jpg",
+  "by": "Ryan Schwark",
+  "lic": "CC0",
+  "licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ {
+  "code": "PAR",
+  "city": "Paris",
+  "title": "La Tour Eiffel vue de la Tour Saint-Jacques, Paris août 2014 (2).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:La_Tour_Eiffel_vue_de_la_Tour_Saint-Jacques,_Paris_ao%C3%BBt_2014_(2).jpg",
+  "by": "Yann Caradec from Paris, France",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "BER",
+  "city": "Berlin",
+  "title": "Berlin-Brandenburg Gate overview.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Berlin-Brandenburg_Gate_overview.jpg",
+  "by": "Cezary p at Polish Wikipedia",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+ },
+ {
+  "code": "ROM",
+  "city": "Rome",
+  "title": "Colosseo 2020.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg",
+  "by": "FeaturedPics",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "TYO",
+  "city": "Tokyo",
+  "title": "Tokyo Tower and Tokyo Sky Tree 2011 January.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_and_Tokyo_Sky_Tree_2011_January.jpg",
+  "by": "Morio",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+ },
+ {
+  "code": "BOS",
+  "city": "Boston",
+  "title": "Boston skyline from Longfellow Bridge September 2017 panorama 2.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Boston_skyline_from_Longfellow_Bridge_September_2017_panorama_2.jpg",
+  "by": "King of Hearts",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "CHI",
+  "city": "Chicago",
+  "title": "Chicago River ferry b.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chicago_River_ferry_b.jpg",
+  "by": "File:Chicago River ferry.jpg: John Picken derivative work: Georgfotoar",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "SYD",
+  "city": "Sydney",
+  "title": "Sydney opera house side view.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sydney_opera_house_side_view.jpg",
+  "by": "Mfield, Matthew Field, http://www.photography.mattfield.com",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "CPT",
+  "city": "Cape Town",
+  "title": "Table Mountain DanieVDM.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Table_Mountain_DanieVDM.jpg",
+  "by": "Danie van der Merwe from Cape Town, South Africa",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "VCE",
+  "city": "Venice",
+  "title": "Ponte di Rialto Venice 1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ponte_di_Rialto_Venice_1.jpg",
+  "by": "kallerna",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "ATH",
+  "city": "Athens",
+  "title": "Parthenon (30276156187).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Parthenon_(30276156187).jpg",
+  "by": "Phanatic",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "PRG",
+  "city": "Prague",
+  "title": "Prague (6365119737).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Prague_(6365119737).jpg",
+  "by": "Moyan Brenn from Italy",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "AMS",
+  "city": "Amsterdam",
+  "title": "Amsterdam (5274298633).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Amsterdam_(5274298633).jpg",
+  "by": "Lies Thru a Lens ",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "BUD",
+  "city": "Budapest",
+  "title": "Hungarian Parliament Building from across the Danube, 2025-01-11.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hungarian_Parliament_Building_from_across_the_Danube,_2025-01-11.jpg",
+  "by": "Kilyann Le Hen",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "LIS",
+  "city": "Lisbon",
+  "title": "Torre Belém April 2009-4a.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Torre_Bel%C3%A9m_April_2009-4a.jpg",
+  "by": "Alvesgaspar",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "BCN",
+  "city": "Barcelona",
+  "title": "Sagrada Familia, Barcelona - 20261026 - 04.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sagrada_Familia,_Barcelona_-_20261026_-_04.jpg",
+  "by": "AleWi",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "VLC",
+  "city": "Valencia",
+  "title": "Reflejos en la ciudad de las artes y ciencias, Valencia..JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Reflejos_en_la_ciudad_de_las_artes_y_ciencias,_Valencia..JPG",
+  "by": "JMLlorente",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "MAD",
+  "city": "Madrid",
+  "title": "2026. La Puerta de Alcalá (Madrid). España. Spain.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2026._La_Puerta_de_Alcal%C3%A1_(Madrid)._Espa%C3%B1a._Spain.jpg",
+  "by": "CARLOS TEIXIDOR CADENAS",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "VIE",
+  "city": "Vienna",
+  "title": "Schönbrunn palace.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sch%C3%B6nbrunn_palace.jpg",
+  "by": "Simon Matzinger",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "CPH",
+  "city": "Copenhagen",
+  "title": "Nyhavn copenhagen.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nyhavn_copenhagen.jpg",
+  "by": "GuoJunjun",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "CHX",
+  "city": "Chamonix",
+  "title": "Mont Blanc Aiguille.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Mont_Blanc_Aiguille.jpg",
+  "by": "Hseugut",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "SF",
+  "city": "San Francisco",
+  "title": "Golden Gate Bridge as seen from Battery East.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_as_seen_from_Battery_East.jpg",
+  "by": "Frank Schulenburg",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "RIO",
+  "city": "Rio de Janeiro",
+  "title": "Christ on Corcovado mountain.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Christ_on_Corcovado_mountain.JPG",
+  "by": "Artyominc",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "KYO",
+  "city": "Kyoto",
+  "title": "Kinkaku-ji the Golden Temple in Kyoto overlooking the lake - high rez.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Kinkaku-ji_the_Golden_Temple_in_Kyoto_overlooking_the_lake_-_high_rez.JPG",
+  "by": "Jaycangel",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "MDS",
+  "city": "Ouarzazate",
+  "title": "Merzouga Dunes 2011.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Merzouga_Dunes_2011.jpg",
+  "by": "Bjørn Christian Tørrissen",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "KIL",
+  "city": "Moshi",
+  "title": "Kilimanjaro from Amboseli.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Kilimanjaro_from_Amboseli.jpg",
+  "by": "Sergey Pesterev",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "GWM",
+  "city": "Huangyaguan",
+  "title": "The Great Wall of China at Jinshanling-edit.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Great_Wall_of_China_at_Jinshanling-edit.jpg",
+  "by": "Severin.stalder",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "BSR",
+  "city": "Big Sur",
+  "title": "Bixby Creek Bridge, California, USA - May 2013.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bixby_Creek_Bridge,_California,_USA_-_May_2013.jpg",
+  "by": "Diliff",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "PET",
+  "city": "Petra",
+  "title": "Al Deir Petra.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Al_Deir_Petra.JPG",
+  "by": "Azurfrog",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "NAV",
+  "city": "Urgup",
+  "title": "Cappadocia balloon trip, Ortahisar Castle (11893715185).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cappadocia_balloon_trip,_Ortahisar_Castle_(11893715185).jpg",
+  "by": "Arian Zwegers from Brussels, Belgium",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "MED",
+  "city": "Pauillac",
+  "title": "Margaux exterior.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Margaux_exterior.jpg",
+  "by": "BillBl",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "WS",
+  "city": "Olympic Valley",
+  "title": "Tahoe North Shore from the East Shore.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tahoe_North_Shore_from_the_East_Shore.jpg",
+  "by": "Lara Farhadi",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "UP",
+  "city": "Baga",
+  "title": "Pedraforca.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pedraforca.jpg",
+  "by": "Eduard Maluquer",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "SZ",
+  "city": "Sierre",
+  "title": "Aerial image of Weisshorn (view from the east).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Aerial_image_of_Weisshorn_(view_from_the_east).jpg",
+  "by": "Carsten Steger",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "COR",
+  "city": "Cortina d'Ampezzo",
+  "title": "2019 Tre Cime.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2019_Tre_Cime.jpg",
+  "by": "Tiia Monto",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "GRW",
+  "city": "Grindelwald",
+  "title": "5337 - Grindelwald - Wetterhorn.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:5337_-_Grindelwald_-_Wetterhorn.JPG",
+  "by": "Andrew Bossi",
+  "lic": "CC BY-SA 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.5"
+ },
+ {
+  "code": "ZEG",
+  "city": "Zegama",
+  "title": "Aizkorriko mendilerroa Urbiatik.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Aizkorriko_mendilerroa_Urbiatik.JPG",
+  "by": "Namiac",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "FNC",
+  "city": "Porto Moniz",
+  "title": "Ponta de São Lourenço north north east.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ponta_de_S%C3%A3o_Louren%C3%A7o_north_north_east.jpg",
+  "by": "Richard Bartz",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "LPA",
+  "city": "Las Palmas de Gran Canaria",
+  "title": "Canteras Beach-La Puntilla-Gran Canaria.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Canteras_Beach-La_Puntilla-Gran_Canaria.jpg",
+  "by": "Pepelopex",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "INT",
+  "city": "Interlaken",
+  "title": "2008 Jungfrau.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2008_Jungfrau.jpg",
+  "by": "Earth explorer",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "GC",
+  "city": "Gold Coast",
+  "title": "Gold Coast skyline (Unsplash).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Gold_Coast_skyline_(Unsplash).jpg",
+  "by": "Jordan Gellie jordan_gellie",
+  "lic": "CC0",
+  "licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ {
+  "code": "DC",
+  "city": "Washington",
+  "title": "1122-WAS-The White House.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:1122-WAS-The_White_House.JPG",
+  "by": "Ingfbruno",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "ORL",
+  "city": "Orlando",
+  "title": "Orlando, Florida (cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Orlando,_Florida_(cropped).jpg",
+  "by": "Quintin Soloviev",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "LA",
+  "city": "Los Angeles",
+  "title": "Hollywood sign (8485145044).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hollywood_sign_(8485145044).jpg",
+  "by": "Gnaphron",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "HNL",
+  "city": "Honolulu",
+  "title": "2022 Views from Diamond Head 02.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2022_Views_from_Diamond_Head_02.jpg",
+  "by": "Farragutful",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "DUR",
+  "city": "Durban",
+  "title": "Durban from the Balcony (Dennis Sylvester Hurd) 1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Durban_from_the_Balcony_(Dennis_Sylvester_Hurd)_1.jpg",
+  "by": "Dennis Sylvester Hurd",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "MIA",
+  "city": "Miami",
+  "title": "South Beach 20080315.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:South_Beach_20080315.jpg",
+  "by": "Averette",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "SP",
+  "city": "Sao Paulo",
+  "title": "Vista aérea de la Avenida Paulista de São Paulo 02.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Vista_a%C3%A9rea_de_la_Avenida_Paulista_de_S%C3%A3o_Paulo_02.jpg",
+  "by": "ProtoplasmaKid",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "SAC",
+  "city": "Sacramento",
+  "title": "Sacramento, CA skyline (cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sacramento,_CA_skyline_(cropped).jpg",
+  "by": "Quintin Soloviev",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "ADD",
+  "city": "Addis Ababa",
+  "title": "Holy Trinity Cathedral, Addis Ababa (3434312871).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Holy_Trinity_Cathedral,_Addis_Ababa_(3434312871).jpg",
+  "by": "A. Davey from Where I Live Now: Pacific Northwest",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "MLA",
+  "city": "Malta",
+  "title": "St Sebastian Curtain (cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:St_Sebastian_Curtain_(cropped).jpg",
+  "by": "Mandyy88",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "OPO",
+  "city": "Porto",
+  "title": "Puente Don Luis I, Oporto, Portugal, 2012-05-09, DD 02.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Puente_Don_Luis_I,_Oporto,_Portugal,_2012-05-09,_DD_02.JPG",
+  "by": "Diego Delso",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "SS",
+  "city": "San Sebastian",
+  "title": "Panorama from Monte Igueldo (5106955283).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Panorama_from_Monte_Igueldo_(5106955283).jpg",
+  "by": "Tom Page from London, UK",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "NCL",
+  "city": "Newcastle",
+  "title": "Tyne Bridge.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tyne_Bridge.jpg",
+  "by": "Bob Castle",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "NGO",
+  "city": "Nagoya",
+  "title": "Burg Nagoya Mai 2026.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Burg_Nagoya_Mai_2026.jpg",
+  "by": "Fckmarcsaar",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "OSA",
+  "city": "Osaka",
+  "title": "Osaka-Castle-cherry-blossom-2018-Luka-Peternel.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Osaka-Castle-cherry-blossom-2018-Luka-Peternel.jpg",
+  "by": "Luka Peternel",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "CGN",
+  "city": "Cologne",
+  "title": "12-09 WLM Cologne 12.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:12-09_WLM_Cologne_12.JPG",
+  "by": "Achim Raschka (talk)",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "FLR",
+  "city": "Florence",
+  "title": "Cattedrale di Santa Maria del Fiore – Il Duomo di Firenze.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cattedrale_di_Santa_Maria_del_Fiore_%E2%80%93_Il_Duomo_di_Firenze.jpg",
+  "by": "Gary Campbell-Hall",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "MIL",
+  "city": "Milan",
+  "title": "Milan Cathedral, Façade, 2025.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Milan_Cathedral,_Fa%C3%A7ade,_2025.jpg",
+  "by": "Julian Lupyan",
+  "lic": "CC0",
+  "licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ {
+  "code": "NAP",
+  "city": "Naples",
+  "title": "Napoli - Maschio Angioino - 202209302342 3.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Napoli_-_Maschio_Angioino_-_202209302342_3.jpg",
+  "by": "Richard Nevell",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "DUB",
+  "city": "Dublin",
+  "title": "HalfPennyBridge.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:HalfPennyBridge.jpg",
+  "by": "",
+  "lic": "Public domain",
+  "licUrl": null
+ },
+ {
+  "code": "EDI",
+  "city": "Edinburgh",
+  "title": "Edinburgh Castle Rock.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Edinburgh_Castle_Rock.jpg",
+  "by": "Saffron Blaze",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "DXB",
+  "city": "Dubai",
+  "title": "Burj Khalifa Image.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Burj_Khalifa_Image.jpg",
+  "by": "Meandmybrix",
+  "lic": "CC0",
+  "licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ {
+  "code": "AUH",
+  "city": "Abu Dhabi",
+  "title": "Abu dhabi skylines 2014.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Abu_dhabi_skylines_2014.jpg",
+  "by": "Wadiia",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "SEL",
+  "city": "Seoul",
+  "title": "Front view of the Imperial Throne Hall Geunjeongjeon at Gyeongbokgung Palace with blue sky in Seoul.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Front_view_of_the_Imperial_Throne_Hall_Geunjeongjeon_at_Gyeongbokgung_Palace_with_blue_sky_in_Seoul.jpg",
+  "by": "Basile Morin",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "HK",
+  "city": "Hong Kong",
+  "title": "Tsim Tsa Chui Star Ferry Pier, Central Skyline and Victoria Peak, Hong Kong.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tsim_Tsa_Chui_Star_Ferry_Pier,_Central_Skyline_and_Victoria_Peak,_Hong_Kong.jpg",
+  "by": "Daniel Case",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "BOM",
+  "city": "Mumbai",
+  "title": "Gateway of india a.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Gateway_of_india_a.jpg",
+  "by": "Kprpiyush",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "RTM",
+  "city": "Rotterdam",
+  "title": "Erasmusbrug, September 2019.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Erasmusbrug,_September_2019.jpg",
+  "by": "Martin Falbisoner",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "HAM",
+  "city": "Hamburg",
+  "title": "Elbphilharmonie 2025.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Elbphilharmonie_2025.jpg",
+  "by": "Evgenii Salganik",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "FRA",
+  "city": "Frankfurt",
+  "title": "Frankfurt am Main, Central business district (2024).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Frankfurt_am_Main,_Central_business_district_(2024).jpg",
+  "by": "Dr. Thomas Liptak",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "KRK",
+  "city": "Krakow",
+  "title": "Church of Our Lady Assumed into Heaven, view from SW, 5 Mariacki square, Old Town, Kraków, Poland.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Church_of_Our_Lady_Assumed_into_Heaven,_view_from_SW,_5_Mariacki_square,_Old_Town,_Krak%C3%B3w,_Poland.jpg",
+  "by": "Zygmunt Put",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "WAW",
+  "city": "Warsaw",
+  "title": "Castle Square (22346p).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Castle_Square_(22346p).jpg",
+  "by": "Rhododendrites",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "STO",
+  "city": "Stockholm",
+  "title": "Gamla stan September 2014 01.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Gamla_stan_September_2014_01.jpg",
+  "by": "Arild Vågen",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "OSL",
+  "city": "Oslo",
+  "title": "Oslo Opera House 2023 2.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Oslo_Opera_House_2023_2.jpg",
+  "by": "kallerna",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "HEL",
+  "city": "Helsinki",
+  "title": "Senate Square - panoramio (1).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Senate_Square_-_panoramio_(1).jpg",
+  "by": "Giantti",
+  "lic": "CC BY 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ {
+  "code": "REK",
+  "city": "Reykjavik",
+  "title": "Hallgrimskirkja mai 2026.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hallgrimskirkja_mai_2026.jpg",
+  "by": "Steinninn",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "TOS",
+  "city": "Tromso",
+  "title": "Tromsø sentrum (5835702754).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Troms%C3%B8_sentrum_(5835702754).jpg",
+  "by": "The Municipality of Tromsø from Tromsø, Norway",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "PFO",
+  "city": "Pafos",
+  "title": "Fort Paphos in Cyprus.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fort_Paphos_in_Cyprus.jpg",
+  "by": "Michal Klajban",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "LIM",
+  "city": "Limassol",
+  "title": "Skyscrapers in Limassol.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Skyscrapers_in_Limassol.jpg",
+  "by": "Στέφανος Νικολάου",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "LCA",
+  "city": "Larnaca",
+  "title": "Hala Sultan Tekke Larnaca 1.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Hala_Sultan_Tekke_Larnaca_1.JPG",
+  "by": "Dickelbers",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "NIC",
+  "city": "Nicosia",
+  "title": "Nicosia's skyline 2024.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nicosia%27s_skyline_2024.jpg",
+  "by": "PomposPompou",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "SKG",
+  "city": "Thessaloniki",
+  "title": "Tessaloniki BW 2017-10-05 18-22-47.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tessaloniki_BW_2017-10-05_18-22-47.jpg",
+  "by": "Berthold Werner",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "CHQ",
+  "city": "Chania",
+  "title": "Aerial view of the Old Venetian Harbour in Chania, Greece.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_the_Old_Venetian_Harbour_in_Chania,_Greece.jpg",
+  "by": "dronepicr",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "RHO",
+  "city": "Rhodes",
+  "title": "Fort Saint Nicolas Rhodes.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fort_Saint_Nicolas_Rhodes.jpg",
+  "by": "Jebulon",
+  "lic": "CC0",
+  "licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ {
+  "code": "SVQ",
+  "city": "Seville",
+  "title": "Sevilla-3-2 (48040415303).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sevilla-3-2_(48040415303).jpg",
+  "by": "Ajay Suresh from New York, NY, USA",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "TOR",
+  "city": "Toronto",
+  "title": "Toronto Skyline from Snake Island, September 11 2026 (01).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Toronto_Skyline_from_Snake_Island,_September_11_2026_(01).jpg",
+  "by": "Dillan Payne",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "YVR",
+  "city": "Vancouver",
+  "title": "Skyline of Vancouver, Canada.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Skyline_of_Vancouver,_Canada.jpg",
+  "by": "Quintin Soloviev",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "MEL",
+  "city": "Melbourne",
+  "title": "Melbourne skyline sor.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Melbourne_skyline_sor.jpg",
+  "by": "Melbpal",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "AKL",
+  "city": "Auckland",
+  "title": "Auckland skyline - May 2024 (2).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Auckland_skyline_-_May_2024_(2).jpg",
+  "by": "elpinto007",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "BRU",
+  "city": "Brussels",
+  "title": "Grand-Place, Brussels - panorama, June 2018.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Grand-Place,_Brussels_-_panorama,_June_2018.jpg",
+  "by": "Celuici",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "ANR",
+  "city": "Antwerp",
+  "title": "Antwerp GroteMarkt3-13 017 7938.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Antwerp_GroteMarkt3-13_017_7938.jpg",
+  "by": "Ludvig14",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "NCE",
+  "city": "Nice",
+  "title": "Beach, Nice France.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Beach,_Nice_France.JPG",
+  "by": "Eric T Gunther",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "MRS",
+  "city": "Marseille",
+  "title": "Notre Dame de la Garde.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Notre_Dame_de_la_Garde.jpg",
+  "by": "Benh LIEU SONG",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "GVA",
+  "city": "Geneva",
+  "title": "Geneve 2005 001 Ork.ch.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Geneve_2005_001_Ork.ch.jpg",
+  "by": "fr:Utilisateur:Stéphane_Pecorini",
+  "lic": "CC BY-SA 2.0 fr",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0/fr/deed.en"
+ },
+ {
+  "code": "ZRH",
+  "city": "Zurich",
+  "title": "\"Turicum\" ZSG-Schiff auf der Limmat vor dem Grossmünster (2013).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:%22Turicum%22_ZSG-Schiff_auf_der_Limmat_vor_dem_Grossm%C3%BCnster_(2013).jpg",
+  "by": "JoachimKohler-HB",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "LSN",
+  "city": "Lausanne",
+  "title": "LausannePano.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:LausannePano.jpg",
+  "by": "Christian Mehlführer",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "SZG",
+  "city": "Salzburg",
+  "title": "Fortress Hohensalzburg above the Salzach.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fortress_Hohensalzburg_above_the_Salzach.jpg",
+  "by": "Mattsjc",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "TLL",
+  "city": "Tallinn",
+  "title": "Old Town of Tallinn, Tallinn, Estonia - panoramio (58 cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Old_Town_of_Tallinn,_Tallinn,_Estonia_-_panoramio_(58_cropped).jpg",
+  "by": "Ben Bender",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "RIX",
+  "city": "Riga",
+  "title": "Plaza del Ayuntamiento, Riga, Letonia, 2012-08-07, DD 10.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Plaza_del_Ayuntamiento,_Riga,_Letonia,_2012-08-07,_DD_10.JPG",
+  "by": "Diego Delso",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "LJU",
+  "city": "Ljubljana",
+  "title": "Ljubljana Old Town, Slovenia (Old Camera) (33286165680).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ljubljana_Old_Town,_Slovenia_(Old_Camera)_(33286165680).jpg",
+  "by": "Andrew Milligan Sumo",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "BLQ",
+  "city": "Bologna",
+  "title": "Torri di Bologna, Bologna.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Torri_di_Bologna,_Bologna.jpg",
+  "by": "Fabio Ciminelli",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "DH",
+  "city": "The Hague",
+  "title": "Den Haag Binnenhof 02.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Den_Haag_Binnenhof_02.jpg",
+  "by": "Zairon",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "BTN",
+  "city": "Brighton",
+  "title": "Brighton royal pavilion Qmin.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Brighton_royal_pavilion_Qmin.jpg",
+  "by": "Qmin",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "MAN",
+  "city": "Manchester",
+  "title": "Manchester Town Hall from Lloyd St.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Manchester_Town_Hall_from_Lloyd_St.jpg",
+  "by": "Mark Andrew.",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "CDF",
+  "city": "Cardiff",
+  "title": "Cardiff Castle - 2022-08-18 (18).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cardiff_Castle_-_2022-08-18_(18).jpg",
+  "by": "The wub",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "PHL",
+  "city": "Philadelphia",
+  "title": "Independence Hall in Independence National Historical Park from Chestnut Street.jpeg",
+  "page": "https://commons.wikimedia.org/wiki/File:Independence_Hall_in_Independence_National_Historical_Park_from_Chestnut_Street.jpeg",
+  "by": "Dough4872",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "ATL",
+  "city": "Atlanta",
+  "title": "A2ATL20250614-0721 (cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:A2ATL20250614-0721_(cropped).jpg",
+  "by": "AtlChampion",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "HOU",
+  "city": "Houston",
+  "title": "Downtown Houston and Buffalo Bayou.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Downtown_Houston_and_Buffalo_Bayou.jpg",
+  "by": "Astronautilus",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "RAK",
+  "city": "Marrakech",
+  "title": "MoroccoMarrakech KoutoubiaMosqueTop.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:MoroccoMarrakech_KoutoubiaMosqueTop.jpg",
+  "by": "Daniel Csörföly",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+ },
+ {
+  "code": "RKT",
+  "city": "Ras Al Khaimah",
+  "title": "Jebel Jais Mountain Ranges as viewed from Ras Al Khaimah, United Arab Emirates.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Jebel_Jais_Mountain_Ranges_as_viewed_from_Ras_Al_Khaimah,_United_Arab_Emirates.jpg",
+  "by": "Ginevrajocosa88",
+  "lic": "CC0",
+  "licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ {
+  "code": "BUE",
+  "city": "Buenos Aires",
+  "title": "Panorama Obelisco de Buenos Aires 2019.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Panorama_Obelisco_de_Buenos_Aires_2019.jpg",
+  "by": "Luis Santos",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "SCL",
+  "city": "Santiago",
+  "title": "Palacio de La Moneda - miguelreflex.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Palacio_de_La_Moneda_-_miguelreflex.jpg",
+  "by": "Miguel hernandez",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "BOG",
+  "city": "Bogota",
+  "title": "2017 Bogotá Basílica del Señor Caído de Monserrate.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2017_Bogot%C3%A1_Bas%C3%ADlica_del_Se%C3%B1or_Ca%C3%ADdo_de_Monserrate.jpg",
+  "by": "Felipe Restrepo Acosta",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "SOF",
+  "city": "Sofia",
+  "title": "Catedral de Alejandro Nevski -- 2019 -- Sofía, Bulgaria.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Catedral_de_Alejandro_Nevski_--_2019_--_Sof%C3%ADa,_Bulgaria.jpg",
+  "by": "Jose Ligero Loarte",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "BUH",
+  "city": "Bucharest",
+  "title": "Ateneo Rumano, Bucarest, Rumanía, 2016-05-29, DD 73.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ateneo_Rumano,_Bucarest,_Ruman%C3%ADa,_2016-05-29,_DD_73.jpg",
+  "by": "Diego Delso",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "BEG",
+  "city": "Belgrade",
+  "title": "Hram svetog save beograd 0005 (edited).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hram_svetog_save_beograd_0005_(edited).jpg",
+  "by": "Npps90",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "ZAG",
+  "city": "Zagreb",
+  "title": "St. Mark's Church, Zagreb (js).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:St._Mark%27s_Church,_Zagreb_(js).jpg",
+  "by": "Jerzy Strzelecki",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "SPU",
+  "city": "Split",
+  "title": "Split 080620-133710-IMG 0968x.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Split_080620-133710-IMG_0968x.jpg",
+  "by": "Tatyana Peshkova",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "KSC",
+  "city": "Kosice",
+  "title": "St Elisabeth Cathedral Kosice.jpeg",
+  "page": "https://commons.wikimedia.org/wiki/File:St_Elisabeth_Cathedral_Kosice.jpeg",
+  "by": "Ingo Mehling",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "LNZ",
+  "city": "Linz",
+  "title": "Linz Blick von Freinbergstrasse 32-2 (cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Linz_Blick_von_Freinbergstrasse_32-2_(cropped).jpg",
+  "by": "Radler59 (talk)",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "EIN",
+  "city": "Eindhoven",
+  "title": "Luchtfoto Randweg Eindhoven, Strijp crop.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Luchtfoto_Randweg_Eindhoven,_Strijp_crop.jpg",
+  "by": "Joop van Houdt",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "GOT",
+  "city": "Gothenburg",
+  "title": "Göteborg 2503 stitch (28573994096).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:G%C3%B6teborg_2503_stitch_(28573994096).jpg",
+  "by": "Bengt Nyman from Vaxholm, Sweden",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "RMI",
+  "city": "Rimini",
+  "title": "Arco d'Augusto, Rimini Italy.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Arco_d%27Augusto,_Rimini_Italy.jpg",
+  "by": "Il Malatestiano",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "VNO",
+  "city": "Vilnius",
+  "title": "Gedimino pilis by Augustas Didzgalvis.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Gedimino_pilis_by_Augustas_Didzgalvis.jpg",
+  "by": "BigHead",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "ORY",
+  "city": "Or Yehuda",
+  "title": "פארק נווה סביון - אור יהודה.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:%D7%A4%D7%90%D7%A8%D7%A7_%D7%A0%D7%95%D7%95%D7%94_%D7%A1%D7%91%D7%99%D7%95%D7%9F_-_%D7%90%D7%95%D7%A8_%D7%99%D7%94%D7%95%D7%93%D7%94.jpg",
+  "by": "Asaf1212",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "SAV",
+  "city": "Savyon",
+  "title": "Bird park (Savyon) 3.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bird_park_(Savyon)_3.jpg",
+  "by": "Avi1111 dr. avishai teicher",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "NZC",
+  "city": "Nes Ziona",
+  "title": "PikiWiki Israel 10180 ness ziona municipality.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_10180_ness_ziona_municipality.jpg",
+  "by": "ד\"ר אבישי טייכר",
+  "lic": "CC BY 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by/2.5"
+ },
+ {
+  "code": "KAT",
+  "city": "Kiryat Ata",
+  "title": "בית פישר.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:%D7%91%D7%99%D7%AA_%D7%A4%D7%99%D7%A9%D7%A8.JPG",
+  "by": "Efrat40",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "MZR",
+  "city": "Mazraa",
+  "title": "Nahariya - Port.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nahariya_-_Port.jpg",
+  "by": "Remi Jouan",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+ },
+ {
+  "code": "PHK",
+  "city": "Pardes Hanna-Karkur",
+  "title": "WikiAir Flight IL-13-09 070.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:WikiAir_Flight_IL-13-09_070.jpg",
+  "by": "אסף שגיא",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "RHS",
+  "city": "Ramat HaSharon",
+  "title": "Ramhash 019.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ramhash_019.jpg",
+  "by": "Idobi (talk)",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ }
+]
