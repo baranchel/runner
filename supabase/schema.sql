@@ -87,6 +87,8 @@ create table public.runs (
   needs_type     boolean not null default false, -- RA-39: new run waiting for the user's type answer
   shoe_id        uuid,             -- RA-8: shoe worn; null = none
   sub_type       jsonb,            -- RA-42: run structure (blocks of steps); null = not set (detected on screen). Effort 'work' = plain (2026-12-09)
+  rpe            smallint check (rpe between 1 and 10),  -- RA-79: how hard it felt, set by the user; null = not rated
+  indoor         boolean,          -- RA-77: Apple Health's indoor flag; null = unknown
   weather        jsonb,
   edits          jsonb not null default '{}',    -- manual edits on top of HealthKit values
   updated_at     timestamptz not null default now(),
@@ -249,9 +251,9 @@ create table public.friendships (
   requester        uuid not null references auth.users on delete cascade,
   addressee        uuid not null references auth.users on delete cascade,
   requester_shares text[]
-    check (requester_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe']),
+    check (requester_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'effort', 'shoe']),
   addressee_shares text[] default '{}'
-    check (addressee_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe']),
+    check (addressee_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'effort', 'shoe']),
   accepted_at      timestamptz,
   created_at       timestamptz not null default now(),
   primary key (requester, addressee),
@@ -441,7 +443,7 @@ language sql stable set search_path = '' as $$
   select jsonb_build_object('id', r.id, 'owner', r.user_id, 'date', r.date, 'startedAt', r.started_at,
       'distanceKm', private.edited(r.edits, 'distanceKm', to_jsonb(r.distance_km)),
       'timeSec', private.edited(r.edits, 'timeSec', to_jsonb(r.time_sec)))
-    || case when 'route' = any(shares) then jsonb_build_object('route', private.route_line(r.user_id, r.id)) else '{}' end
+    || case when 'route' = any(shares) then jsonb_build_object('route', private.route_line(r.user_id, r.id), 'indoor', r.indoor) else '{}' end
     || case when 'type' = any(shares) then jsonb_build_object(
          'name', private.edited(r.edits, 'name', to_jsonb(r.name)),
          'typeName', (select t.name from public.run_types t where t.id = r.type_id and t.user_id = r.user_id),
@@ -462,6 +464,7 @@ language sql stable set search_path = '' as $$
          'elevGain', private.edited(r.edits, 'elevGain', to_jsonb(r.elev_gain))) else '{}' end
     || case when 'cadence' = any(shares) then jsonb_build_object('cadence', r.cadence, 'strideM', r.stride_m) else '{}' end
     || case when 'notes' = any(shares) then jsonb_build_object('notes', r.notes) else '{}' end
+    || case when 'effort' = any(shares) then jsonb_build_object('rpe', r.rpe) else '{}' end
     || case when 'shoe' = any(shares) then jsonb_build_object('shoe', (
          select jsonb_build_object('brand', s.brand, 'model', s.model, 'name', s.name)
          from public.shoes s where s.id = r.shoe_id and s.user_id = r.user_id)) else '{}' end
@@ -597,7 +600,7 @@ language sql stable security definer set search_path = '' as $$
     || case when 'type' = any(x.shares) then jsonb_build_object(
          'typeName', (select t.name from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id),
          'typeHue', (select t.hue from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id)) else '{}' end
-    || case when 'route' = any(x.shares) then jsonb_build_object('route', private.route_line((x.run).user_id, x.id)) else '{}' end
+    || case when 'route' = any(x.shares) then jsonb_build_object('route', private.route_line((x.run).user_id, x.id), 'indoor', (x.run).indoor) else '{}' end
     || private.kudos_of((x.run).user_id, x.id) order by x.at desc, x.id desc), '[]')
   from (
     select v.run, v.shares, (v.run).started_at as at, (v.run).id as id
@@ -678,7 +681,7 @@ language sql immutable set search_path = '' as $$
     'max_hr', private.edited(r.edits, 'maxHr', to_jsonb(r.max_hr)),
     'min_hr', private.edited(r.edits, 'minHr', to_jsonb(r.min_hr)),
     'elev_gain', private.edited(r.edits, 'elevGain', to_jsonb(r.elev_gain)),
-    'cadence', r.cadence, 'stride_m', r.stride_m, 'calories', r.calories, 'source', r.source, 'notes', r.notes,
+    'cadence', r.cadence, 'stride_m', r.stride_m, 'calories', r.calories, 'source', r.source, 'notes', r.notes, 'rpe', r.rpe, 'indoor', r.indoor,
     'splits', r.splits, 'splits_mi', r.splits_mi, 'segments', r.segments, 'hr_hist', r.hr_hist, 'hr_curve', r.hr_curve,
     'shoe_id', r.shoe_id, 'sub_type', r.sub_type, 'weather', r.weather,
     'needs_type', false, 'bests', r.bests,
@@ -768,7 +771,10 @@ language sql stable security definer set search_path = '' as $$
   select case when private.coaches(auth.uid(), trainee_id) then
     jsonb_build_object(
       'maps', private.sees_routes(auth.uid(), trainee_id),
-      'runs',  (select coalesce(jsonb_agg(private.coached_run(r) order by r.date desc, r.started_at desc nulls last), '[]')
+      'runs',  (select coalesce(jsonb_agg(
+                  -- the treadmill takes the map's place, so it follows the same permission
+                  private.coached_run(r) - case when (select private.sees_routes(auth.uid(), trainee_id)) then '{}'::text[] else array['indoor'] end
+                  order by r.date desc, r.started_at desc nulls last), '[]')
                 from private.trainee_runs(trainee_id) r),
       'types', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'hue', t.hue)), '[]')
                 from public.run_types t where t.user_id = trainee_id and not t.deleted),

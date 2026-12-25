@@ -19,6 +19,8 @@ eq(['ab', 'abc', 'a_1', 'a'.repeat(20), 'a'.repeat(21), 'Abc', 'a b', 'דנה', 
 eq(DEFAULT_SHARES, [], 'nothing extra until it is switched on')
 eq(toggleShare(['route'], 'route'), [], 'off')
 eq(toggleShare(['shoe', 'route'], 'splits'), ['route', 'splits', 'shoe'], 'on, in fixed order')
+eq(toggleShare(['shoe', 'notes'], 'effort'), ['notes', 'effort', 'shoe'], 'effort is its own switch')
+eq(sharesText(['effort']), 'date, distance, time, pace, effort', 'effort by name')
 eq(sharesText([]), 'date, distance, time, pace', 'basics are always shared')
 eq(sharesText(['splits', 'route']), 'date, distance, time, pace, map, splits', 'what a request offers')
 

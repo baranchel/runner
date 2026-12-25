@@ -14,12 +14,12 @@ export const validUsername = (u: string) => /^[a-z0-9_]{3,20}$/.test(u)
 
 /** Same names as the DB check and private.shared_run(). Date, distance, time and pace are always shared.
  *  'route' replaced 'map', which was on by default with the promise to ask again. */
-export const SHARES = ['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'shoe'] as const
+export const SHARES = ['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'effort', 'shoe'] as const
 export type Share = (typeof SHARES)[number]
 export const DEFAULT_SHARES: Share[] = []
 export const SHARE_LABEL: Record<Share, string> = {
   route: 'Map', type: 'Run type and structure', splits: 'Splits', hr: 'Heart rate and zones',
-  elevation: 'Elevation', cadence: 'Cadence and stride', notes: 'Notes', shoe: 'Shoe',
+  elevation: 'Elevation', cadence: 'Cadence and stride', notes: 'Notes', effort: 'Effort', shoe: 'Shoe',
 }
 /** One switch flipped; always in SHARES order. */
 export const toggleShare = (on: readonly Share[], s: Share): Share[] => SHARES.filter(x => (x === s ? !on.includes(s) : on.includes(x)))
@@ -51,6 +51,7 @@ export interface FeedItem {
   person: Person; kudos: number; mine: boolean  // mine = I gave kudos
   typeName?: string | null; typeHue?: number | null  // only when they share the type
   route?: Pt[] | null  // only when they share it; null = no route. Read it with asLine()
+  indoor?: boolean | null  // RA-77: comes with the route share, because the treadmill takes the map's place
 }
 /** One friend's run. A field that isn't shared is missing; shared without data is null. */
 export interface FriendRun extends FeedItem {
@@ -58,6 +59,7 @@ export interface FriendRun extends FeedItem {
   splits?: Split[] | null; splitsMi?: Split[] | null
   avgHr?: number | null; minHr?: number | null; maxHr?: number | null; hrCurve?: [number, number][] | null; zones?: ZoneSeconds | null
   elevGain?: number | null; cadence?: number | null; strideM?: number | null; notes?: string | null
+  rpe?: number | null
   shoe?: { brand: string; model: string; name: string | null } | null
 }
 
