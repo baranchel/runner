@@ -7,6 +7,9 @@ import { RollingNumber, useArrivals } from '../../../src/components/Rolling'
 import { RunCard } from '../../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
 import { TargetHero, TargetRow } from '../../../src/components/TargetCard'
+import { getMeta, setMeta } from '../../../src/db/queries'
+import { inShort } from '../../../src/recap/cards'
+import { homeYear, recapYears } from '../../../src/recap/recap'
 import { useUnits, useZoneStarts } from '../../../src/store/useProfileStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useRunTypeStore } from '../../../src/store/useRunTypeStore'
@@ -477,6 +480,34 @@ function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
   )
 }
 
+// ─── Year recap (RA-69) ───────────────────────────────────────────────────────
+// From Dec 26 to Jan 14, until closed (this phone, this login). Later it is under Runs → Progress.
+
+function RecapInvite({ router }: { router: ReturnType<typeof useRouter> }) {
+  const runs = useRunStore(s => s.runs)
+  const { dist } = useUnits()
+  const [, redraw] = useState(0)
+  const today = iso(new Date()), year = homeYear(today)
+  const y = year != null && !getMeta(`recap_closed:${year}`) && recapYears(runs, today).find(x => x.year === year)
+  if (!y) return null
+  return (
+    <View style={s.shoeAlert}>
+      <View style={s.shoeAlertRow}>
+        <Text style={[font.section, s.flex]} accessibilityRole="header">Your {y.year}</Text>
+        <TouchableOpacity hitSlop={16} accessibilityLabel="Dismiss" accessibilityRole="button" onPress={() => { setMeta(`recap_closed:${y.year}`, '1'); redraw(n => n + 1) }}>
+          <Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" />
+        </TouchableOpacity>
+      </View>
+      <Text style={font.support}>{inShort(y, dist)}. Look back on your year.</Text>
+      <View style={s.newRunActions}>
+        <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => router.push(`/recap/${y.year}`)}>
+          <Text style={buttons.primaryText}>See your year</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  )
+}
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function Dashboard() {
@@ -486,6 +517,7 @@ export default function Dashboard() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={shape.screen} contentContainerStyle={s.content}>
       <NewRunCard router={router} />
       <ShoeAlertCards router={router} />
+      <RecapInvite router={router} />
       <TargetCards router={router} />
       <ThirtyDayCard />
       <WeekCard />

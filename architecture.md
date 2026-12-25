@@ -123,6 +123,7 @@ app/
   run/
     [id].tsx                   ← Run Detail screen (+ compare sheet)
     [id]/feel.tsx              ← RA-79 / RA-80: full-screen page for effort 1–10 and notes
+  recap/[year].tsx             ← RA-69: a year as cards that play, each to share
   compare/
     result.tsx                 ← Comparison screen (?a=<runId>&b=<runId>)
 
@@ -138,6 +139,7 @@ src/
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
   achievements/                ← RA-37 pure: badges.ts, news.ts, words.ts (`node src/achievements/achievements.check.ts`); useAchievements.ts (shared result + waiting moment)
+  recap/                       ← RA-69 pure: recap.ts (the year's facts), cards.ts (facts + time → scene; `node src/recap/recap.check.ts`)
   insights/                    ← RA-29 pure: metrics.ts (catalogue, groups), summary.ts (buckets, compare, sleep nights, card text, layout; `node src/insights/summary.check.ts`). RA-45: rules.ts, rank.ts, phrases.ts, useFeed.ts
   modules/workout-plan/     ← RA-40 local Expo module (Swift, WorkoutKit): getPlan(uuid); needs the dev build
   healthkit/                   ← native.ts (lazy module load; getPlan from modules/workout-plan), permissions.ts, importRuns.ts, insights.ts (live Insights reader), bodyData.ts (personal-info prefill); pure: mapWorkout.ts, bests.ts (RA-37 fastest stretches), plan.ts (RA-40 workout plan → segments, `node src/healthkit/plan.check.ts`), dedupe.ts (`node src/healthkit/import.check.ts`)
@@ -440,6 +442,15 @@ Spec `docs/superpowers/specs/2026-12-25-run-screen-design.md`, migration `supaba
 - **Cadence + stride (RA-43):** stride = Apple's `RunningStrideLength` samples (Watch Series 6+ / SE 2+, watchOS 9+; workout's own source), mean weighted by duration (`strideIn` in `mapWorkout.ts`). Run: `runs.stride_m` (cloud column, SQLite v11). Splits: `cadence` + `strideM` inside the `splits` JSON, from the split's time window (`form`). Cadence (run and split) = steps minus those walked while paused, ÷ active minutes (`activeSteps`). No samples → null → the card shows "No data" + "Tap to see why ›" (an Alert explains: Watch model / watchOS, or Health access), Splits cells "—". Saved runs: one-off backfill (meta `stride_backfill_1`) rewrites only `splits` (never with fewer rows), `stride_m` and `cadence`; done once a run had stride, or after 3 starts without any (`stride_backfill_tries`). Run screen: CADENCE / STRIDE stat cards; Splits screen: two columns. Spec `docs/superpowers/specs/2026-12-13-cadence-stride-design.md`.
 - **Indoor (RA-77):** `HKIndoorWorkout` in the workout's metadata → `runs.indoor`. One-off `indoor_backfill_1`: one query for the workouts, no samples; only indoor runs are written. The Watch marks every "Indoor Run" the same way, so an indoor track also says "Treadmill".
 - **Re-import:** mapping changes don't touch runs already saved (insert-if-missing). During development, delete cloud runs and log out/in to re-import.
+
+## Year recap (RA-69)
+
+Spec `docs/superpowers/specs/2026-12-25-year-recap-design.md`. Computed from `loadRuns()`, nothing stored except `sync_state` `recap_closed:<year>` (Home card closed; per phone, a logout wipes it). JS only, needs build 1.5.0 to share.
+- **Facts:** `yearFacts()` in `src/recap/recap.ts`. A year needs 5 runs. Runs → Progress lists every year, the current one "so far" (`recapYears()`); Home offers it from Dec 26 to Jan 14 (`homeYear()`). Best times come from `timeFor()`, as for the badges. A card with nothing to say isn't made.
+- **Cards:** `cardsOf()` in `src/recap/cards.ts` returns cards with `at(t)`: the scene (same type as Share run) `t` ms after the start. `RecapCard` draws `at(t)` while it plays; the shared picture is `at(Infinity)` drawn by `RunShare.swift`. One source, so they can't differ. The picture allows only plain lines and centred texts: `opacity` and `scale` exist only while a card moves (the self-check makes sure).
+- **Dots are very short lines** with round ends: the native `dot()` puts white under every dot, which would leave a light edge on red.
+- The still dots of the year card have their own SVG layer, so a frame draws only what moves.
+- `CardDeck` (swiping) and `ShareActions` (Copy, Save, More) are shared with Share run.
 
 ## Personal targets (RA-23)
 

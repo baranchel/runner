@@ -69,11 +69,11 @@ export function stickerScene(r: Told, line: readonly Pt[] | null, u: DistUnit): 
     texts: [words(distance, W / 2, top + 32, 48, true, white), words(`${time} · ${pace}`, W / 2, top + 76, 22, true, white), brand(top + 108, white)],
   }
 }
-/** The route as large as ART_W × ART_H allows, in the middle, starting at the top. */
-function fitted(line: readonly Pt[]) {
+/** The route as large as w × h allows, in the middle, starting at the top. */
+export function fitted(line: readonly Pt[], w = ART_W, h = ART_H) {
   let [x0, y0] = line[0], [x1, y1] = line[0]
   for (const [x, y] of line) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
-  const k = Math.min(ART_W / Math.max(1, x1 - x0), ART_H / Math.max(1, y1 - y0)), left = (W - (x1 - x0) * k) / 2
+  const k = Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0)), left = (W - (x1 - x0) * k) / 2
   return { pts: flat(line.map(([x, y]): Pt => [left + (x - x0) * k, ROUTE / 2 + (y - y0) * k])), height: (y1 - y0) * k + ROUTE }
 }
 

@@ -1,34 +1,33 @@
 // Share one of the user's own runs (RA-62): Map, Sticker, Numbers or Video, then Copy, Save or the iPhone's share menu.
 // Spec 2026-12-19-share-run. What they look like is src/share/scene.ts; the preview is the very file that is sent.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, Alert, Image, Linking, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Circle, Svg } from 'react-native-svg'
-import { Icon, type IconName } from '../../../src/components/Icon'
+import { CardDeck } from '../../../src/components/CardDeck'
+import { Icon } from '../../../src/components/Icon'
 import { Segmented } from '../../../src/components/Segmented'
+import { ShareActions } from '../../../src/components/ShareActions'
 import { fineRoute } from '../../../src/routes/readRoutes'
 import type { Timed } from '../../../src/routes/timed'
 import { toTrack } from '../../../src/routes/track'
 import { useRoute } from '../../../src/routes/useRoute'
 import { mapScene, NO_TYPE, numbersOf, stickerScene, videoOf, type Scene } from '../../../src/share/scene'
-import { cancelVideo, clearShare, copyPicture, saveToPhotos, sharePicture, shareVideo } from '../../../src/share/share'
+import { cancelVideo, clearShare, sharePicture, shareVideo } from '../../../src/share/share'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useTypeMap } from '../../../src/store/useRunTypeStore'
-import { nextToMake, tilt } from '../../../src/utils/motion'
+import { nextToMake } from '../../../src/utils/motion'
 import { buttons, font, palette, runTypeColor, shape } from '../../../src/utils/tokens'
 import { splitsIn } from '../../../src/utils/units'
 
 type Kind = 'map' | 'sticker' | 'numbers' | 'video'
-type Act = 'copy' | 'save' | 'more'
 type Made = { file?: string; problem?: string }
 const KINDS: { key: Kind; label: string }[] = [
   { key: 'map', label: 'Map' }, { key: 'sticker', label: 'Sticker' }, { key: 'numbers', label: 'Numbers' }, { key: 'video', label: 'Video' },
 ]
 const NO_MAP = "The map couldn't be loaded. Check your connection and try again."
-const DONE_MS = 2000
 
 export default function ShareRun() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -40,7 +39,6 @@ export default function ShareRun() {
   const color = type ? runTypeColor(type.hue) : NO_TYPE
   const saved = useRoute(id)
   const [kind, setKind] = useState<Kind>(saved ? 'map' : 'numbers')
-  const [room, setRoom] = useState<{ width: number; height: number } | null>(null)   // what is left for the cards
 
   const gone = useRef(false)
   useEffect(() => {
@@ -105,33 +103,7 @@ export default function ShareRun() {
     } finally { setProgress(null) }
   }
 
-  const [done, setDone] = useState<Act | null>(null)
-  useEffect(() => {
-    if (!done) return
-    const t = setTimeout(() => setDone(null), DONE_MS)
-    return () => clearTimeout(t)
-  }, [done])
   const [moving, setMoving] = useState(false)   // the buttons act on the middle card, so not while it changes
-  const busy = useRef(false)
-  async function act(what: Act) {
-    if (busy.current || moving) return
-    busy.current = true
-    try {
-      const file = kind === 'video' ? await makeVideo() : picture?.file
-      if (!file) return
-      if (what === 'more') { Share.share({ url: file }).catch(() => {}); return }   // not awaited: it doesn't report every way of closing the menu
-      if (what === 'copy') await copyPicture(file)
-      else if (!(await saveToPhotos(file, kind === 'video'))) {
-        Alert.alert("Soleprint can't save to Photos", 'You can allow it in Settings.', [
-          { text: 'Cancel', style: 'cancel' }, { text: 'Open Settings', onPress: () => { Linking.openSettings() } },
-        ])
-        return
-      }
-      setDone(what)
-    } catch {
-      Alert.alert("That didn't work. Try again.")
-    } finally { busy.current = false }
-  }
 
   if (!run) return <View style={s.screen}><Bar onClose={() => router.back()} /><Text style={s.reason}>Run not found</Text></View>
 
@@ -173,15 +145,9 @@ export default function ShareRun() {
       <Bar onClose={() => router.back()} />
       <Segmented options={KINDS} value={kind} onChange={setKind} enabled={!making} />
 
-      <View style={s.deck} onLayout={e => { const { width, height } = e.nativeEvent.layout; setRoom({ width, height }) }}>
-        {room && <Cards key={`${room.width}×${room.height}`} room={room} kind={kind} onKind={setKind} onMoving={setMoving} locked={making}>{KINDS.map(k => card(k.key))}</Cards>}
-      </View>
+      <CardDeck at={KINDS.findIndex(k => k.key === kind)} onAt={i => setKind(KINDS[i].key)} onMoving={setMoving} locked={making}>{KINDS.map(k => card(k.key))}</CardDeck>
 
-      <View style={s.actions}>
-        <Action icon={done === 'copy' ? 'checkmark' : 'doc.on.doc'} label={done === 'copy' ? 'Copied' : 'Copy'} disabled={!ready || making || kind === 'video'} onPress={() => act('copy')} />
-        <Action icon={done === 'save' ? 'checkmark' : 'square.and.arrow.down'} label={done === 'save' ? 'Saved' : 'Save'} disabled={!ready || making} onPress={() => act('save')} />
-        <Action icon="square.and.arrow.up" label="More" disabled={!ready || making} onPress={() => act('more')} />
-      </View>
+      <ShareActions file={async () => (kind === 'video' ? makeVideo() : picture?.file)} video={kind === 'video'} disabled={!ready || making} />
     </View>
   )
 }
@@ -197,88 +163,11 @@ function useMaker(todo: Scene | null, wait: boolean, keep: (of: Scene, m: Made) 
   }, [todo, drawing, wait])
 }
 
-const GAP = 14
-/** The four cards side by side. The middle one is the chosen kind: swiping changes it, and the switch scrolls here. */
-function Cards({ room, kind, onKind, onMoving, locked, children }: {
-  room: { width: number; height: number }; kind: Kind; onKind(k: Kind): void; onMoving(on: boolean): void; locked: boolean; children: ReactNode[]
-}) {
-  const flat = useReducedMotion()
-  const width = Math.round(Math.min(room.width * 0.78, room.height * 9 / 16)), step = width + GAP   // the pictures are 9 : 16
-  const at = KINDS.findIndex(k => k.key === kind)
-  const list = useAnimatedRef<Animated.ScrollView>()
-  const [start] = useState({ x: at * step, y: 0 })
-  const x = useSharedValue(start.x)
-  const shown = useRef(at)                     // the card this list last reported or was sent to
-  const goal = useRef<number | null>(null)     // sent there by the switch: the cards it passes are not chosen
-
-  const go = (i: number) => { list.current?.scrollTo({ x: i * step, animated: !flat }) }
-  useLayoutEffect(() => {   // before the next scroll report
-    if (at === shown.current) return
-    shown.current = goal.current = at
-    go(at)
-  }, [at, step])
-
-  const report = (near: number, still: boolean) => {
-    onMoving(!still)
-    if (goal.current != null) { if (still && near === goal.current) goal.current = null; return }
-    if (near === shown.current || !KINDS[near]) return
-    shown.current = near
-    onKind(KINDS[near].key)
-  }
-  useAnimatedReaction(() => {
-    const near = Math.round(x.value / step)
-    return { near, still: Math.abs(x.value / step - near) < 0.02 }
-  }, (now, was) => { if (was && (now.near !== was.near || now.still !== was.still)) runOnJS(report)(now.near, now.still) }, [step])
-  const held = useRef(false)                   // a finger is on the cards
-  const grab = () => { goal.current = null; held.current = true }
-  const letGo = () => { held.current = false }
-  // The list has stopped. Between two cards (a finger stopped it, VoiceOver pages by its own width) it goes on to the right one.
-  const stopped = (where: number) => {
-    if (held.current) return   // the end of a scroll that the finger took over
-    const near = goal.current ?? Math.max(0, Math.min(KINDS.length - 1, Math.round(where)))
-    if (Math.abs(where - near) >= 0.02) { go(near); return }
-    report(near, true)
-  }
-  const onScroll = useAnimatedScrollHandler({
-    onScroll: e => { x.value = e.contentOffset.x },
-    onBeginDrag: () => { runOnJS(grab)() },
-    onEndDrag: () => { runOnJS(letGo)() },
-    onMomentumEnd: e => { runOnJS(stopped)(e.contentOffset.x / step) },
-  }, [step])
-
-  return (
-    <Animated.ScrollView ref={list} style={{ overflow: 'visible' }} horizontal onScroll={onScroll} contentOffset={start} scrollEnabled={!locked}
-      snapToInterval={step} decelerationRate="fast" disableIntervalMomentum showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: GAP, paddingHorizontal: (room.width - width) / 2, alignItems: 'center' }}>
-      {children.map((c, i) => <Card key={KINDS[i].key} i={i} x={x} step={step} width={width} flat={flat} hidden={i !== at}>{c}</Card>)}
-    </Animated.ScrollView>
-  )
-}
-
-function Card({ i, x, step, width, flat, hidden, children }: { i: number; x: SharedValue<number>; step: number; width: number; flat: boolean; hidden: boolean; children: ReactNode }) {
-  const lean = useAnimatedStyle(() => {
-    if (flat) return {}
-    const t = tilt(i - x.value / step)
-    return { transform: [{ translateY: t.down }, { rotate: `${t.turn}deg` }, { scale: t.scale }] }
-  }, [i, step, flat])
-  return <Animated.View style={[{ width, aspectRatio: 9 / 16 }, lean]} accessibilityElementsHidden={hidden}>{children}</Animated.View>
-}
-
 const Bar = ({ onClose }: { onClose(): void }) => (
   <Stack.Toolbar placement="left">
     <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={onClose} />
   </Stack.Toolbar>
 )
-
-function Action({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress(): void }) {
-  const color = disabled ? palette.inkQuaternary : palette.ink
-  return (
-    <TouchableOpacity style={s.action} disabled={disabled} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}>
-      <View style={s.round}><Icon name={icon} size={20} weight="semibold" color={color} /></View>
-      <Text style={[font.caption, { color }]}>{label}</Text>
-    </TouchableOpacity>
-  )
-}
 
 const R = 22, AROUND = 2 * Math.PI * R
 function Ring({ done }: { done: number }) {
@@ -295,7 +184,6 @@ function Ring({ done }: { done: number }) {
 
 const s = StyleSheet.create({
   screen:  { ...shape.screen, paddingHorizontal: 16, paddingTop: 12, gap: 16 },
-  deck:    { flex: 1, marginHorizontal: -16 },   // the neighbours reach the edge of the screen
   card:    { flex: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center', gap: 8 },
   dark:    { backgroundColor: palette.inkSecondary },   // white text on it; not part of the picture
   image:   { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
@@ -304,7 +192,4 @@ const s = StyleSheet.create({
   over:    { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   play:    { width: 64, height: 64, borderRadius: 32, backgroundColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
   making:  { ...shape.card, alignItems: 'center', gap: 8, minWidth: 180 },
-  actions: { flexDirection: 'row', justifyContent: 'space-around' },
-  action:  { alignItems: 'center', gap: 6, minWidth: 72 },
-  round:   { width: 52, height: 52, borderRadius: 26, backgroundColor: palette.card, alignItems: 'center', justifyContent: 'center' },
 })

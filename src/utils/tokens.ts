@@ -69,6 +69,12 @@ export const paceColors = ['#6DB3EE', '#4596E0', '#2679CB', '#175AA6', '#0B3A7E'
 export const effortColors = ['#7CCB8B', '#63BF76', '#8CC63F', '#D9CB2E', '#F5B921', '#F79A1F', '#F47B20', '#EE5A24', '#DD3A22', '#B71C2E'] as const
 export const effortInk = (rpe: number): string => (rpe > 8 ? palette.onRunning : palette.ink)
 
+// RA-69 year recap cards. best = what a card is about; quiet = the other bars; idle = days without a run (their size says it too).
+export const recapLooks = {
+  bold:  { fill: palette.runningDeep, ink: palette.card, soft: palette.runningPale, best: '#FFD25E', quiet: palette.runningSoft, idle: '#D9735B' },
+  light: { fill: palette.card, ink: palette.ink, soft: palette.inkSecondary, best: palette.runningStrong, quiet: palette.runningSoft, idle: palette.inkQuaternary },
+} as const
+
 // oklch(0.66 0.17 hue) → hex. React Native can't read oklch().
 export function runTypeColor(hue: number): string {
   const a = 0.17 * Math.cos(hue * Math.PI / 180), b = 0.17 * Math.sin(hue * Math.PI / 180)

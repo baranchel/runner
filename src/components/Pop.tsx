@@ -31,11 +31,11 @@ const COLORS = [palette.running, palette.runningSoft, palette.gold, palette.runn
 const PIECES = confetti(22)
 
 /** For a new 1st place. Lies over the badge, takes no touches; each piece ends invisible, as its style is. */
-export function Confetti({ delay }: { delay: number }) {
+export function Confetti({ delay, colors = COLORS }: { delay: number; colors?: readonly string[] }) {
   return (
     <View style={[StyleSheet.absoluteFill, s.middle]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {PIECES.map((p, i) => (
-        <Animated.View key={i} style={[s.piece, { backgroundColor: COLORS[p.color % COLORS.length] }]} entering={new Keyframe({
+        <Animated.View key={i} style={[s.piece, { backgroundColor: colors[p.color % colors.length] }]} entering={new Keyframe({
           0:   { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }] },
           15:  { opacity: 1, transform: [{ translateX: p.x * 0.4 }, { translateY: p.y * 0.4 }, { rotate: `${p.turn * 0.3}deg` }] },
           100: { opacity: 0, transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.turn}deg` }], easing: out },
