@@ -34,10 +34,11 @@ export function Group({ title, note, inset = 16, children }: { title?: string; n
 }
 
 /** One row, 44 pt or more. tile = the white symbol on a coloured square, as in iOS Settings. */
-export function Row({ label, tile, left, value, right, danger, chevron, selected, onPress }: {
+export function Row({ label, tile, left, value, right, danger, chevron, selected, expanded, onPress }: {
   label: string; tile?: { name: IconName; color: string }; left?: ReactNode; value?: string; right?: ReactNode
   danger?: boolean; chevron?: boolean; onPress?: () => void
   selected?: boolean   // set on rows with a Check, so VoiceOver says it
+  expanded?: boolean   // the same for rows that open
 }) {
   const body = (
     <>
@@ -50,7 +51,7 @@ export function Row({ label, tile, left, value, right, danger, chevron, selected
     </>
   )
   return onPress
-    ? <TouchableOpacity style={s.row} activeOpacity={0.6} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}>{body}</TouchableOpacity>
+    ? <TouchableOpacity style={s.row} activeOpacity={0.6} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected, expanded }}>{body}</TouchableOpacity>
     : <View style={s.row}>{body}</View>
 }
 
