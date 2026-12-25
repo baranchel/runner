@@ -9,7 +9,7 @@ import type { Run } from '../types'
 import { isoDate } from '../utils/profile'
 import type { WeekStart } from '../utils/units'
 import { achievements, type Achievements } from './badges'
-import { momentOf, newsOf, sameSeen, seenNow, targetNews, type Moment, type Seen, type TargetNews } from './news'
+import { momentOf, newsOf, sameSeen, seenNow, targetNews, type Moment, type NewsItem, type Seen, type TargetNews } from './news'
 
 let cache: { runs: Run[]; ws: WeekStart; today: string; out: Achievements } | null = null
 function compute(runs: Run[], ws: WeekStart): Achievements {
@@ -21,6 +21,12 @@ function compute(runs: Run[], ws: WeekStart): Achievements {
 export function useAchievements(): Achievements {
   const runs = useRunStore(s => s.runs)
   return compute(runs, useUnits().weekStart)
+}
+
+/** RA-59: every new badge and 1st place not celebrated yet, for the message about a run. Read it before check(). */
+export function newsNow(): NewsItem[] {
+  const seen = useProfileStore.getState().profile?.badges_seen
+  return seen ? newsOf(compute(useRunStore.getState().runs, unitsNow().weekStart), seen) : []   // never looked: everything would be "new"
 }
 
 type News = {
