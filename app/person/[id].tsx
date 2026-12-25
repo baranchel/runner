@@ -2,11 +2,12 @@
 // A trainee has their own page (app/trainee/[tid].tsx). Memory only, like the feed.
 import { useCallback, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
+import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
+import Animated from 'react-native-reanimated'
 import { FEED_PAGE, friendFeed } from '../../src/api/friends'
 import { FeedDay, FeedGap, feedStyles } from '../../src/components/FriendsFeed'
 import { FriendRunCard } from '../../src/components/FriendRunCard'
-import { PersonTop, RemoveButton } from '../../src/components/Person'
+import { PersonTop, RemoveButton, usePersonScroll } from '../../src/components/Person'
 import { Chevron, Group, Row, Section } from '../../src/components/ui'
 import { askRemoveCoach, askRemoveFriend, reloadPeople } from '../../src/friends/endLinks'
 import { byDay, feedKey, linkMode, mergeFeed, sharedSummary, withKudos, type FeedItem } from '../../src/friends/friends'
@@ -14,6 +15,7 @@ import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { font, palette, shape } from '../../src/utils/tokens'
 
+const PersonList = Animated.createAnimatedComponent(SectionList<FeedItem, { title: string; data: FeedItem[] }>)
 const LATEST = 3  // runs shown until "Show all runs", so Remove stays in reach
 
 export default function PersonPage() {
@@ -30,6 +32,7 @@ export default function PersonPage() {
   const { runs, failed, load, more, kudos } = useRunsOf(id)
   const [refreshing, setRefreshing] = useState(false)
   const [all, setAll] = useState(false)
+  const { onScroll, scrolled, under } = usePersonScroll()
   const listFailed = useCoachStore(s => s.failed) || homeFailed
 
   useFocusEffect(useCallback(() => { reloadPeople(); load() }, [id]))
@@ -46,7 +49,7 @@ export default function PersonPage() {
   const showRuns = !!friend && !isTrainee
   const header = (
     <View style={s.head}>
-      <PersonTop name={name} username={username} role={[isCoach && 'Your coach', friend && 'Your friend'].filter(Boolean).join(' · ')} />
+      <PersonTop name={name} username={username} role={[isCoach && 'Your coach', friend && 'Your friend'].filter(Boolean).join(' · ')} scrolled={scrolled} />
       {listFailed && <Text style={font.caption}>Couldn't load everything. Check your connection and pull down to try again.</Text>}
       {(isCoach || friend) && <Group title={`What ${first} sees`}>
         {isCoach
@@ -65,7 +68,10 @@ export default function PersonPage() {
   )
 
   return (
-    <SectionList
+    <>
+    <Stack.Screen options={{ title: under ? name : '' }} />
+    <PersonList
+      onScroll={onScroll}
       sections={showRuns ? byDay(all ? runs ?? [] : (runs ?? []).slice(0, LATEST), new Date()) : []}
       keyExtractor={feedKey}
       style={shape.screen}
@@ -92,6 +98,7 @@ export default function PersonPage() {
         </View>
       }
     />
+    </>
   )
 }
 

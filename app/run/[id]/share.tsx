@@ -1,8 +1,9 @@
 // Share one of the user's own runs (RA-62): Map, Sticker, Numbers or Video, then Copy, Save or the iPhone's share menu.
 // Spec 2026-12-19-share-run. What they look like is src/share/scene.ts; the preview is the very file that is sent.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Alert, Image, Linking, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Circle, Svg } from 'react-native-svg'
 import { Icon, type IconName } from '../../../src/components/Icon'
@@ -11,11 +12,12 @@ import { fineRoute } from '../../../src/routes/readRoutes'
 import type { Timed } from '../../../src/routes/timed'
 import { toTrack } from '../../../src/routes/track'
 import { useRoute } from '../../../src/routes/useRoute'
-import { mapScene, NO_TYPE, numbersOf, stickerScene, videoOf } from '../../../src/share/scene'
+import { mapScene, NO_TYPE, numbersOf, stickerScene, videoOf, type Scene } from '../../../src/share/scene'
 import { cancelVideo, clearShare, copyPicture, saveToPhotos, sharePicture, shareVideo } from '../../../src/share/share'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useTypeMap } from '../../../src/store/useRunTypeStore'
+import { nextToMake, tilt } from '../../../src/utils/motion'
 import { buttons, font, palette, runTypeColor, shape } from '../../../src/utils/tokens'
 import { splitsIn } from '../../../src/utils/units'
 
@@ -38,6 +40,7 @@ export default function ShareRun() {
   const color = type ? runTypeColor(type.hue) : NO_TYPE
   const saved = useRoute(id)
   const [kind, setKind] = useState<Kind>(saved ? 'map' : 'numbers')
+  const [room, setRoom] = useState<{ width: number; height: number } | null>(null)   // what is left for the cards
 
   const gone = useRef(false)
   useEffect(() => {
@@ -64,22 +67,23 @@ export default function ShareRun() {
     return { map: route && mapScene(run, route, color, dist), sticker: route && stickerScene(run, route, dist), numbers: stickerScene(run, null, dist) }
   }, [run, reading, line, color, dist])
 
-  // The picture on screen; Video shows the Map picture. Kept per scene, so a changed run is drawn again.
-  const scene = scenes?.[kind === 'video' ? 'map' : kind] ?? null
+  const [progress, setProgress] = useState<number | null>(null)     // null = no video is being made
+  const making = progress != null
+
+  // Video shows the Map picture. Kept per scene, so a changed run is drawn again.
+  const sceneOf = (k: Kind) => scenes?.[k === 'video' ? 'map' : k] ?? null
+  const scene = sceneOf(kind)
   const [made, setMade] = useState<ReadonlyMap<object, Made>>(new Map())
   const picture = scene ? made.get(scene) : undefined
-  const missing = !!scene && !picture
-  useEffect(() => {
-    if (!scene || !missing) return
-    let on = true
-    const keep = (m: Made) => { if (on) setMade(old => new Map(old).set(scene, m)) }
-    sharePicture(scene).then(file => keep(file ? { file } : { problem: NO_MAP }), () => keep({ problem: "The picture couldn't be made. Try again." }))
-    return () => { on = false }
-  }, [scene, missing])
+  // The chosen card, then its neighbours, so that a swipe finds them ready. One map and one other picture at a time:
+  // Apple's map can take long, and Sticker and Numbers don't need it.
+  const next = (maps: boolean) => nextToMake<Scene>(KINDS.findIndex(k => k.key === kind), KINDS.map(k => { const c = sceneOf(k.key); return c && !!c.map === maps ? c : null }), made)
+  const keep = (of: Scene, m: Made) => { if (!gone.current) setMade(old => new Map(old).set(of, m)) }
+  useMaker(next(true), making, keep)
+  useMaker(next(false), making, keep)
   const again = () => setMade(old => { const next = new Map(old); if (scene) next.delete(scene); return next })
 
   const video = useRef<{ of: object; file: string } | null>(null)   // made once while the page is open
-  const [progress, setProgress] = useState<number | null>(null)     // null = no video is being made
   const cancelled = useRef(false)
   async function makeVideo(): Promise<string | null> {
     if (!run || !line || !track || !scene) return null
@@ -107,9 +111,10 @@ export default function ShareRun() {
     const t = setTimeout(() => setDone(null), DONE_MS)
     return () => clearTimeout(t)
   }, [done])
+  const [moving, setMoving] = useState(false)   // the buttons act on the middle card, so not while it changes
   const busy = useRef(false)
   async function act(what: Act) {
-    if (busy.current) return
+    if (busy.current || moving) return
     busy.current = true
     try {
       const file = kind === 'video' ? await makeVideo() : picture?.file
@@ -130,29 +135,28 @@ export default function ShareRun() {
 
   if (!run) return <View style={s.screen}><Bar onClose={() => router.back()} /><Text style={s.reason}>Run not found</Text></View>
 
-  const reason = kind === 'numbers' || reading ? null
+  const reasonOf = (k: Kind) => (k === 'numbers' || reading ? null
     : !line ? 'This run has no route.'
-    : kind === 'video' && !track ? 'This route has no times, so there is no replay.' : null
-  const ready = !reason && !!picture?.file && (kind !== 'video' || !!track), making = progress != null
-  const seeThrough = kind === 'sticker' || kind === 'numbers'
-  return (
-    <View style={[s.screen, { paddingBottom: bottom + 16 }]}>
-      <Bar onClose={() => router.back()} />
-      <Segmented options={KINDS} value={kind} onChange={setKind} enabled={!making} />
+    : k === 'video' && !track ? 'This route has no times, so there is no replay.' : null)
+  const ready = !reasonOf(kind) && !!picture?.file && !moving
 
-      <View style={[s.preview, seeThrough && !reason && s.dark]}>
+  const card = (k: Kind) => {
+    const reason = reasonOf(k), own = sceneOf(k), its = own ? made.get(own) : undefined
+    const seeThrough = k === 'sticker' || k === 'numbers'
+    return (
+      <View style={[s.card, seeThrough && !reason && s.dark]}>
         {reason ? <Text style={s.reason}>{reason}</Text>
-          : picture?.problem ? (
+          : its?.problem ? (
             <>
-              <Text style={[s.reason, seeThrough && s.onDark]}>{picture.problem}</Text>
+              <Text style={[s.reason, seeThrough && s.onDark]}>{its.problem}</Text>
               <TouchableOpacity style={buttons.link} onPress={again}><Text style={[buttons.linkText, seeThrough && s.onDark]}>Try again</Text></TouchableOpacity>
             </>
-          ) : picture?.file ? (
-            <Image source={{ uri: picture.file }} style={s.image} resizeMode="contain" accessible
-              accessibilityLabel={`${KINDS.find(k => k.key === kind)!.label}: ${numbersOf(run, dist).join(', ')}`} />
+          ) : its?.file ? (
+            <Image source={{ uri: its.file }} style={s.image} resizeMode="contain" accessible
+              accessibilityLabel={`${KINDS.find(x => x.key === k)!.label}: ${numbersOf(run, dist).join(', ')}`} />
           ) : <ActivityIndicator color={seeThrough ? palette.card : undefined} />}
-        {kind === 'video' && ready && !making && <View style={s.over} pointerEvents="none"><View style={s.play}><Icon name="play.fill" size={26} color={palette.card} /></View></View>}
-        {making && (
+        {k === 'video' && !reason && !!its?.file && !making && <View style={s.over} pointerEvents="none"><View style={s.play}><Icon name="play.fill" size={26} color={palette.card} /></View></View>}
+        {k === 'video' && making && (
           <View style={s.over}>
             <View style={s.making}>
               <Ring done={progress} />
@@ -162,6 +166,16 @@ export default function ShareRun() {
           </View>
         )}
       </View>
+    )
+  }
+  return (
+    <View style={[s.screen, { paddingBottom: bottom + 16 }]}>
+      <Bar onClose={() => router.back()} />
+      <Segmented options={KINDS} value={kind} onChange={setKind} enabled={!making} />
+
+      <View style={s.deck} onLayout={e => { const { width, height } = e.nativeEvent.layout; setRoom({ width, height }) }}>
+        {room && <Cards key={`${room.width}×${room.height}`} room={room} kind={kind} onKind={setKind} onMoving={setMoving} locked={making}>{KINDS.map(k => card(k.key))}</Cards>}
+      </View>
 
       <View style={s.actions}>
         <Action icon={done === 'copy' ? 'checkmark' : 'doc.on.doc'} label={done === 'copy' ? 'Copied' : 'Copy'} disabled={!ready || making || kind === 'video'} onPress={() => act('copy')} />
@@ -170,6 +184,84 @@ export default function ShareRun() {
       </View>
     </View>
   )
+}
+
+/** Makes the picture of `todo`, one at a time. `wait` = not now. */
+function useMaker(todo: Scene | null, wait: boolean, keep: (of: Scene, m: Made) => void) {
+  const [drawing, setDrawing] = useState(false)
+  useEffect(() => {
+    if (!todo || drawing || wait) return
+    const end = (m: Made) => { keep(todo, m); setDrawing(false) }
+    setDrawing(true)
+    sharePicture(todo).then(file => end(file ? { file } : { problem: NO_MAP }), () => end({ problem: "The picture couldn't be made. Try again." }))
+  }, [todo, drawing, wait])
+}
+
+const GAP = 14
+/** The four cards side by side. The middle one is the chosen kind: swiping changes it, and the switch scrolls here. */
+function Cards({ room, kind, onKind, onMoving, locked, children }: {
+  room: { width: number; height: number }; kind: Kind; onKind(k: Kind): void; onMoving(on: boolean): void; locked: boolean; children: ReactNode[]
+}) {
+  const flat = useReducedMotion()
+  const width = Math.round(Math.min(room.width * 0.78, room.height * 9 / 16)), step = width + GAP   // the pictures are 9 : 16
+  const at = KINDS.findIndex(k => k.key === kind)
+  const list = useAnimatedRef<Animated.ScrollView>()
+  const [start] = useState({ x: at * step, y: 0 })
+  const x = useSharedValue(start.x)
+  const shown = useRef(at)                     // the card this list last reported or was sent to
+  const goal = useRef<number | null>(null)     // sent there by the switch: the cards it passes are not chosen
+
+  const go = (i: number) => { list.current?.scrollTo({ x: i * step, animated: !flat }) }
+  useLayoutEffect(() => {   // before the next scroll report
+    if (at === shown.current) return
+    shown.current = goal.current = at
+    go(at)
+  }, [at, step])
+
+  const report = (near: number, still: boolean) => {
+    onMoving(!still)
+    if (goal.current != null) { if (still && near === goal.current) goal.current = null; return }
+    if (near === shown.current || !KINDS[near]) return
+    shown.current = near
+    onKind(KINDS[near].key)
+  }
+  useAnimatedReaction(() => {
+    const near = Math.round(x.value / step)
+    return { near, still: Math.abs(x.value / step - near) < 0.02 }
+  }, (now, was) => { if (was && (now.near !== was.near || now.still !== was.still)) runOnJS(report)(now.near, now.still) }, [step])
+  const held = useRef(false)                   // a finger is on the cards
+  const grab = () => { goal.current = null; held.current = true }
+  const letGo = () => { held.current = false }
+  // The list has stopped. Between two cards (a finger stopped it, VoiceOver pages by its own width) it goes on to the right one.
+  const stopped = (where: number) => {
+    if (held.current) return   // the end of a scroll that the finger took over
+    const near = goal.current ?? Math.max(0, Math.min(KINDS.length - 1, Math.round(where)))
+    if (Math.abs(where - near) >= 0.02) { go(near); return }
+    report(near, true)
+  }
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: e => { x.value = e.contentOffset.x },
+    onBeginDrag: () => { runOnJS(grab)() },
+    onEndDrag: () => { runOnJS(letGo)() },
+    onMomentumEnd: e => { runOnJS(stopped)(e.contentOffset.x / step) },
+  }, [step])
+
+  return (
+    <Animated.ScrollView ref={list} style={{ overflow: 'visible' }} horizontal onScroll={onScroll} contentOffset={start} scrollEnabled={!locked}
+      snapToInterval={step} decelerationRate="fast" disableIntervalMomentum showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: GAP, paddingHorizontal: (room.width - width) / 2, alignItems: 'center' }}>
+      {children.map((c, i) => <Card key={KINDS[i].key} i={i} x={x} step={step} width={width} flat={flat} hidden={i !== at}>{c}</Card>)}
+    </Animated.ScrollView>
+  )
+}
+
+function Card({ i, x, step, width, flat, hidden, children }: { i: number; x: SharedValue<number>; step: number; width: number; flat: boolean; hidden: boolean; children: ReactNode }) {
+  const lean = useAnimatedStyle(() => {
+    if (flat) return {}
+    const t = tilt(i - x.value / step)
+    return { transform: [{ translateY: t.down }, { rotate: `${t.turn}deg` }, { scale: t.scale }] }
+  }, [i, step, flat])
+  return <Animated.View style={[{ width, aspectRatio: 9 / 16 }, lean]} accessibilityElementsHidden={hidden}>{children}</Animated.View>
 }
 
 const Bar = ({ onClose }: { onClose(): void }) => (
@@ -203,7 +295,8 @@ function Ring({ done }: { done: number }) {
 
 const s = StyleSheet.create({
   screen:  { ...shape.screen, paddingHorizontal: 16, paddingTop: 12, gap: 16 },
-  preview: { flex: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  deck:    { flex: 1, marginHorizontal: -16 },   // the neighbours reach the edge of the screen
+  card:    { flex: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center', gap: 8 },
   dark:    { backgroundColor: palette.inkSecondary },   // white text on it; not part of the picture
   image:   { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   reason:  { ...font.support, textAlign: 'center', paddingHorizontal: 24 },

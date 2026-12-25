@@ -16,7 +16,7 @@ import { useFriendsStore } from '../../../src/store/useFriendsStore'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { labelRows } from '../../../src/subtypes/subtypes'
 import { fmtDateFull, fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
-import { font, palette, runTypeColor, shape, zoneColor } from '../../../src/utils/tokens'
+import { font, listDigits, palette, runTypeColor, shape, zoneColor } from '../../../src/utils/tokens'
 import { ZONE_NAMES, zonePcts } from '../../../src/utils/zones'
 
 export default function FriendRunScreen() {
@@ -91,7 +91,7 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
             <View style={[s.typeDot, { backgroundColor: typeColor }]} />
             <Text style={s.type}>{run.typeName ?? 'Unclassified'}</Text>
           </View>
-          {sub && <Text style={s.type}>{sub}</Text>}
+          {sub && <Text style={[s.type, listDigits]}>{sub}</Text>}
         </View>
       )}
       {route && (

@@ -4,7 +4,7 @@ import type { Run, Segment } from '../types'
 import type { DistUnit } from '../utils/units'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
 import { shownStep, stepLines } from '../utils/step'
-import { font, palette, runColors, runText } from '../utils/tokens'
+import { font, listDigits, palette, runColors, runText } from '../utils/tokens'
 import { Cell, tableStyles as st } from './SplitsTable'
 
 // The dot carries the colour; the name is ink (a run type's colour is not readable as text).
@@ -22,7 +22,7 @@ export function StepLabel({ seg, unit, small }: { seg: Segment; unit: DistUnit; 
   return (
     <View style={{ flexShrink: 1 }}>
       <Text style={small ? sg.small : st.val} numberOfLines={1}>{name || (SEGMENT_DISPLAY[seg.type]?.label ?? seg.type)}</Text>
-      {amount && <Text style={font.caption} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{amount}</Text>}
+      {amount && <Text style={[font.caption, listDigits]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{amount}</Text>}
     </View>
   )
 }

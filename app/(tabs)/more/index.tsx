@@ -1,14 +1,16 @@
-// More tab (replaces "You"): profile card + grouped settings rows.
+// More tab: the user's big initials and name on top, then grouped settings rows.
 import { useCallback, useState } from 'react'
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { Alert, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Stack, useFocusEffect, useRouter } from 'expo-router'
+import Animated from 'react-native-reanimated'
 import { expo } from '../../../app.json'
 import { signOut, deleteAccount } from '../../../src/api/auth'
 import { clearAll, pendingCount } from '../../../src/db/queries'
 import { syncNow } from '../../../src/db/sync'
 import { needsHealthPrompt } from '../../../src/healthkit/permissions'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
-import { Chevron, Group, Row } from '../../../src/components/ui'
+import { PersonTop, usePersonScroll } from '../../../src/components/Person'
+import { Group, Row } from '../../../src/components/ui'
 import { buttons, font, groupColors, palette, shape } from '../../../src/utils/tokens'
 
 const { version } = expo
@@ -18,7 +20,8 @@ export default function More() {
   const profile = useProfileStore(s => s.profile)
   const units = useUnits()
   const name = [profile?.first_name, profile?.last_name].map(n => n?.trim()).filter(Boolean).join(' ')
-  const initials = [profile?.first_name, profile?.last_name].map(n => n?.trim()[0] ?? '').join('').toUpperCase()
+  const { onScroll, scrolled, under } = usePersonScroll()
+  const openInfo = () => router.push({ pathname: '/personal-info', params: { mode: 'edit' } })
 
   const [error,      setError]      = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -68,17 +71,17 @@ export default function More() {
     'New runs are imported when you open the app or pull down on Runs.')
 
   return (
-    // the large title "More" comes from the tab's stack (_layout.tsx)
-    <ScrollView contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
-      <TouchableOpacity style={s.profile} activeOpacity={0.85}
-        onPress={() => router.push({ pathname: '/personal-info', params: { mode: 'edit' } })}>
-        <View style={s.avatar}><Text style={s.avatarText}>{initials || '?'}</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={font.section} numberOfLines={1}>{name || 'Your profile'}</Text>
-          <Text style={font.support} numberOfLines={1}>{profile?.username ? `@${profile.username} · ` : ''}Personal info</Text>
-        </View>
-        <Chevron />
+    <>
+    <Stack.Screen options={{ title: under ? name || 'Your profile' : '' }} />
+    <Animated.ScrollView onScroll={onScroll} contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
+      <TouchableOpacity activeOpacity={0.85} onPress={openInfo} accessibilityRole="button"
+        accessibilityLabel={[name || 'Your profile', profile?.username && `@${profile.username}`].filter(Boolean).join(', ')} accessibilityHint="Opens Personal info">
+        <PersonTop name={name} username={profile?.username ?? undefined} scrolled={scrolled} />
       </TouchableOpacity>
+
+      <Group>
+        <Row label="Personal info" tile={{ name: 'person.fill', color: palette.inkSecondary }} chevron onPress={openInfo} />
+      </Group>
 
       <Group title="Training">
         <Row label="Heart-rate zones" tile={{ name: 'heart.text.square.fill', color: groupColors.heart }} chevron
@@ -128,7 +131,8 @@ export default function More() {
         <Text style={[font.support, { fontWeight: '600', color: palette.ink }]}>Soleprint</Text>
         <Text style={font.caption}>Version {version}</Text>
       </View>
-    </ScrollView>
+    </Animated.ScrollView>
+    </>
   )
 }
 
@@ -136,9 +140,6 @@ const s = StyleSheet.create({
   safe:     shape.screen,
   content:  { ...shape.content, paddingTop: 12, gap: 20 },
 
-  profile:        { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar:         { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center' },
-  avatarText:     { ...font.bodyStrong, fontSize: 20 },
   logo:           { width: 29, height: 29, borderRadius: 7 },
 
   about:         { alignItems: 'center', gap: 4, marginTop: 12 },

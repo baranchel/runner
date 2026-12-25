@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless runner preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F2F2F7;color:#1C1C1E;font:17px/1.4 -apple-system,"SF Pro Text","Segoe UI",sans-serif;padding:24px 16px 40px}
+main{max-width:420px;margin:auto;display:grid;gap:12px}h1{font-size:28px;margin:0 0 4px}h2{font-size:17px;margin:0}
+p{margin:0;font-size:15px;color:#5f5f66}.card{background:#fff;border-radius:14px;padding:16px;display:grid;gap:8px}
+svg{display:block;justify-self:center}.t{justify-self:center}
+label{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}input{width:20px;height:20px;accent-color:#C8361A}
+</style></head><body><main>
+<div><h1>When we don't know</h1><p>The track never ends, so nothing looks almost done. The figures are stand-ins.</p></div>
+<section class="card"><h2>A. From behind</h2><svg id="a" width="240" height="150" viewBox="0 0 240 150"></svg><p class="t">Loading runs</p></section>
+<section class="card"><h2>B. From above</h2><svg id="b" width="240" height="150" viewBox="0 0 240 150"></svg><p class="t">Loading runs</p></section>
+<label><input type="checkbox" id="still"> Reduce Motion: the picture stands still</label>
+</main><script>
+const NS='http://www.w3.org/2000/svg',RUN='#E2401F',INK='#1C1C1E',LINE='#fff'
+const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e}
+const set=(e,a)=>{for(const k in a)e.setAttribute(k,a[k])}
+const pen=(p,w,c)=>el('path',{fill:'none',stroke:c,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'},p)
+// A: straight track to the horizon
+const a=document.getElementById('a'),HZ=26,VX=120,low=150
+a.innerHTML=`<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="k"><path d="M112 ${HZ}H128L236 ${low}H4Z"/></clipPath></defs>`
+const ag=el('g',{'clip-path':'url(#k)'},a);el('rect',{width:240,height:150,fill:RUN},ag)
+const bars=[...Array(9)].map(()=>el('path',{fill:'#C8361A',opacity:.45},ag))
+for(const x of[4,81.3,158.7,236])el('path',{d:`M ${VX+(x-VX)*.069} ${HZ} L ${x} ${low}`,stroke:LINE,'stroke-width':2.5},ag)
+el('rect',{y:HZ-1,width:240,height:34,fill:'url(#f)'},a)
+const shA=el('ellipse',{cx:120,cy:135,rx:17,ry:4,fill:INK,opacity:.25},a),A=el('g',{},a)
+const aL=[pen(A,8,INK),pen(A,8,INK)],aSole=[0,1].map(()=>el('ellipse',{rx:4.2,ry:5,fill:'#fff',stroke:INK,'stroke-width':2},A)),aArm=[pen(A,6,INK),pen(A,6,INK)]
+el('path',{d:'M108 71 Q120 66 132 71 L128 97 Q120 100 112 97 Z',fill:INK,stroke:INK,'stroke-width':4,'stroke-linejoin':'round'},A);el('circle',{cx:120,cy:55,r:8.5,fill:INK},A)
+function back(s,go){
+  bars.forEach((b,i)=>{const z=1+(8-((go*1.6+i*8/9)%8)),y=q=>HZ+(low-HZ)/q,y1=y(z),y2=y(z+.14);b.setAttribute('d',`M0 ${y1}H240V${y2}H0Z`)})
+  A.setAttribute('transform',`translate(0 ${-Math.abs(Math.sin(s))*4})`);shA.setAttribute('rx',17-Math.abs(Math.sin(s))*3)
+  ;[-1,1].forEach((d,i)=>{const lift=Math.max(0,Math.sin(s)*d),x=120+d*6,ky=114-lift*3,fy=134-lift*17
+    aL[i].setAttribute('d',`M ${x} 97 L ${x+d*1.2} ${ky} L ${x-d*1.5*lift} ${fy}`)
+    set(aSole[i],{cx:x-d*1.5*lift,cy:fy+1,opacity:lift>.35?1:0})
+    const up=(1-Math.sin(s)*d)/2;aArm[i].setAttribute('d',`M ${120+d*13} 73 L ${120+d*19} ${88-up*3} L ${120+d*(17-up*3)} ${97-up*20}`)})
+}
+// B: from above, the lanes run down the picture
+const b=document.getElementById('b');b.innerHTML='<defs><clipPath id="r"><rect width="240" height="150" rx="14"/></clipPath></defs>'
+const bg=el('g',{'clip-path':'url(#r)'},b);el('rect',{width:240,height:150,fill:RUN},bg)
+const rows=[...Array(6)].map(()=>el('rect',{width:240,height:3,fill:'#C8361A',opacity:.45},bg))
+for(const x of[24,88,152,216])el('path',{d:`M${x} 0V150`,stroke:LINE,'stroke-width':2.5},bg)
+el('ellipse',{cx:125,cy:80,rx:22,ry:13,fill:INK,opacity:.2},bg)
+const B=el('g',{},bg),bF=[pen(B,8,INK),pen(B,8,INK)],bA=[pen(B,6.5,INK),pen(B,6.5,INK)],sho=el('ellipse',{cx:120,cy:75,rx:19,ry:8.5,fill:INK},B)
+el('circle',{cx:120,cy:73,r:9.5,fill:INK,stroke:RUN,'stroke-width':2.5},B)
+function above(s,go){
+  rows.forEach((r,i)=>r.setAttribute('y',(go*62+i*30)%180-15))
+  const w=Math.sin(s);sho.setAttribute('transform',`rotate(${w*13} 120 75)`)
+  ;[-1,1].forEach((d,i)=>{const f=w*d;bF[i].setAttribute('d',`M ${120+d*7} ${76-f*6} L ${120+d*7} ${75-f*24}`)
+    const y=75+w*d*4;bA[i].setAttribute('d',`M ${120+d*18} ${y} L ${120+d*23} ${y+f*7+2} L ${120+d*(19+Math.min(0,f)*5)} ${y+f*20-2}`)})
+}
+const still=document.getElementById('still');still.checked=matchMedia('(prefers-reduced-motion: reduce)').matches
+const test=new URLSearchParams(location.search).get('t');let e=0,last=performance.now()
+function frame(n){if(test!=null)e=+test;else if(!still.checked)e+=Math.min(.05,(n-last)/1000);last=n;const s=still.checked?1.2:e*9;back(s,e*1.5);above(s,e*1.7);if(test==null)requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></body></html>
