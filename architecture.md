@@ -446,7 +446,7 @@ Spec `docs/superpowers/specs/2026-12-25-run-screen-design.md`, migration `supaba
 ## Year recap (RA-69)
 
 Spec `docs/superpowers/specs/2026-12-25-year-recap-design.md`. Computed from `loadRuns()`, nothing stored except `sync_state` `recap_closed:<year>` (Home card closed; per phone, a logout wipes it). JS only, needs build 1.5.0 to share.
-- **Facts:** `yearFacts()` in `src/recap/recap.ts`. A year needs 5 runs; the current one opens on Dec 26; Home offers it until Jan 14 (`homeYear()`), Runs → Progress always (`recapYears()`). Best times come from `timeFor()`, as for the badges. A card with nothing to say isn't made.
+- **Facts:** `yearFacts()` in `src/recap/recap.ts`. A year needs 5 runs. Runs → Progress lists every year, the current one "so far" (`recapYears()`); Home offers it from Dec 26 to Jan 14 (`homeYear()`). Best times come from `timeFor()`, as for the badges. A card with nothing to say isn't made.
 - **Cards:** `cardsOf()` in `src/recap/cards.ts` returns cards with `at(t)`: the scene (same type as Share run) `t` ms after the start. `RecapCard` draws `at(t)` while it plays; the shared picture is `at(Infinity)` drawn by `RunShare.swift`. One source, so they can't differ. The picture allows only plain lines and centred texts: `opacity` and `scale` exist only while a card moves (the self-check makes sure).
 - **Dots are very short lines** with round ends: the native `dot()` puts white under every dot, which would leave a light edge on red.
 - The still dots of the year card have their own SVG layer, so a frame draws only what moves.

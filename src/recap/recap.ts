@@ -24,17 +24,15 @@ export interface YearFacts {
 const yearOf = (iso: string) => Number(iso.slice(0, 4))
 const kmOf = (runs: readonly Run[]) => runs.reduce((a, r) => a + r.distanceKm, 0)
 const startOf = (r: Run) => r.startedAt ?? r.date
-/** The current year has a recap from Dec 26. */
-const open = (year: number, today: string) => year < yearOf(today) || today >= `${year}-12-26`
 
-/** Years with a recap, newest first. */
+/** Years with a recap, newest first; the current one too, so far. */
 export function recapYears(runs: readonly Run[], today: string): { year: number; runs: number; km: number }[] {
   const by = new Map<number, { year: number; runs: number; km: number }>()
   for (const r of runs) {
     const year = yearOf(r.date), y = by.get(year) ?? { year, runs: 0, km: 0 }
     by.set(year, { year, runs: y.runs + 1, km: y.km + r.distanceKm })
   }
-  return [...by.values()].filter(y => y.runs >= MIN_RUNS && y.year <= yearOf(today) && open(y.year, today)).sort((a, b) => b.year - a.year)
+  return [...by.values()].filter(y => y.runs >= MIN_RUNS && y.year <= yearOf(today)).sort((a, b) => b.year - a.year)
 }
 
 /** The year Home offers: from Dec 26 to Jan 14. */

@@ -14,16 +14,16 @@ const run = (date: string, distanceKm: number, more: Partial<Run> = {}): Run => 
 const type = (id: string, name: string, hue: number): RunType => ({ id, name, hue, defaultShoeId: null })
 const types = { l: type('l', 'Long', 220), i: type('i', 'Interval', 320) }
 
-// when: the current year opens on Dec 26, Home shows it until Jan 14
+// when: the current year is there from 5 runs on, Home offers it from Dec 26 to Jan 14
 const five = ['01-01', '02-01', '03-01', '04-01', '05-01'].map(d => run(`2026-${d}`, 5))
-assert.deepEqual(recapYears(five, '2026-12-25'), [])
-assert.deepEqual(recapYears(five, '2026-12-26'), [{ year: 2026, runs: 5, km: 25 }])
+assert.deepEqual(recapYears(five, '2025-12-31'), [], 'a date in the future is no year yet')
+assert.deepEqual(recapYears(five, '2026-05-01'), [{ year: 2026, runs: 5, km: 25 }])
 assert.deepEqual(recapYears(five, '2027-06-01'), [{ year: 2026, runs: 5, km: 25 }])
 assert.deepEqual(recapYears(five.slice(1), '2027-06-01'), [], 'four runs are too few')
 assert.deepEqual(recapYears([...five, ...five.map(r => ({ ...r, date: r.date.replace('2026', '2024') }))], '2027-01-01').map(y => y.year), [2026, 2024])
 assert.deepEqual(['2026-12-25', '2026-12-26', '2026-12-31', '2027-01-01', '2027-01-14', '2027-01-15'].map(homeYear), [null, 2026, 2026, 2026, 2026, null])
 assert.equal(yearFacts(five, types, 2025, '2026-12-28'), null)
-assert.equal(yearFacts(five, types, 2026, '2026-12-01'), null)
+assert.equal(yearFacts(five, types, 2026, '2026-05-01')!.running, true)
 
 // totals, ties, and the year before
 const f = yearFacts(five, types, 2026, '2026-12-28')!

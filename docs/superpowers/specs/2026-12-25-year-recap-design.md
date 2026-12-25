@@ -11,7 +11,7 @@ Five moving cards about a year of running, to swipe through and share as picture
 ## 1. Where and when
 
 - **Home:** a card "Your 2026" with one line ("116 runs, 777.5 km. Look back on your year."), the button "See your year" and a close button. From Dec 26 to Jan 14, below New run and shoe alerts. Closing it hides it for that year on this phone (`setMeta('recap_closed:2026')`); a logout brings it back.
-- **Runs → Progress:** a last section "Your years", a row per year, newest first. The current year appears from Dec 26.
+- **Runs → Progress:** a last section "Your years", a row per year, newest first. The current year is there all year, from 5 runs on (Bar, 2026-12-25).
 - A year needs at least 5 runs. Only runs the app shows count (`loadRuns()`: start date and edits applied).
 - Until Dec 31 the title says "My 2026 so far"; the numbers follow new runs.
 
@@ -86,7 +86,7 @@ Changed: `app/_layout.tsx`, Home, `ProgressView`, `share.tsx` (uses `CardDeck`; 
 
 ## 7. Check
 
-- `node src/recap/recap.check.ts`: totals, ties, a leap year, a year with one run a month, no earlier year, first bests, few typed runs, miles, the dates Dec 25 / 26 and Jan 14 / 15, and that every card's finished scene stays inside 360 × 640.
+- `node src/recap/recap.check.ts`: totals, ties, a leap year, a year with one run a month, no earlier year, first bests, few typed runs, miles, the Home dates Dec 25 / 26 and Jan 14 / 15, and that every card's finished scene stays inside 360 × 640.
 - `npx tsc --noEmit`, all self-checks, the iOS bundle.
 
 **On Bar's phone:**
