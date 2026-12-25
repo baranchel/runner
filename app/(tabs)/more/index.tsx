@@ -10,6 +10,8 @@ import { syncNow } from '../../../src/db/sync'
 import { stopWatching } from '../../../src/healthkit/background'
 import { needsHealthPrompt } from '../../../src/healthkit/permissions'
 import { clearMessages, forget, stay } from '../../../src/notify/native'
+import { coming, inWords, leftTo } from '../../../src/races/races'
+import { useMine } from '../../../src/store/useRaceStore'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
 import { PersonTop, usePersonScroll } from '../../../src/components/Person'
 import { Group, Row } from '../../../src/components/ui'
@@ -24,6 +26,8 @@ export default function More() {
   const name = [profile?.first_name, profile?.last_name].map(n => n?.trim()).filter(Boolean).join(' ')
   const { onScroll, scrolled, under } = usePersonScroll()
   const openInfo = () => router.push({ pathname: '/personal-info', params: { mode: 'edit' } })
+
+  const next = coming(useMine(), Date.now())[0], toGo = next && leftTo(next, Date.now())
 
   const [error,      setError]      = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -89,6 +93,7 @@ export default function More() {
       </Group>
 
       <Group title="Training">
+        <Row label="Calendar" tile={{ name: 'calendar', color: palette.running }} value={next && toGo ? `${next.code} in ${inWords(toGo)}` : undefined} chevron onPress={() => router.push('/calendar')} />
         <Row label="Heart-rate zones" tile={{ name: 'heart.text.square.fill', color: groupColors.heart }} chevron
           onPress={() => router.push({ pathname: '/hr-zones', params: { mode: 'edit' } })} />
         <Row label="Run types" tile={{ name: 'paintpalette.fill', color: palette.running }} chevron onPress={() => router.push('/run-types')} />

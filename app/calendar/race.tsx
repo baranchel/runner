@@ -1,0 +1,135 @@
+// RA-67: add a race by hand, or change one of mine. For a race from the list only status, distance and target time are the user's.
+import { useState, type ReactNode } from 'react'
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import DateTimePicker from '@react-native-community/datetimepicker'
+import { Icon } from '../../src/components/Icon'
+import { Segmented } from '../../src/components/Segmented'
+import { distName, parseSite, parseTarget, type Status } from '../../src/races/races'
+import { useUnits } from '../../src/store/useProfileStore'
+import { useMine, useRaceStore } from '../../src/store/useRaceStore'
+import { fmtMMSS } from '../../src/utils/format'
+import { isoDate } from '../../src/utils/profile'
+import { font, palette, shape } from '../../src/utils/tokens'
+import { distIn, parseDist } from '../../src/utils/units'
+
+const STATUS = [{ key: 'interested', label: 'Interested' }, { key: 'signed', label: 'Signed up' }] as const
+const two = (n: number) => String(n).padStart(2, '0')
+const Label = ({ children }: { children: ReactNode }) => <Text style={s.label}>{children}</Text>
+
+export default function EditRace() {
+  const router = useRouter()
+  const { id, date: day } = useLocalSearchParams<{ id?: string; date?: string }>()
+  const { dist: u } = useUnits()
+  const m = useMine().find(x => x.row.id === id), race = m?.race ?? null, old = m?.row
+  const { addOwn, update } = useRaceStore.getState()
+
+  const [status, setStatus] = useState<Status>(old?.status ?? 'signed')
+  const [km, setKm] = useState(old?.distance_km ?? (race?.distances.length === 1 ? race.distances[0].km : null))                 // from the list: one of the race's
+  const shownKm = old?.distance_km ? String(Number(distIn(old.distance_km, u).toFixed(2))) : ''
+  const [typed, setTyped] = useState(shownKm)                            // by hand
+  const [target, setTarget] = useState(old?.target_sec ? fmtMMSS(old.target_sec) : '')
+  const [name, setName] = useState(old?.name ?? '')
+  const [city, setCity] = useState(old?.city ?? '')
+  const [date, setDate] = useState(old?.date ?? day ?? isoDate(new Date()))
+  const [start, setStart] = useState(old?.start_time ?? null)
+  const [site, setSite] = useState(old?.website ?? '')
+
+  const save = () => {
+    const distance_km = race ? km : typed.trim() === '' ? null : typed === shownKm ? old!.distance_km : parseDist(typed, u)
+    if (!race && typed.trim() && distance_km == null) return Alert.alert(`Type the distance in ${u}, like 10.`)
+    if (race && status === 'signed' && race.distances.length && km == null) return Alert.alert('Which distance do you run?')
+    const time = parseTarget(target, distance_km)
+    if (time === null) return Alert.alert('Type the target time as h:mm:ss, like 3:45:00.')
+    const target_sec = time === '' ? null : time
+    if (race) { update(old!.id, { status, distance_km, target_sec }); return router.back() }
+    if (!name.trim()) return Alert.alert('Give the race a name.')
+    const website = parseSite(site)
+    if (website === null) return Alert.alert('This website address doesn\'t look right.')
+    const own = { name: name.trim(), date, status, distance_km, target_sec, city: city.trim() || null, start_time: start, website: website || null }
+    // another day: the run of the old one is not its result any more
+    if (old) update(old.id, { ...own, ...(date !== old.date ? { run_id: null, no_run: false } : {}) })
+    else addOwn(own)
+    router.back()
+  }
+  if (id && !m) return null   // removed meanwhile
+
+  const at = new Date(`${date}T${start ?? '07:00'}:00`)
+  return (
+    <ScrollView style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <Stack.Screen options={{ title: race ? race.name : id ? 'Edit race' : 'Add a race' }} />
+      <Stack.Toolbar placement="left"><Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button></Stack.Toolbar>
+      <Stack.Toolbar placement="right"><Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button></Stack.Toolbar>
+
+      {!race && (
+        <>
+          <Label>Name</Label>
+          <TextInput style={s.input} value={name} onChangeText={setName} maxLength={80} placeholder="Park run" placeholderTextColor={palette.inkTertiary} />
+          <View style={s.pickers}>
+            <Text style={[font.body, { flex: 1 }]}>Date</Text>
+            <DateTimePicker mode="date" display="compact" themeVariant="light" accentColor={palette.running} value={at} onChange={(_, d) => { if (d) setDate(isoDate(d)) }} />
+          </View>
+          <View style={s.pickers}>
+            <Text style={[font.body, { flex: 1 }]}>Start time</Text>
+            {start ? (
+              <>
+                <DateTimePicker mode="time" display="compact" themeVariant="light" accentColor={palette.running} value={at} onChange={(_, d) => { if (d) setStart(`${two(d.getHours())}:${two(d.getMinutes())}`) }} />
+                <TouchableOpacity hitSlop={14} onPress={() => setStart(null)} accessibilityRole="button" accessibilityLabel="Remove the start time"><Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" /></TouchableOpacity>
+              </>
+            ) : <TouchableOpacity hitSlop={12} onPress={() => setStart('07:00')} accessibilityRole="button"><Text style={font.link}>Add</Text></TouchableOpacity>}
+          </View>
+        </>
+      )}
+
+      <Label>Status</Label>
+      <Segmented options={STATUS} value={status} onChange={setStatus} />
+
+      {race ? race.distances.length > 0 && (
+        <>
+          <Label>Distance</Label>
+          <View style={s.pills}>
+            {race.distances.map(d => (
+              <TouchableOpacity key={d.km} style={[s.pill, d.km === km && s.pillOn]} hitSlop={4} onPress={() => setKm(d.km)} accessibilityRole="button" accessibilityState={{ selected: d.km === km }}>
+                <Text style={[s.pillText, d.km === km && { color: palette.onRunning }]}>{distName(d.km, u)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      ) : (
+        <>
+          <Label>Distance</Label>
+          <View style={s.inputRow}>
+            <TextInput style={s.field} value={typed} onChangeText={setTyped} keyboardType="decimal-pad" placeholder="10" placeholderTextColor={palette.inkTertiary} />
+            <Text style={s.unit}>{u}</Text>
+          </View>
+        </>
+      )}
+
+      <Label>Target time (optional)</Label>
+      <TextInput style={s.input} value={target} onChangeText={setTarget} keyboardType="numbers-and-punctuation" placeholder="3:45:00" placeholderTextColor={palette.inkTertiary} />
+
+      {!race && (
+        <>
+          <Label>City (optional)</Label>
+          <TextInput style={s.input} value={city} onChangeText={setCity} maxLength={80} placeholder="Tel Aviv" placeholderTextColor={palette.inkTertiary} />
+          <Label>Website (optional)</Label>
+          <TextInput style={s.input} value={site} onChangeText={setSite} maxLength={300} keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="race.com" placeholderTextColor={palette.inkTertiary} />
+        </>
+      )}
+    </ScrollView>
+  )
+}
+
+const s = StyleSheet.create({
+  content:  { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 60 },
+  label:    { ...font.caption, marginTop: 16, marginBottom: 6, marginLeft: 4 },
+  input:    { ...shape.field, minHeight: 44 },
+  inputRow: { ...shape.field, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingVertical: 0 },
+  field:    { ...font.body, flex: 1, minHeight: 42 },
+  unit:     { ...font.body, color: palette.inkSecondary },
+  pickers:  { ...shape.field, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 6, marginTop: 10 },
+  pills:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill:     { backgroundColor: palette.fill, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
+  pillOn:   { backgroundColor: palette.runningStrong },
+  pillText: { ...font.support, fontWeight: '600', color: palette.ink },
+})

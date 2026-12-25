@@ -1,6 +1,6 @@
 // Run: node src/utils/motion.check.ts
 import assert from 'node:assert/strict'
-import { confetti, nextToMake, STEP_AT, STEP_H, stepHeight, tilt } from './motion.ts'
+import { confetti, nextToMake, STEP_AT, STEP_H, stepHeight, tilt, rollAt } from './motion.ts'
 
 // podium: gold is the tallest and the last to rise
 assert.ok(STEP_H[1] > STEP_H[2] && STEP_H[2] > STEP_H[3], 'heights follow the places')
@@ -34,4 +34,11 @@ assert.equal(nextToMake(1, cards, new Set([sticker])), numbers)
 assert.equal(nextToMake(1, cards, new Set([sticker, numbers])), map)
 assert.equal(nextToMake(3, cards, new Set([map])), numbers)
 assert.equal(nextToMake(2, [null, null, numbers, null], new Set([numbers])), null, 'a run without a route')
+// the wall calendar's page
+const w = 370, h = 356, steps = Array.from({ length: 101 }, (_, i) => rollAt(i / 100, w, h))
+assert.deepEqual([steps[0].y, steps[0].show, steps[100].y, steps[100].show], [h, 0, 0, 0], 'flat at first, gone at the end, and no paper left either time')
+assert.ok(Math.abs(steps[0].turn) < 1e-9 && Math.abs(steps[100].turn) < 1e-9, 'straight at both ends')
+assert.ok(steps.every((r, i) => i === 0 || (r.y < steps[i - 1].y && r.band > steps[i - 1].band)), 'only ever up, and the roll gets thicker')
+assert.ok(steps[50].turn < 0 && steps[50].show === 1, 'the right side goes first')
+assert.ok(Number.isFinite(rollAt(0.5, 0, h).turn), 'before the width is known')
 console.log('motion.check: all passed')
