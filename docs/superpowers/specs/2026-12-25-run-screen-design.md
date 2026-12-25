@@ -27,13 +27,13 @@ Tapping the card or Edit opens the sheet.
 
 ## 2. The sheet
 
-Route `/run/[id]/feel`, a modal with Cancel and Save in the native bar, titled "How it felt", like the sub-type sheet.
+Route `/run/[id]/feel`, a full-screen page with Cancel and Save in the native bar, titled "How it felt". Not a real sheet: iOS moves a sheet with a finger that slides down, which would interrupt choosing the effort.
 
 **How hard was it?**
 - Ten steps, narrow at the bottom and wide at the top. Slide or tap. Steps up to the chosen one take that step's colour. Beside them: the number, its name and its description.
 - Nothing is chosen at first: the steps are grey and the text says "Slide or tap a step".
 - Clear shows once a step is chosen.
-- While a finger is on the steps the page doesn't scroll. The sheet can't be swiped down, because that is the same movement and would lose the text; Cancel and Save are the ways out.
+- While a finger is on the steps the page doesn't scroll. It can't be swiped away; Cancel and Save are the ways out.
 - Cancel with unsaved changes asks "Discard changes?".
 - Changing the step pops the number and moves the colours. With Reduce Motion only the colour and number change.
 - VoiceOver: one adjustable control, "Effort, 6 of 10, Fairly hard"; swipe up and down changes it.
@@ -61,7 +61,7 @@ Save writes only what changed, works offline and syncs like every other edit.
 
 ## 3. Home
 
-After a type is confirmed on the New run card (including the sub-type step, if there is one), the card asks "How hard was it?" for that run, with **Rate** (opens the sheet) and **Skip**. Either answer ends the step and the next waiting run shows. The step isn't stored: leaving Home or restarting drops it, and the run screen still offers it. "Set all" doesn't ask.
+After a type is confirmed on the New run card (including the sub-type step, if there is one), the card asks "How hard was it?" for that run, with **Rate** (opens the sheet) and **Skip**. Either answer ends the step and the next waiting run shows. The step isn't stored: it stays until it is answered or the app restarts, and the run screen still offers it. "Set all" doesn't ask.
 
 The existing 0.8 s guard against double taps also covers this step.
 
@@ -100,7 +100,7 @@ New columns on `runs`, in the cloud and on the phone:
 - **Phone:** SQLite adds both columns if missing, then pulls the runs again: an older app version may have pulled a run and dropped the new values.
 - **Ownership:** `rpe` and `notes` belong to the user, so a Health import or backfill never writes them (tripwire in `sync.check.ts`). `indoor` belongs to Health.
 - **Store:** one new action, `setFeel(id, { rpe?, notes? })`, through `writeChange`. It refuses an `rpe` outside 1–10.
-- **Cloud:** `supabase/migrations/2026-12-25-run-screen.sql` adds the columns, allows the share name `effort`, and updates `private.shared_run()`, `public.friend_feed()` (treadmill in the feed) and `private.coached_run()`. `schema.sql` gets the same.
+- **Cloud:** `supabase/migrations/2026-12-25-run-screen.sql` adds the columns, allows the share name `effort`, and updates `private.shared_run()`, `public.friend_feed()` (treadmill in the feed), `private.coached_run()` and `public.trainee_data()` (no treadmill flag while maps are off). `schema.sql` gets the same.
 - **Order:** the migration runs before the new code opens. A change pushed to a missing column is marked failed for good.
 
 ## 7. Code

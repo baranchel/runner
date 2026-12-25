@@ -122,6 +122,7 @@ app/
   insights-edit.tsx            ← RA-29 hide / reorder metrics (saved in profiles.insights_layout)
   run/
     [id].tsx                   ← Run Detail screen (+ compare sheet)
+    [id]/feel.tsx              ← RA-79 / RA-80: full-screen page for effort 1–10 and notes
   compare/
     result.tsx                 ← Comparison screen (?a=<runId>&b=<runId>)
 
@@ -133,7 +134,7 @@ src/
   db/                          ← schema.ts (SQLite tables), queries.ts (reads/writes + outbox), merge.ts (pure, `node src/db/sync.check.ts`), sync.ts (syncNow)
   friends/                     ← RA-48 pure: friends.ts (username rule, sharing groups, names, feed pages; `node src/friends/friends.check.ts`)
   coach/                       ← RA-49 pure: coach.ts (server answer → runs, search / order, new-run dots, page numbers, words; `node src/coach/coach.check.ts`)
-  run/                         ← RA-49: RunSource.tsx (where the run screens read runs from: own or a trainee's)
+  run/                         ← RA-49: RunSource.tsx (where the run screens read runs from: own or a trainee's); feel.ts (RA-79 pure: effort steps, note clean-up; `node src/run/feel.check.ts`)
   facts/                       ← RA-45 pure: runFacts + windows/buckets (`node src/facts/facts.check.ts`); RA-15 features
   runinsights/                 ← RA-36 pure: rules.ts, phrases.ts, index.ts (run screen facts; `node src/runinsights/runinsights.check.ts`)
   achievements/                ← RA-37 pure: badges.ts, news.ts, words.ts (`node src/achievements/achievements.check.ts`); useAchievements.ts (shared result + waiting moment)
@@ -238,6 +239,8 @@ interface Run {
   bests?: Bests | null        // fastest seconds per badge distance (RA-37); null = not measured
   edits?: RunEdits            // manual edits; the other fields already include them
   shoeId: string | null       // shoes.id (RA-8); null = no shoe
+  rpe?: number | null         // RA-79: how hard it felt, 1–10, set by the user; null = not rated
+  indoor?: boolean | null     // RA-77: Apple Health's indoor flag; null = unknown, treated as outdoor
 }
 ```
 
@@ -397,6 +400,16 @@ The Health tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runnin
 - **Wording:** only from the `PHRASES` table; variant = `hash(run.id + key)`, so a run always reads the same; every template is checked against `BANNED`.
 - **Taps:** split / fastest km → Splits, reps → Segments, drift → scrolls to the HR chart, "since…" facts → the other run.
 
+## How it felt (RA-79, RA-80)
+
+Spec `docs/superpowers/specs/2026-12-25-run-screen-design.md`, migration `supabase/migrations/2026-12-25-run-screen.sql`.
+
+- **Data:** `runs.rpe` (1–10) and `runs.notes`. Both are the user's: an import or backfill never writes them (tripwire in `src/db/sync.check.ts`). Not called "effort" in the data, because steps use that word for Fast / Steady / Easy.
+- **Change them only through `setFeel(id, patch)`** (`useRunStore`), with `feelPatch()` so only what changed since the sheet opened is written.
+- **Screens:** `FeelCard` on the run screen, `/run/[id]/feel` with `EffortSteps` (full screen: a sheet would follow a finger sliding down), last step of the New run card on Home (screen state only).
+- **Who sees it:** a coach always gets both; a friend gets effort with the share `effort` and notes with `notes`.
+- **Not read:** the Apple Watch's own effort rating (needs a new Health permission; imports wait until that prompt is answered).
+
 ## Achievements (RA-37)
 
 28 badges earned from the saved runs, each with a gold / silver / bronze podium, and a full-screen moment for something new. Spec `docs/superpowers/specs/2026-12-15-achievements-design.md`.
@@ -425,6 +438,7 @@ The Health tab shows 25 Apple Health metrics in 6 groups (heart, fitness, runnin
 - **Intervals:** custom-workout steps = workout `activities` → `segments` "Step N" (+ "Open"), coloured rep/rest by pace group. HealthKit's API here has no step names. Step distance = the Watch's own per step (`getStepKm` in `modules/workout-plan`, `withStepKm` in `mapWorkout.ts`); without it, distance samples prorated over the step, which smear across steps.
 - **Workout plans (RA-40):** Watch custom workouts carry a WorkoutKit plan. `modules/workout-plan` (local Expo module, Swift, needs the dev build) returns it (`getPlan`, `src/healthkit/native.ts`; null in Expo Go). `applyPlan` (`src/healthkit/plan.ts`, self-check `node src/healthkit/plan.check.ts`) unrolls the plan and, when it fits, sets segment type, label (plan step kind + planned amount: "Work · 800 m", "Recovery · 90 s"; Warm-up / Cool-down; open steps just Work / Recovery) and `goal`. Fit: no more recorded steps than planned (the trailing "Open" segment is not a plan step), at most 1 missed goal (time ±5 s, distance ±10 % or ±25 m against the Watch's own step distance), the last recorded step unchecked; else the segments stay guessed. Open-goal steps get no `goal`; every other step keeps its own (an open "get ready" block no longer drops the plan's goals). Run detail's Target pace uses the steps' plan `paceSec` first, then the sub-type's. Applied on import for runs with 2+ activities, plus a one-off backfill of saved runs (meta `plan_backfill_5`, oldest first, only when the module exists). **Effort levels (2026-11-29):** work steps get Fast / Steady / Easy. Reference paces = the work steps (`goal.kind === 'work'`, goal reached) of plan runs with 2+ work steps in the 56 days before the run (`historyFor`), grouped by pace jumps ≥ 20 s/km; used only with ≥ 10 steps and 3+ groups, each step taking the nearest. Otherwise the run's own paces, same grouping: fastest Fast; 3+ groups → slowest Easy, middle Steady; 2 groups → Steady within 65 s/km of Fast, else Easy. Plan target pace wins over the pace run; a single work step stays Steady; a recovery is Rest unless the plan gives it a float pace. Decided at import, so old runs keep the levels of their own time. Runs without a plan keep fast / rest. Spec `docs/superpowers/specs/2026-11-29-effort-levels-design.md`.
 - **Cadence + stride (RA-43):** stride = Apple's `RunningStrideLength` samples (Watch Series 6+ / SE 2+, watchOS 9+; workout's own source), mean weighted by duration (`strideIn` in `mapWorkout.ts`). Run: `runs.stride_m` (cloud column, SQLite v11). Splits: `cadence` + `strideM` inside the `splits` JSON, from the split's time window (`form`). Cadence (run and split) = steps minus those walked while paused, ÷ active minutes (`activeSteps`). No samples → null → the card shows "No data" + "Tap to see why ›" (an Alert explains: Watch model / watchOS, or Health access), Splits cells "—". Saved runs: one-off backfill (meta `stride_backfill_1`) rewrites only `splits` (never with fewer rows), `stride_m` and `cadence`; done once a run had stride, or after 3 starts without any (`stride_backfill_tries`). Run screen: CADENCE / STRIDE stat cards; Splits screen: two columns. Spec `docs/superpowers/specs/2026-12-13-cadence-stride-design.md`.
+- **Indoor (RA-77):** `HKIndoorWorkout` in the workout's metadata → `runs.indoor`. One-off `indoor_backfill_1`: one query for the workouts, no samples; only indoor runs are written. The Watch marks every "Indoor Run" the same way, so an indoor track also says "Treadmill".
 - **Re-import:** mapping changes don't touch runs already saved (insert-if-missing). During development, delete cloud runs and log out/in to re-import.
 
 ## Personal targets (RA-23)
@@ -449,7 +463,7 @@ Spec `docs/superpowers/specs/2026-12-16-friends-design.md`. First version: conne
 
 - **`runs` is never opened to other users.** Two reasons: a row rule can't hide single columns, and `pullSince()` downloads every row it may read, so friends' runs would land in the user's own history and totals. All access goes through `security definer` functions that check `auth.uid()`; `friendships` and `kudos` have Row Level Security on and no grants.
 - **Who may see what** is decided in two places only, both in the `private` schema the app can't reach: the view `friend_runs` (accepted friends, not before the owner's `runs_from`) and `shared_run()` (starts from date, distance, time; adds each shared group). A new column in `runs` stays private until it is added there. After any change run `supabase/tests/friends.sql`.
-- **Sharing groups** (`SHARES` in `src/friends/friends.ts` = the check on `friendships` = `shared_run()`): route (label "Map"), type, splits, hr, elevation, cadence, notes, shoe. All off by default. The map: see Routes. Heart rate and cadence inside splits and steps follow their own switch.
+- **Sharing groups** (`SHARES` in `src/friends/friends.ts` = the check on `friendships` = `shared_run()`): route (label "Map"), type, splits, hr, elevation, cadence, notes, effort, shoe. All off by default. `indoor` comes with route, because the treadmill takes the map's place. The map: see Routes. Heart rate and cadence inside splits and steps follow their own switch.
 - **Edits:** friends get the corrected values (`runs.edits`), never the raw ones.
 - **Zones:** `profiles.zone_starts` is `useZoneStarts()` saved by the owner's phone (`useSavedZones()` in the tab layout). The server sends a friend only the five totals.
 - **Memory only:** `useFriendsStore` keeps friends' data out of SQLite and is emptied on logout. Needs internet; loads when the app opens, returns to the front, or the Friends side opens.

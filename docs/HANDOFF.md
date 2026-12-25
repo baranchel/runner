@@ -12,11 +12,16 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar works on Windows (no Mac), tests in the installed preview build on his iPhone (JS changes via `eas update --branch preview --environment preview`), not `expo start` (Bar, 2026-12-16). Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2026-12-24)
+## Next session: start here (updated 2026-12-25)
 
-### START HERE: where the last session stopped (2026-12-24)
+### START HERE: where the last session stopped (2026-12-25)
 
-- **Now (2026-12-24), `feature/animations` (merged):** spec `docs/superpowers/specs/2026-12-24-animations-design.md` (approved), plan `docs/superpowers/plans/2026-12-24-animations.md`. Ideas from Bar's X bookmarks: a new badge springs in (confetti only for a new 1st place), the podium rises with the run's details on its steps, the big initials shrink into the bar (More now has them too, without the large title), share choices are cards to swipe through. New motion rule: only a new run on Home and an earned achievement move by themselves. JS only, no migration, no new build.
+- **Now (2026-12-25), `feature/run-screen` (RA-77 + RA-79 + RA-80, merged):** spec `docs/superpowers/specs/2026-12-25-run-screen-design.md` (approved), plan `docs/superpowers/plans/2026-12-25-run-screen.md`. "How it felt" card on the run screen (effort 1–10 and notes, edited on a full-screen page), "How hard was it?" as last step on Home, treadmill in place of the map for indoor runs. JS + one SQL migration, no new build.
+  - **Setup:** `supabase/migrations/2026-12-25-run-screen.sql` **before** the `eas update` (a change sent to a missing column is marked failed for good), then the five SQL tests.
+  - tsc, all 36 self-checks and the iOS bundle pass; the five SQL tests pass on a local Postgres, on a fresh and on a migrated database. An independent review found no leak and no data loss; its finding about sliding down in a sheet and three smaller ones are fixed. Known limit: a run edit the server refused earlier is replaced by the cloud value when the runs are pulled again after this update.
+  - **Phone test:** plan Task 8 Step 6.
+  - **Release (RA-33):** users can now show each other free text (notes): check Apple's report and block rules. The privacy policy must mention effort and notes.
+- **Before that (2026-12-24), `feature/animations` (merged):** spec `docs/superpowers/specs/2026-12-24-animations-design.md` (approved), plan `docs/superpowers/plans/2026-12-24-animations.md`. Ideas from Bar's X bookmarks: a new badge springs in (confetti only for a new 1st place), the podium rises with the run's details on its steps, the big initials shrink into the bar (More now has them too, without the large title), share choices are cards to swipe through. New motion rule: only a new run on Home and an earned achievement move by themselves. JS only, no migration, no new build.
   - tsc, all 35 self-checks and the iOS bundle pass. An independent review found three important points and five minor ones; all fixed except two harmless ones (the bar title on More comes about 12 pt early; a Reanimated warning about the confetti in dev builds).
   - Phone test: all good (Bar, 2026-12-24). Bar noticed that 15 / 10 / 5 min blocks don't line up: equal-width digits push a leading 1 to the right. Lists of names now use normal digits (`listDigits` in `tokens.ts`); not yet seen on the phone. Vibration (haptics) goes with the next native build.
 - **Before that (2026-12-24), `feature/share-run` (RA-62 + RA-63, merged):** spec `docs/superpowers/specs/2026-12-19-share-run-design.md` (approved), plan `docs/superpowers/plans/2026-12-19-share-run.md`. Share on the run screen → Map / Sticker / Numbers / Video, then Copy / Save / More; whole route; no Instagram button (needs a Facebook App ID). Hold the route on the live map and slide along it. No migration, no new package.
