@@ -58,7 +58,7 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
           <Stack.Toolbar.Button onPress={() => router.push({ pathname: '/calendar/race', params: { id: row.id } })}>Change</Stack.Toolbar.Button>
         </Stack.Toolbar>
       )}
-      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
         <View style={s.photo}><RacePicture race={race} code="" height={PHOTO} /></View>
         {light.before && <Light key={light.n - 1} sky={light.before} fade={false} />}
         <Light key={light.n} sky={light.now} fade={light.before != null} />
@@ -78,7 +78,8 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
             : <Text style={[font.hero, s.white]}>{over ? 'Finished' : 'Race day!'}</Text>}
         </View>
 
-        <View style={s.card}>
+        <View style={[s.card, { paddingBottom: insets.bottom + 24 }]}>
+          <View style={s.below} />
           <Text style={font.section}>{start ? `Starts at ${start}` : 'Start time not known yet'}</Text>
           {!start && !over && <Text style={font.support}>Counting to midnight on race day.</Text>}
 
@@ -142,7 +143,8 @@ const s = StyleSheet.create({
   fadeOut: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190 },
   top:     { minHeight: PHOTO - 60, flexDirection: 'row', gap: 12, paddingHorizontal: 20, alignItems: 'flex-start' },
   clock:   { flexDirection: 'row', justifyContent: 'center', gap: 28, minHeight: 68 },
-  card:    { ...shape.card, borderRadius: 26, marginHorizontal: 12, marginTop: 18, padding: 18, gap: 6 },
+  card:    { flexGrow: 1, backgroundColor: palette.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: 18, padding: 20, gap: 6 },   // always down to the bottom edge
+  below:   { position: 'absolute', left: 0, right: 0, top: '100%', height: 600, backgroundColor: palette.card },   // pulled past the end: still white
   pills:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   pill:    { backgroundColor: palette.fillSoft, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn:  { backgroundColor: palette.runningStrong },

@@ -13,12 +13,13 @@ export function RacePicture({ race, code, width, height }: { race: Race | null; 
   return (
     <View style={[s.box, { height }, width != null && { width, borderRadius: 12 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {file
-        ? <Image source={CITIES[file] ?? { uri: cityPhoto(file) }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(file)} />
+        ? <Image source={CITIES[file] ?? { uri: cityPhoto(file) }} style={s.photo} resizeMode="cover" onError={() => setFailed(file)} />
         : <Text style={[width != null ? font.bodyStrong : font.number, { color: palette.runningDeep }]} maxFontSizeMultiplier={1.2}>{code}</Text>}
     </View>
   )
 }
 
 const s = StyleSheet.create({
+  photo: { width: '100%', height: '100%' },   // needed: a picture inside the app otherwise keeps its own size (900 × 563)
   box: { backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 })

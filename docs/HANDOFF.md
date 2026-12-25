@@ -17,7 +17,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 ### START HERE: where the last session stopped (2026-12-25)
 
 - **Now (2026-12-25), `feature/races` (RA-67 + RA-68, part A, merged):** spec `docs/superpowers/specs/2026-12-25-races-calendar-design.md` (approved), plan `docs/superpowers/plans/2026-12-25-races-calendar.md`. Calendar with past runs and coming races, race page, my races, countdown on Home, results. JS + SQL, no new build.
-  - **Tested on Bar's phone (2026-12-25, "all good").** Migrations run, 183 races and 159 photos in Supabase. After the test the photos and shoe logos moved into the app (about 15 MB), because they loaded late; that version is published, its loading **still to be seen on the phone**.
+  - **Tested on Bar's phone (2026-12-25, "all good").** Migrations run, 183 races and 159 photos in Supabase. After the test the photos and shoe logos moved into the app (about 15 MB), because they loaded late; that version is published, seen on the phone and fine.
   - **Next: part B on its own branch from `main`, e.g. `feature/race-friends`** (plan Tasks 8 and 9): add friends to a race, "I'm in" / "No thanks", their message.
   - **Race list:** change only `supabase/race-data/races.json`, then `node scripts/gen-races.mjs` and run the data SQL again. 12 races wait for a date, 24 are "Date not confirmed yet", 131 have no start time. Bar hasn't said whether he checked `REVIEW.md`.
   - **Ideas for later (Bar):** expected conditions (weather) on the race page, a list that updates itself.
