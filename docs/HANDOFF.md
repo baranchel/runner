@@ -17,7 +17,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 ### START HERE: where the last session stopped (2026-12-25)
 
 - **Now (2026-12-25), `feature/type-colors` (RA-64 + RA-65, merged):** spec `docs/superpowers/specs/2026-12-25-type-colors-design.md` (approved), plan `docs/superpowers/plans/2026-12-25-type-colors.md`. More → Run types: 28 colours per type, a used colour is swapped after a question. The consistency map has a switch Distance | Run type. JS only, no migration, no new build.
-  - tsc, all 42 self-checks and the iOS bundle pass. **Not tested on a phone yet:** spec §5, above all a light colour as a route on the street map.
+  - tsc, all 42 self-checks and the iOS bundle pass. Phone test: all good (Bar, 2026-12-25).
 - **State of build 1.6.0 (Bar, 2026-12-25):** on Bar's phone, opens normally. The notifications migration and all six SQL tests are done.
   - **Tested on the phone and fine:** recap story, saving the video, One card, route replay, the kudos notification.
   - **Still open:** the new-run message and the loading times (Bar runs on 2026-12-26), the "Your 2026 is ready" message, and the other messages about friends and coaching.
