@@ -1,0 +1,80 @@
+// Run: node src/races/races.check.ts
+import assert from 'node:assert/strict'
+import { addMonths, codeOf, coming, creditOf, distName, guessRun, inWords, mine, month, skyOf, parseSite, parseTarget, top, type Cell, type MyRaceRow, type Race, type Shown } from './races.ts'
+
+const today = '2026-12-25', now = new Date(2026, 11, 25, 12).getTime(), onDay = (d: string) => new Date(`${d}T12:00`).getTime()
+const race = (id: string, date: string, code: string, more: Partial<Race> = {}): Race => ({
+  id, name: id, date, confirmed: true, city: id, code, country: 'IL', country_name: 'Israel', tz: 'Asia/Jerusalem', surface: 'road',
+  distances: [{ km: 42.195, start: '06:00' }, { km: 10, start: null }], website: null, photo: null, photo_credit: null, cancelled: false, ...more })
+const row = (id: string, more: Partial<MyRaceRow> = {}): MyRaceRow => ({
+  id, race_id: null, status: 'signed', distance_km: null, target_sec: null, run_id: null, no_run: false, added_at: `2026-12-01T00:00:0${'abcde'.indexOf(id) + 1}Z`,
+  name: null, date: null, city: null, start_time: null, website: null, ...more })
+const at = (cells: (Cell | null)[], date: string) => cells.find(c => c?.date === date)!
+
+assert.deepEqual([codeOf('Night run', 'Tel Aviv'), codeOf('5K fun', null), codeOf('מרוץ', ''), codeOf('!!', null)], ['TEL', '5KF', 'מרו', 'RUN'])
+assert.deepEqual([addMonths('2026-12', 1), addMonths('2027-01', -1), addMonths('2026-12', 14), addMonths('2026-12', 0)], ['2027-01', '2026-12', '2028-02', '2026-12'])
+
+// My races
+const races = [race('jlm', '2027-03-19', 'JLM'), race('tlv', '2027-02-26', 'TLV'), race('old', '2026-12-04', 'OLD'), race('off', '2027-03-19', 'OFF', { cancelled: true })]
+const rows = [row('a', { race_id: 'jlm', distance_km: 42.195 }), row('b', { race_id: 'tlv', distance_km: 10, status: 'interested' }), row('c', { race_id: 'jlm', distance_km: 10 }),
+  row('d', { name: 'Park run', date: '2027-01-02', start_time: '08:00' }), row('e', { race_id: 'gone' })]
+const m = mine([...rows].reverse(), races)
+assert.deepEqual(m.map(x => x.row.id), ['d', 'b', 'a'], 'by date, a double once as first added, a race missing from the table left out')
+assert.deepEqual(m.map(x => x.start), ['08:00', null, '06:00'], 'the start of my distance')
+assert.equal(mine(rows, [race('jlm', '2027-03-26', 'JLM')]).at(-1)!.date, '2027-03-26', 'a date that moves in the table moves my race')
+const two = [race('gva', '2027-05-09', 'GVA', { distances: [{ km: 42.195, start: '07:45' }, { km: 10, start: '18:00', date: '2027-05-08' }] })]
+assert.deepEqual([42.195, 10, null].map(km => { const x = mine([row('a', { race_id: 'gva', distance_km: km })], two)[0]; return [x.date, x.start] }),
+  [['2027-05-09', '07:45'], ['2027-05-08', '18:00'], ['2027-05-09', null]], 'a distance run the day before')
+assert.deepEqual(coming(m, now).map(x => x.row.id), ['d', 'a'], 'only signed up')
+assert.deepEqual(coming(m, onDay('2027-01-02')).length, 2, 'race day still counts')
+assert.deepEqual(coming(mine([row('x', { race_id: 'off' })], races), now), [], 'never a cancelled one')
+
+// The page
+const base: Shown = { races, mine: [], invited: [], runs: [], today, now }
+for (const ws of [0, 1] as const) for (const ym of ['2026-02', '2026-12', '2027-01', '2027-05', '2028-02']) {
+  const p = month(ym, base, ws), days = p.filter(Boolean) as Cell[]
+  assert.equal(p.length, 42, `${ym}: six weeks`)
+  assert.equal(days.length, new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(), `${ym}: every day once`)
+  assert.equal((new Date(`${days[0].date}T12:00`).getDay() - ws + 7) % 7, p.indexOf(days[0]), `${ym}: the 1st under its weekday`)
+}
+const runs = [{ date: '2027-03-19', distanceKm: 5, typeId: 'easy' }, { date: '2026-12-08', distanceKm: 4, typeId: 'easy' }, { date: '2026-12-08', distanceKm: 6, typeId: 'long' }, { date: '2026-12-09', distanceKm: 0 }]
+const mar = (d: Partial<Shown>) => at(month('2027-03', { ...base, ...d }, 0), '2027-03-19')
+assert.deepEqual(mar({}).tile, { kind: 'race', code: 'JLM' })
+assert.equal(mar({}).more, 0, 'a cancelled race is not counted')
+assert.deepEqual(mar({ runs }).tile, { kind: 'run', km: 5, typeId: 'easy' }, 'my run before a race of others')
+assert.equal(mar({ runs }).more, 1)
+assert.deepEqual(mar({ runs, invited: [races[0]] }).tile, { kind: 'invited', code: 'JLM' })
+assert.deepEqual(mar({ runs, mine: m, invited: [races[0]] }).tile, { kind: 'mine', code: 'JLM', signed: true }, 'mine first, and not counted twice')
+assert.equal(mar({ mine: m, races: [...races, race('x', '2027-03-19', 'X'), race('y', '2027-03-19', 'Y')] }).more, 2)
+assert.deepEqual(at(month('2027-02', { ...base, mine: m }, 0), '2027-02-26').tile, { kind: 'mine', code: 'TLV', signed: false })
+assert.deepEqual(mar({ mine: mine([row('x', { race_id: 'off' })], races), races: [] }).tile, { kind: 'mine', code: 'OFF', signed: true }, 'who has a cancelled race still sees it')
+const dec = month('2026-12', { ...base, runs }, 0)
+assert.deepEqual(at(dec, '2026-12-08').tile, { kind: 'run', km: 10, typeId: 'long' }, "the day's distance, the longest run's type")
+assert.equal(at(dec, '2026-12-04').tile, null, 'past races of others are not shown')
+assert.equal(at(dec, '2026-12-09').tile, null, 'a run without distance has no tile')
+
+// The number on top
+assert.deepEqual(top('2026-12', { ...base, runs, mine: m }), { kind: 'km', km: 10, runs: 3 })
+assert.deepEqual(top('2027-03', { ...base, mine: m }), { kind: 'left', left: { days: 7, h: 20, m: 0, s: 0 }, name: 'Park run' })
+assert.deepEqual(top('2027-03', base), { kind: 'races', n: 1 })
+// Which run was the race
+const ran = (km: number, id = 'r', date = '2027-01-02') => ({ id, date, distanceKm: km })
+const ten = (more: Partial<MyRaceRow> = {}) => mine([row('a', { name: 'Ten', date: '2027-01-02', distance_km: 10, ...more })], [])[0]
+const on = (runs: ReturnType<typeof ran>[], day: string, m = ten()) => guessRun(m, runs, onDay(day))?.id
+assert.equal(on([ran(9), ran(11, 'b'), ran(5, 'c')], '2027-01-03'), 'b', '10 % off still counts; the longest wins')
+assert.equal(on([ran(8.9), ran(11.1)], '2027-01-03'), undefined)
+assert.equal(on([ran(10)], '2027-01-02'), undefined, 'not before the day is over')
+assert.deepEqual([on([ran(10)], '2027-01-16'), on([ran(10)], '2027-01-17')], ['r', undefined], 'for two weeks')
+assert.equal(on([ran(10, 'r', '2027-01-03')], '2027-01-04'), undefined, 'only on its day')
+assert.deepEqual([{ run_id: 'x' }, { no_run: true }, { status: 'interested' as const }].map(x => on([ran(10)], '2027-01-03', ten(x))), [undefined, undefined, undefined])
+assert.equal(on([ran(3)], '2027-01-03', ten({ distance_km: null })), 'r', 'no distance: any run that day')
+
+// The race page
+assert.deepEqual(['05:00', '05:45', '07:14', '07:15', '12:00', '17:30', '20:30', null].map(skyOf), ['night', 'dawn', 'dawn', 'day', 'day', 'dusk', 'night', 'day'])
+// Words and the form
+assert.deepEqual([creditOf('Ann B, CC BY 2.0 https://commons.wikimedia.org/x'), creditOf('Ann B')], [{ text: 'Ann B, CC BY 2.0', url: 'https://commons.wikimedia.org/x' }, { text: 'Ann B', url: null }])
+assert.deepEqual([distName(42.195, 'km'), distName(21.0975, 'mi'), distName(10, 'km'), distName(10, 'mi')], ['Marathon', 'Half marathon', '10 km', '6.21 mi'])
+assert.deepEqual([{ days: 83, h: 5, m: 0, s: 0 }, { days: 1, h: 0, m: 0, s: 0 }, { days: 0, h: 5, m: 1, s: 0 }, { days: 0, h: 0, m: 0, s: 9 }].map(inWords), ['83 days', '1 day', '5 hours', '1 minute'])
+assert.deepEqual([parseTarget('3:45:00', 42.195), parseTarget('3:45', 42.195), parseTarget('45:00', 10), parseTarget('1:40', null), parseTarget(' ', 10), parseTarget('fast', 10), parseTarget('0:00', 10)], [13500, 13500, 2700, 100, '', null, null])
+assert.deepEqual([parseSite('race.co.il/10k'), parseSite('http://a.com'), parseSite(''), parseSite('javascript:alert(1)'), parseSite('two words.com'), parseSite('race')], ['https://race.co.il/10k', 'http://a.com', '', null, null, null])
+console.log('races.check: all passed')
