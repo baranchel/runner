@@ -18,6 +18,7 @@ export interface Trainee extends Person {
   lastAt: string | null                     // latest run's start (or day); null = no runs
   lastDay: string | null                    // its day where it was run, 'YYYY-MM-DD'
   lastLabel: string | null                  // its type, else its name
+  notify?: boolean | null                   // RA-59: I hear about each of their runs; null = as in my settings
 }
 export interface Coach extends Person { since: string }
 export interface CoachHome { trainees: Trainee[]; sent: Person[]; coaches: Coach[]; received: Person[] }
