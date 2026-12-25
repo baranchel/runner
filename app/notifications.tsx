@@ -48,6 +48,7 @@ export default function Notifications() {
         {line('accepted', 'Request accepted')}
         {line('kudos', 'Kudos')}
         {line('friendRuns', "Friends' new runs")}
+        {line('raceInvite', 'Race invitations')}
       </Group>
 
       <Group title="My coach">

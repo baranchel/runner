@@ -105,6 +105,7 @@ export default function RootLayout() {
           {/* the city's picture reaches under the bar */}
           <Stack.Screen name="race/[id]" options={{ ...pageHeader, title: '', headerBlurEffect: undefined, headerTintColor: palette.onRunning, fullScreenGestureEnabled: false }} />
           <Stack.Screen name="calendar/race" options={sheet('Add a race')} />
+          <Stack.Screen name="calendar/friends" options={sheet('Add friends')} />
           <Stack.Screen name="targets/index" options={{ ...largeHeader, title: 'Targets' }} />
           <Stack.Screen name="targets/edit" options={sheet('New target')} />
           <Stack.Screen name="shoes/index" options={{ ...largeHeader, title: 'My shoes' }} />

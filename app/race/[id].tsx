@@ -1,18 +1,21 @@
 // RA-67: one race. Its city large behind the name, a live countdown (also when it isn't one of mine), then everything about it.
 // The light on the page is that of the start: choose another distance and it moves on to that hour. id = a race of the list, or my own row's.
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Part, useNow } from '../../src/components/Countdown'
+import { PersonRow } from '../../src/components/Person'
 import { Credit, itemOf, Link, note, placeOf, Primary, Result, Shade } from '../../src/components/RaceCard'
+import { Answer } from '../../src/components/RaceInvite'
 import { RacePicture } from '../../src/components/RacePicture'
+import { names } from '../../src/friends/friends'
 import { dayOver, left, moment } from '../../src/races/countdown'
-import { distName, skyOf, type Dist, type Sky } from '../../src/races/races'
+import { distName, runnersOf, runnerText, skyOf, type Dist, type Sky } from '../../src/races/races'
 import { useUnits } from '../../src/store/useProfileStore'
-import { useMine, useRaceStore } from '../../src/store/useRaceStore'
+import { useInvited, useMine, useRaceStore, useRunners } from '../../src/store/useRaceStore'
 import { fmtDateFull, fmtMMSS } from '../../src/utils/format'
 import { tapFeel } from '../../src/utils/haptics'
 import { font, listDigits, palette, shape, skies } from '../../src/utils/tokens'
@@ -21,6 +24,7 @@ const PHOTO = 420
 
 export default function RacePage() {
   const { id } = useLocalSearchParams<{ id: string }>()
+  useFocusEffect(useCallback(() => { useRaceStore.getState().loadHome() }, []))
   const own = useMine(), races = useRaceStore(s => s.races)
   const mine = own.find(m => m.race?.id === id || m.row.id === id) ?? null, race = mine?.race ?? races.find(r => r.id === id) ?? null
   if (!mine && !race) return <View style={[shape.screen, s.gone]}><Text style={font.support}>This race isn't here any more.</Text></View>
@@ -35,6 +39,8 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
   const now = useNow(true)
   const distances: Dist[] = race?.distances ?? (row?.distance_km ? [{ km: row.distance_km, start: row.start_time }] : [])
   const [km, setKm] = useState(row?.distance_km ?? distances[0]?.km ?? null)   // the distance looked at
+  const [mineKm, setMineKm] = useState(row?.distance_km)
+  if (mineKm !== row?.distance_km) { setMineKm(row?.distance_km); if (row?.distance_km) setKm(row.distance_km) }   // chosen in "I'm in" or the sheet
   const at = distances.find(d => d.km === km) ?? null
   const start = at ? at.start : row?.start_time ?? null, date = at?.date ?? race?.date ?? item.date, tz = race?.tz ?? null
   const l = left(moment(date, start, tz), now), over = dayOver(date, tz, now)
@@ -48,6 +54,8 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
   const signUp = () => { if (race) choose(race.id, 'signed', km); else if (row) update(row.id, { status: 'signed' }); tapFeel() }
   const askRemove = () => row && Alert.alert(`Remove ${item.name}?`, race ? 'You can add it again at any time.' : 'You added this race yourself. This deletes it.', [
     { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { remove(row.id); if (!race) router.back() } }])
+  const asked = useInvited().find(i => race && i.race?.id === race.id), people = useRunners(), runners = mine ? runnersOf(mine, people) : []
+  const canAdd = !!row && !over && !race?.cancelled
   const site = race?.website ?? row?.website
 
   return (
@@ -95,10 +103,24 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
 
           {mine && <Text style={s.state}>{signed ? `✓ Signed up${row!.distance_km ? ` · ${distName(row!.distance_km, unit)}` : ''}` : '✓ Interested'}</Text>}
           {row?.target_sec != null && <Text style={font.support}>Target time {fmtMMSS(row.target_sec)}</Text>}
-          {over ? mine && <Result item={item} mine={mine} /> : !race?.cancelled && (
+          {asked && (
+            <View style={s.asked}>
+              <Text style={font.bodyStrong}>{names(asked.people)} added you to this race</Text>
+              <Answer item={asked} />
+            </View>
+          )}
+          {over ? mine && <Result item={item} mine={mine} /> : !race?.cancelled && !asked && (
             <View style={s.actions}>
               {!signed ? <Primary label="I'm signed up" onPress={signUp} /> : race && km !== row!.distance_km && <Primary label={`Change to ${distName(km!, unit)}`} onPress={signUp} />}
               {!row && race && <Link label="Interested" onPress={() => { choose(race.id, 'interested', null); tapFeel() }} />}
+            </View>
+          )}
+
+          {(runners.length > 0 || canAdd) && (
+            <View style={s.people}>
+              {runners.length > 0 && <Text style={font.bodyStrong} accessibilityRole="header">Friends in this race</Text>}
+              {runners.map(r => <PersonRow key={r.person.id} name={r.person.name} sub={runnerText(r, unit)} style={r.state !== 'in' && s.away} />)}
+              {canAdd && <View style={s.links}><Link label="Add friends" onPress={() => router.push({ pathname: '/calendar/friends', params: { id: row.id } })} /></View>}
             </View>
           )}
 
@@ -151,6 +173,9 @@ const s = StyleSheet.create({
   pillText:{ ...font.support, fontWeight: '600', color: palette.ink },
   state:   { ...font.bodyStrong, color: palette.runningStrong, marginTop: 8 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 6 },
+  asked:   { gap: 10, marginTop: 10 },
+  people:  { gap: 10, marginTop: 14 },
+  away:    { opacity: 0.6 },
   rows:    { marginTop: 10 },
   fact:    { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderTopWidth: 0.5, borderTopColor: palette.separatorStrong },
   value:   { flexShrink: 1, textAlign: 'right' },
