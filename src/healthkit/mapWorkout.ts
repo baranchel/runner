@@ -15,7 +15,7 @@ export interface WorkoutInput {
   events?: WorkoutEvent[]                              // pauses + Apple's split segments
   activities?: { start: Date; end: Date; durationSec: number }[]  // custom-workout steps (no names in HealthKit API)
   hrSummary?: { avg: number; min: number; max: number } // Apple's own workout HR statistics, if available
-  metadata: { HKElevationAscended?: Q; HKWeatherTemperature?: Q; HKWeatherHumidity?: Q; HKTimeZone?: string }
+  metadata: { HKElevationAscended?: Q; HKWeatherTemperature?: Q; HKWeatherHumidity?: Q; HKTimeZone?: string; HKIndoorWorkout?: unknown }
 }
 
 // HKWorkoutEventType values
@@ -279,6 +279,9 @@ function weather(m: WorkoutInput['metadata']): Run['weather'] {
   return { tempC: Math.trunc(c), humidity: Math.round(pct) }
 }
 
+/** RA-77: null = the app that recorded the run didn't say. */
+export const indoor = (v: unknown): boolean | null => (v === true || v === 1 ? true : v === false || v === 0 ? false : null)
+
 /** hr in bpm, dist in meters, steps in count, stride in m; all sorted by start, all from this workout's time range. */
 export function mapWorkout(w: WorkoutInput, hr: Sample[], dist: Sample[], steps: Sample[], stride: Sample[] = []): Run {
   const distM = w.totalDistance ? meters(w.totalDistance) : dist.reduce((a, s) => a + s.value, 0)
@@ -316,6 +319,7 @@ export function mapWorkout(w: WorkoutInput, hr: Sample[], dist: Sample[], steps:
     bests: bests(w, dist, distanceKm, timeSec, paused),
     splitsMi: appleSplits(w, distanceKm, hr, steps, stride, KM_PER_MI),
     weather: weather(w.metadata),
+    indoor: indoor(w.metadata.HKIndoorWorkout),
     hrHist: stats?.hist ?? null,
     hrCurve: hrCurve(hr, ms(w.start), timeSec, paused),
   }

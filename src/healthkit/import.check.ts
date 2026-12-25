@@ -151,6 +151,9 @@ const paused: Sample[] = [{ start: at(0), end: at(300), value: 1000 }, { start: 
 eq(mapWorkout({ ...w, totalDistance: { unit: 'm', quantity: 2000 } }, [], paused, []).splits.map(s => s.timeSec),
   [300, 300], 'pause excluded from split time')
 
+// RA-77: the metadata map is untyped, so 1 / 0 are taken too
+eq([true, 1, false, 0, undefined, 'yes'].map(v => mapWorkout({ ...w, metadata: { HKIndoorWorkout: v } }, [], [], []).indoor),
+  [true, true, false, false, null, null], 'indoor flag')
 // no HR, no steps, no metadata → nulls
 const bare = mapWorkout({ ...w, metadata: {} }, [], dist, [])
 eq([bare.avgHr, bare.minHr, bare.maxHr, bare.hrHist, bare.cadence, bare.elevGain, bare.weather],

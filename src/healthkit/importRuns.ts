@@ -9,7 +9,7 @@ import { useProfileStore } from '../store/useProfileStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { BEST_KM, reaches } from './bests'
 import { pickNew, type Candidate } from './dedupe'
-import { mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
+import { indoor, mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
 import { isoDate } from '../utils/profile'
 import { getPlan, getStepKm, hasPlanModule, hk } from './native'
 import { applyPlan, historyFor } from './plan'
@@ -25,6 +25,8 @@ const MILE_BACKFILL = 'splits_mi_backfill_1'  // RA-6: saved runs got Apple's mi
 const MILE_TRIES_KEY = 'splits_mi_backfill_tries', MILE_TRIES = 3
 const BESTS_BACKFILL = 'bests_backfill_1'  // RA-37: saved runs got their fastest stretches once
 const BESTS_TRIES_KEY = 'bests_backfill_tries', BESTS_TRIES = 3
+const INDOOR_BACKFILL = 'indoor_backfill_1'  // RA-77: saved indoor runs were marked once
+const INDOOR_TRIES_KEY = 'indoor_backfill_tries', INDOOR_TRIES = 3
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
@@ -59,6 +61,7 @@ export async function changeRunsFrom(userId: string, from: string | null): Promi
   if ((from ?? '') >= old) return
   const epoch = getEpoch()
   setMeta(BESTS_BACKFILL, ''); setMeta(BESTS_TRIES_KEY, '')  // runs hidden until now were left out of it
+  setMeta(INDOOR_BACKFILL, ''); setMeta(INDOOR_TRIES_KEY, '')
   await importNewRuns()  // one may be running with the old date; it would save its anchor over the reset below
   if (getEpoch() !== epoch) return
   setMeta(ANCHOR, '')
@@ -126,6 +129,7 @@ async function run(epoch: number): Promise<number> {
   if (!getMeta(PLAN_BACKFILL)) backfillPlans(stale).catch(e => console.warn('[healthkit] plan backfill failed', e))
   if (!getMeta(STRIDE_BACKFILL)) backfillStride(stale).catch(e => console.warn('[healthkit] stride backfill failed', e))
   if (!getMeta(MILE_BACKFILL)) backfillMiles(stale).catch(e => console.warn('[healthkit] mile backfill failed', e))
+  if (!getMeta(INDOOR_BACKFILL)) backfillIndoor(stale).catch(e => console.warn('[healthkit] indoor backfill failed', e))
   // then send them where someone may see them; new runs must be in the cloud first
   readRoutes(stale).catch(e => console.warn('[routes] failed', e)).then(() => syncNow()).then(() => uploadRoutes())
   // RA-37: look for new achievements only once every run has its exact times; split times would be "beaten" by the same run.
@@ -259,6 +263,27 @@ async function backfillBests(stale: () => boolean) {
   } finally { bestsFilling = false }
 }
 
+/** RA-77, once per login: marks indoor runs saved before. One query for the workouts, no samples. Only indoor runs are written,
+ *  so an outdoor history causes no sync traffic. Done once Health gave any workout back, or after INDOOR_TRIES starts without. */
+let indoorFilling = false
+async function backfillIndoor(stale: () => boolean) {
+  const m = await hk()
+  if (indoorFilling || !m || stale()) return
+  indoorFilling = true
+  try {
+    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid && r.indoor == null)
+    const found = todo.length === 0 ? [] : await m.queryWorkoutSamples({ limit: 0, filter: { uuids: todo.map(r => r.healthkitUuid.toUpperCase()) } })
+    if (stale()) return
+    const inside = new Set(found.filter(w => indoor(w.metadata?.HKIndoorWorkout)).map(w => w.uuid.toLowerCase()))
+    const mark = todo.filter(r => inside.has(r.healthkitUuid.toLowerCase()))
+    for (const r of mark) writeChange('runs', 'update', { id: r.id, indoor: true })
+    const tries = Number(getMeta(INDOOR_TRIES_KEY) ?? 0) + 1
+    if (todo.length === 0 || found.length > 0 || tries >= INDOOR_TRIES) setMeta(INDOOR_BACKFILL, '1')
+    else setMeta(INDOOR_TRIES_KEY, String(tries))
+    if (mark.length > 0) { useRunStore.getState().load(); syncNow() }
+  } finally { indoorFilling = false }
+}
+
 // Postgres jsonb reorders object keys: compare with sorted keys, or every pulled run looks changed
 const canon = (v: unknown) => JSON.stringify(v, (_, x) =>
   x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x)
@@ -301,6 +326,7 @@ async function readWorkout(m: HK, w: Workout) {
         HKElevationAscended: quantity(w.metadata?.HKElevationAscended),
         HKWeatherTemperature: quantity(w.metadata?.HKWeatherTemperature),
         HKWeatherHumidity: quantity(w.metadata?.HKWeatherHumidity),
+        HKIndoorWorkout: w.metadata?.HKIndoorWorkout,
       },
     },
     toSamples(hr), toSamples(own(dist)), toSamples(own(steps)), toSamples(own(stride)),
