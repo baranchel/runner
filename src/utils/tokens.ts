@@ -81,6 +81,17 @@ export const recapGrounds = {
   light: [{ fill: palette.card, ink: palette.ink, soft: palette.inkSecondary, best: palette.runningStrong, quiet: palette.runningSoft, idle: palette.inkQuaternary, tile: palette.page }],
 } as const
 
+// RA-68 the wall calendar: the one place with shading. roll = the back of the turning page, top → bottom; ring = left → right.
+export const paper = { edge: '#D1D1D6', under: '#E9E9EE', shade: '#000000', roll: ['#FFFFFF', '#F4F4F6', '#C6C6CC', '#E8E8EC'], ring: ['#77777C', '#F0F0F2', '#8B8B90'] } as const
+
+// RA-67 the race page: the light at the start. ground carries white text; tint lies over the city's picture.
+export const skies = {
+  night: { ground: '#1B1B4B', tint: 'rgba(20,16,80,0.52)' },
+  dawn:  { ground: '#A9533F', tint: 'rgba(255,130,70,0.24)' },
+  day:   { ground: '#2F6CA3', tint: 'rgba(0,0,0,0)' },
+  dusk:  { ground: '#7B4A78', tint: 'rgba(190,70,110,0.30)' },
+} as const
+
 // RA-65: a run type's colour is one number, RunType.hue: 0-359 normal, +360 light, +720 dark (yellow = 95 + 360).
 // Hues repeat every 360, so an app version that doesn't know the shades shows the same hue at normal brightness.
 const SHADES = [[0.66, 0.17], [0.83, 0.16], [0.43, 0.12]] as const   // oklch lightness, chroma

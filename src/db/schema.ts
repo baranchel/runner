@@ -107,4 +107,14 @@ if (!hasColumn('runs', 'rpe')) db.execSync("ALTER TABLE runs ADD COLUMN rpe INTE
 if (!hasColumn('runs', 'indoor')) db.execSync('ALTER TABLE runs ADD COLUMN indoor INTEGER;')
 // RA-59: which messages the user wants (JSON text). Pull the profile again: an older app version may have dropped it.
 if (!hasColumn('profiles', 'notify')) db.execSync("ALTER TABLE profiles ADD COLUMN notify TEXT; DELETE FROM sync_state WHERE key = 'pulled:profiles';")
+// RA-67: the shared list of races (only ever pulled) and the user's own ones.
+db.execSync(`CREATE TABLE IF NOT EXISTS races (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, date TEXT NOT NULL, confirmed INTEGER NOT NULL DEFAULT 1, city TEXT, code TEXT NOT NULL,
+  country TEXT NOT NULL, country_name TEXT NOT NULL, tz TEXT NOT NULL, surface TEXT, distances TEXT NOT NULL DEFAULT '[]',
+  website TEXT, photo TEXT, photo_credit TEXT, cancelled INTEGER NOT NULL DEFAULT 0, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS my_races (
+  id TEXT PRIMARY KEY, race_id TEXT, status TEXT NOT NULL, distance_km REAL, target_sec INTEGER, run_id TEXT, no_run INTEGER NOT NULL DEFAULT 0,
+  name TEXT, date TEXT, city TEXT, start_time TEXT, website TEXT, added_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, updated_at TEXT
+);`)
 if (v < 16) db.execSync(`PRAGMA user_version = ${VERSION};`)

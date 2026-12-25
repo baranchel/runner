@@ -1,8 +1,9 @@
-// Brand logo (original colours on a white circle) from the brand-logos bucket; initials when the file is missing. Optional colour dot (RA-8).
+// Brand logo (original colours on a white circle) from the app itself, so it is there at once; a newer brand's from the brand-logos bucket, initials without a file. Optional colour dot (RA-8).
 import { useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { logoUrl } from '../api/shoes'
-import { initials, type ColorKey } from '../shoes/shoes'
+import { LOGOS } from '../pictures'
+import { initials, logoFile, type ColorKey } from '../shoes/shoes'
 import { font, palette, shoeColors } from '../utils/tokens'
 
 export function ShoeLogo({ brand, color, size = 38 }: { brand: string; color?: ColorKey | null; size?: number }) {
@@ -15,7 +16,7 @@ export function ShoeLogo({ brand, color, size = 38 }: { brand: string; color?: C
         <View style={[s.circle, round]}><Text style={[s.initials, { fontSize: size * 0.34 }]}>{initials(brand)}</Text></View>
       ) : (
         <View style={[s.logoCircle, round]}>
-          <Image source={{ uri: logoUrl(brand) }} style={{ width: size * 0.72, height: size * 0.72 }} resizeMode="contain"
+          <Image source={LOGOS[logoFile(brand)] ?? { uri: logoUrl(brand) }} style={{ width: size * 0.72, height: size * 0.72 }} resizeMode="contain"
             onError={() => setFailedFor(brand)} />
         </View>
       )}

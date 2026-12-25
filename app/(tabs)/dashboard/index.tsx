@@ -3,6 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { useFocusEffect, useRouter } from 'expo-router'
 import { Icon, type IconName } from '../../../src/components/Icon'
 import { Section } from '../../../src/components/ui'
+import { RaceCountdown } from '../../../src/components/Countdown'
 import { RollingNumber, useArrivals } from '../../../src/components/Rolling'
 import { RunCard } from '../../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
@@ -528,6 +529,7 @@ export default function Dashboard() {
     // the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={shape.screen} contentContainerStyle={s.content}>
       <NewRunCard router={router} />
+      <RaceCountdown />
       <ShoeAlertCards router={router} />
       <RecapInvite router={router} />
       <TargetCards router={router} />

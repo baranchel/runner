@@ -37,3 +37,20 @@ export function nextToMake<T>(at: number, cards: readonly (T | null)[], made: { 
   }
   return null
 }
+
+// ─── The wall calendar's page (RA-68) ────────────────────────────────────────
+// u = 0: the page lies flat; 1: it has rolled up and is gone. Going back a month plays it from 1 to 0.
+export const TURN_MS = 550
+export const BAND = 90              // the rolled paper at its largest
+const SLANT = 22                    // how much higher the right side is than the left, half way
+export interface Roll { y: number; turn: number; band: number; show: number }
+/** y = where the page is cut, in the middle; turn = the cut's angle in radians; band = height of the rolled paper; show = its opacity. */
+export function rollAt(u: number, width: number, height: number): Roll {
+  'worklet'
+  return {
+    y: height * (1 - u),
+    turn: -Math.atan(Math.sin(u * Math.PI) * SLANT / Math.max(1, width)),
+    band: 16 + (BAND - 16) * u * u,
+    show: Math.max(0, Math.min(1, u / 0.04, (1 - u) / 0.14)),
+  }
+}

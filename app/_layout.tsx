@@ -100,6 +100,11 @@ export default function RootLayout() {
           <Stack.Screen name="trainee/[tid]/run/[id]/segments" options={sheet('Segments')} />
           <Stack.Screen name="trainee/[tid]/run/[id]/splits" options={sheet('Splits')} />
           <Stack.Screen name="trainee/[tid]/run/[id]/zones" options={sheet('Heart Rate')} />
+          {/* a swipe turns the page, so it must not go back from the middle of the screen */}
+          <Stack.Screen name="calendar/index" options={{ ...pageHeader, title: 'Calendar', fullScreenGestureEnabled: false }} />
+          {/* the city's picture reaches under the bar */}
+          <Stack.Screen name="race/[id]" options={{ ...pageHeader, title: '', headerBlurEffect: undefined, headerTintColor: palette.onRunning, fullScreenGestureEnabled: false }} />
+          <Stack.Screen name="calendar/race" options={sheet('Add a race')} />
           <Stack.Screen name="targets/index" options={{ ...largeHeader, title: 'Targets' }} />
           <Stack.Screen name="targets/edit" options={sheet('New target')} />
           <Stack.Screen name="shoes/index" options={{ ...largeHeader, title: 'My shoes' }} />

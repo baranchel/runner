@@ -111,4 +111,9 @@ eq([src('./sync.ts'), src('../api/sync.ts')].some(x => /route/i.test(x)), false,
 eq(src('./queries.ts').includes("'celebrated_on'"), true, 'celebrated_on is a synced column')
 eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert ignores existing rows')
 
+// RA-67: races are only pulled, my races sync, a logout clears both
+eq(src('./sync.ts').includes("'races', 'my_races'"), true, 'races are pulled before my races')
+eq(src('./queries.ts').includes('DELETE FROM races; DELETE FROM my_races;'), true, 'logout clears the races')
+eq(src('../store/useRaceStore.ts').includes("writeChange('races'"), false, 'the shared list is never written by the app')
+
 console.log('sync.check: all passed')

@@ -51,6 +51,8 @@ export async function pullSince(tbl: string, since: string | null): Promise<Reco
       let q = supabase.from(tbl).select('*').order('updated_at').order(key).limit(PAGE)
       if (after) q = q.or(`updated_at.gt."${after.t}",and(updated_at.eq."${after.t}",${key}.gt.${after.id})`)
       // Postgres sends microseconds (.123456); trim to ms so Hermes' Date.parse can't return NaN
+      // the shared list is written by one script, never late: only what is newer, or all of it would come again each time
+      else if (since && tbl === 'races') q = q.gt('updated_at', since)
       else if (since) q = q.gte('updated_at', new Date(Date.parse(since.replace(/(\.\d{3})\d+/, '$1')) - OVERLAP_MS).toISOString())
       const { data, error } = await q
       if (error) return null
