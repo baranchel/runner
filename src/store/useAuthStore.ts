@@ -4,7 +4,8 @@ import { useNews } from '../achievements/useAchievements'
 import { onSessionChange, type Session } from '../api/auth'
 import { clearAll, getMeta, setMeta } from '../db/queries'
 import { onPulled } from '../db/sync'
-import { importNewRuns } from '../healthkit/importRuns'
+import { importNewRuns, inBackground } from '../healthkit/importRuns'
+import { clearMessages, register } from '../notify/native'
 import { useCoachStore } from './useCoachStore'
 import { useFriendsStore } from './useFriendsStore'
 import { useProfileStore } from './useProfileStore'
@@ -30,6 +31,8 @@ onPulled(loadStores)
 // importNewRuns() syncs first, then imports from HealthKit (just a sync when Health isn't connected).
 const syncThenImport = () => {
   importNewRuns()
+  if (inBackground()) return  // RA-59: iOS woke us for a new run; opening the app comes through here again
+  register()
   useFriendsStore.getState().loadHome()  // RA-48: requests and kudos for the badge on the People tab
   useCoachStore.getState().loadHome()    // RA-49: coach requests (the badge) and whether I coach anyone
 }
@@ -46,7 +49,7 @@ onSessionChange(session => {
     useCoachStore.getState().reset()
     if (userId) {
       // The phone holds one user's data. Another owner (e.g. app killed mid-logout) → start clean.
-      if (getMeta('owner') !== userId) { clearAll(); setMeta('owner', userId) }
+      if (getMeta('owner') !== userId) { clearAll(); clearMessages(); setMeta('owner', userId) }
       loadStores()  // synchronous, so screens have data on their first render
       syncSoon()
     } else {

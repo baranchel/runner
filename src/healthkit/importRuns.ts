@@ -1,21 +1,26 @@
 // HealthKit → local DB. Read-only on the Health side. Rows are insert-if-missing,
 // so a re-import never touches the user's type, needs_type, notes or edits.
+import { AppState } from 'react-native'
 import { rowToRun, runToRow } from '../db/merge'
-import { useNews } from '../achievements/useAchievements'
+import { newsNow, useNews } from '../achievements/useAchievements'
 import { getEpoch, getMeta, loadRuns, setMeta, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { useRunStore } from '../store/useRunStore'
-import { useProfileStore } from '../store/useProfileStore'
+import { unitsNow, useProfileStore } from '../store/useProfileStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { BEST_KM, reaches } from './bests'
 import { pickNew, type Candidate } from './dedupe'
 import { indoor, mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
 import { isoDate } from '../utils/profile'
+import { watchWorkouts } from './background'
+import { canon, isLate, latePatch, waitsForWatch, type Late } from './late'
 import { getPlan, getStepKm, hasPlanModule, hk } from './native'
 import { applyPlan, historyFor } from './plan'
 import { needsHealthPrompt } from './permissions'
 import { readRoutes } from '../routes/readRoutes'
 import { uploadRoutes } from '../routes/uploadRoutes'
+import { scheduleRecap, show } from '../notify/native'
+import { bestTitle, runMessage } from '../notify/notify'
 
 const ANCHOR = 'healthkit_anchor'
 const PLAN_BACKFILL = 'plan_backfill_6'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps; _5: Fast / Steady / Easy levels + goal.kind; _6: planned unit kept on goals, RA-6)
@@ -27,12 +32,20 @@ const BESTS_BACKFILL = 'bests_backfill_1'  // RA-37: saved runs got their fastes
 const BESTS_TRIES_KEY = 'bests_backfill_tries', BESTS_TRIES = 3
 const INDOOR_BACKFILL = 'indoor_backfill_1'  // RA-77: saved indoor runs were marked once
 const INDOOR_TRIES_KEY = 'indoor_backfill_tries', INDOOR_TRIES = 3
+const LATE = 'late_runs'          // RA-59: runs to read again, Late[]
+const LOADED = 'load_times'       // RA-59: when the last 20 runs ended and loaded (preview builds show it)
+const DAY = 86_400_000
+const SYNC_WAIT = 5000            // in the background iOS gives about 25 s for everything
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
 type Progress = (done: number, total: number) => void
 const listeners = new Set<Progress>()
-let running: { epoch: number; promise: Promise<number> } | null = null
+/** background: that pass is the short one. queried: it has asked Health, so a run added now would be missed → one more pass (again). */
+type Flight = { epoch: number; promise: Promise<number>; background: boolean; queried: boolean; again: boolean }
+let running: Flight | null = null
+/** iOS woke us, nobody is looking. */
+export const inBackground = () => AppState.currentState === 'background'
 
 /** Syncs, then imports running workouts added to Health since last time. Returns how many were saved.
  *  Single-flight per login: a call while one runs gets the same promise (and its progress). */
@@ -40,17 +53,22 @@ export function importNewRuns(onProgress?: Progress): Promise<number> {
   if (onProgress) listeners.add(onProgress)
   // After a logout the old import stops at its next epoch check; this login gets its own.
   if (!running || running.epoch !== getEpoch()) {
-    const mine = {
-      epoch: getEpoch(),
-      promise: run(getEpoch())
-        .catch(e => { console.warn('[healthkit] import failed', e); return 0 })
-        .finally(() => { if (running === mine) running = null }),
-    }
+    const mine: Flight = { epoch: getEpoch(), promise: Promise.resolve(0), background: false, queried: false, again: false }
     running = mine
-  }
+    mine.promise = passes(mine).finally(() => { if (running === mine) running = null })
+  } else if (running.queried || (running.background && !inBackground())) running.again = true
   const p = running.promise
   if (onProgress) p.finally(() => listeners.delete(onProgress))
   return p
+}
+
+async function passes(f: Flight): Promise<number> {
+  let saved = 0
+  do {
+    Object.assign(f, { again: false, queried: false, background: inBackground() })
+    saved += await run(f).catch(e => { console.warn('[healthkit] import failed', e); return 0 })
+  } while (f.again && getEpoch() === f.epoch)
+  return saved
 }
 
 /** Save the first day to use runs from (null = all). An earlier day reads Apple Health again for the runs skipped so far. */
@@ -68,17 +86,23 @@ export async function changeRunsFrom(userId: string, from: string | null): Promi
   await importNewRuns()
 }
 
-async function run(epoch: number): Promise<number> {
-  // Pull first, so runs already in the cloud (possibly stored under another app's copy) are known.
-  await syncNow()
+async function run(f: Flight): Promise<number> {
+  const stale = () => getEpoch() !== f.epoch  // logged out meanwhile: write nothing into the next user's data
   const m = await hk()
-  const stale = () => getEpoch() !== epoch  // logged out meanwhile: write nothing into the next user's data
-  if (!m) { if (!stale()) useNews.getState().check(); return 0 }  // Expo Go: no Health, so no exact times to wait for
-  if (await needsHealthPrompt()) return 0  // not asked yet: an anchor saved now would skip history
+  const asked = !(await needsHealthPrompt())
+  if (stale()) return 0
+  if (asked) await watchWorkouts().catch(e => console.warn('[healthkit] no background loading', e))  // first, so the wake that started us joins this pass
+  // Pull first, so runs already in the cloud (possibly stored under another app's copy) are known.
+  await (f.background ? Promise.race([syncNow(), new Promise<void>(r => setTimeout(r, SYNC_WAIT))]) : syncNow())
+  if (stale()) return 0
+  if (!m) { useNews.getState().check(); return 0 }  // Expo Go: no Health, so no exact times to wait for
+  if (!asked) return 0  // not asked yet: an anchor saved now would skip history
   // Supabase account creation time. useAuthStore imports this file (cycle): only read it here, at call time, never at module top level.
   const createdAt = useAuthStore.getState().session?.user.created_at ?? null
 
   const anchor = getMeta(ANCHOR) || undefined  // '' = read everything again (changeRunsFrom)
+  if (f.background && (!anchor || !getMeta('synced'))) return 0  // the whole history waits for the app to be open
+  f.queried = true
   const res = await m.queryWorkoutSamplesWithAnchor({
     filter: { workoutActivityType: m.WorkoutActivityType.running }, limit: 0, anchor,
   })
@@ -99,33 +123,42 @@ async function run(epoch: number): Promise<number> {
     end: r.startedAt ? Date.parse(r.startedAt) + r.timeSec * 1000 : null,
   }))
   const todo = pickNew(cands, saved)  // oldest first: each run's effort history holds the runs before it
+  if (f.background && waitsForWatch(todo, useRunStore.getState().runs.slice(0, 10).some(r => r.avgHr != null), Date.now())) return 0  // anchor not moved
   // effort levels: every saved run + each run imported below (a first import still judges a run by its own 8 weeks)
   const past = useRunStore.getState().runs.map(r => ({ startedAt: r.startedAt, segments: r.segments }))
+  const again = lateRuns(), late: Late[] = [], loaded: LoadTime[] = []
   const progress = (done: number) => listeners.forEach(cb => cb(done, todo.length))
 
   for (let i = 0; i < todo.length; i++) {
     const w = byUuid.get(todo[i].uuid)!
-    const mapped = await readWorkout(m, w)
+    const mapped = await readWithPlan(m, w, past)
     if (stale()) return 0
-    // RA-40: the Watch's own step distances, then real step names / goals from its plan (each unchanged when missing)
-    const [plan, kms] = (w.activities?.length ?? 0) >= 2 ? await Promise.all([getPlan(w.uuid), getStepKm(w.uuid)]) : [null, null]
-    if (stale()) return 0
-    const segments = applyPlan(withStepKm(mapped.segments, kms), plan, historyFor(past, mapped.startedAt))
-    past.push({ startedAt: mapped.startedAt, segments })
-    writeChange('runs', 'insert', { ...runToRow({ ...mapped, segments, needsType: needsType(mapped.startedAt, createdAt) }) })
+    past.push({ startedAt: mapped.startedAt, segments: mapped.segments })
+    writeChange('runs', 'insert', { ...runToRow({ ...mapped, needsType: needsType(mapped.startedAt, createdAt) }) })
+    const end = w.endDate.getTime(), now = Date.now()
+    if (isLate(end, now)) late.push({ id: mapped.id, end })
+    if (anchor && now - end < DAY) loaded.push({ end, at: now, background: inBackground() })
     if ((i + 1) % PROGRESS_EVERY === 0) progress(i + 1)
   }
   progress(todo.length)
 
   // Save the anchor only once something has ever been imported: if access was refused, the query
   // returns nothing, and an anchor saved then would hide the whole history after access is turned on.
-  // ponytail: Watch samples that sync after the workout are missed (anchor moves on); their HR is missing from hr_hist.
   if (anchor || res.workouts.length > 0) setMeta(ANCHOR, res.newAnchor)
   if (todo.length > 0) {
     useRunStore.getState().load()
     useProfileStore.getState().bumpAutoHrMax(useRunStore.getState().runs)
-    syncNow()
+    if (late.length) setMeta(LATE, JSON.stringify([...again, ...late]))
+    if (loaded.length) setMeta(LOADED, JSON.stringify([...loadTimes(), ...loaded].slice(-20)))
+    if (anchor) await announce(todo.map(c => c.uuid))
+    if (stale()) return 0
+    const sent = syncNow()
+    if (f.background) await sent
   }
+  if (f.background) return todo.length  // the rest waits for the app to be open
+  if (again.length) await readAgain(m, again, stale)
+  if (stale()) return 0
+  scheduleRecap()
   if (!getMeta(PLAN_BACKFILL)) backfillPlans(stale).catch(e => console.warn('[healthkit] plan backfill failed', e))
   if (!getMeta(STRIDE_BACKFILL)) backfillStride(stale).catch(e => console.warn('[healthkit] stride backfill failed', e))
   if (!getMeta(MILE_BACKFILL)) backfillMiles(stale).catch(e => console.warn('[healthkit] mile backfill failed', e))
@@ -137,6 +170,48 @@ async function run(epoch: number): Promise<number> {
   bests.then(() => { if (!stale() && getMeta(BESTS_BACKFILL)) useNews.getState().check() })
     .catch(e => console.warn('[healthkit] bests backfill / achievements failed', e))
   return todo.length
+}
+
+/** RA-59: a message per new run, only while nobody is looking at the app. */
+async function announce(ids: string[]) {
+  if (!inBackground()) return
+  const exact = !!getMeta(BESTS_BACKFILL), items = exact ? newsNow() : []   // RA-37: no achievements before every run has its exact times
+  if (exact) useNews.getState().check()   // the full-screen moment waits for the app to be opened
+  const { targets } = useNews.getState(), notify = useProfileStore.getState().profile?.notify
+  for (const r of useRunStore.getState().runs) {
+    if (!ids.includes(r.id.toLowerCase()) || !r.startedAt || Date.now() - Date.parse(r.startedAt) > DAY) continue
+    const message = runMessage(r, bestTitle(r.id, items, targets), notify, unitsNow().dist)
+    if (message && inBackground()) await show(`run-${r.id}`, message, { kind: 'run' })
+  }
+}
+
+type LoadTime = { end: number; at: number; background: boolean }
+export const loadTimes = (): LoadTime[] => JSON.parse(getMeta(LOADED) || '[]')
+const lateRuns = (): Late[] => JSON.parse(getMeta(LATE) || '[]')
+
+/** RA-59: runs that loaded right after they ended get what the Watch sent since. Read at every opening until one read came an hour after the run. */
+async function readAgain(m: HK, list: Late[], stale: () => boolean) {
+  const started = Date.now(), all = loadRuns()
+  const failed = new Set<string>()  // locked phone: next time
+  let changed = false
+  for (const { id } of list) {
+    const row = all.find(r => r.id === id)
+    if (!row) continue  // deleted
+    try {
+      const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [id.toUpperCase()] } })
+      const patch = w ? latePatch(row, runToRow(await readWithPlan(m, w, all.map(rowToRun)))) : {}
+      if (stale()) return
+      if (Object.keys(patch).length === 0) continue
+      writeChange('runs', 'update', { id, ...patch })
+      changed = true
+    } catch (e) { failed.add(id); console.warn('[healthkit] second read failed', e) }
+    if (stale()) return
+  }
+  setMeta(LATE, JSON.stringify(lateRuns().filter(x => isLate(x.end, started) || (failed.has(x.id) && started - x.end < 7 * DAY))))
+  if (!changed) return
+  useRunStore.getState().load()
+  useProfileStore.getState().bumpAutoHrMax(useRunStore.getState().runs)
+  syncNow()
 }
 
 /** RA-40, once per login: Watch step distances and plans for runs saved before this feature. Only segments change (HealthKit-derived);
@@ -284,10 +359,6 @@ async function backfillIndoor(stale: () => boolean) {
   } finally { indoorFilling = false }
 }
 
-// Postgres jsonb reorders object keys: compare with sorted keys, or every pulled run looks changed
-const canon = (v: unknown) => JSON.stringify(v, (_, x) =>
-  x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x)
-
 // Metadata is an untyped map on the native side: accept only a real { unit, quantity } (else no value, not NaN).
 const quantity = (v: unknown): Q | undefined =>
   typeof v === 'object' && v !== null && typeof (v as Q).quantity === 'number' && typeof (v as Q).unit === 'string'
@@ -295,6 +366,13 @@ const quantity = (v: unknown): Q | undefined =>
 
 type HK = NonNullable<Awaited<ReturnType<typeof hk>>>
 type Workout = Awaited<ReturnType<HK['queryWorkoutSamples']>>[number]
+
+/** RA-40: readWorkout() + the Watch's own step distances, then real step names / goals from its plan (each unchanged when missing). */
+async function readWithPlan(m: HK, w: Workout, past: Parameters<typeof historyFor>[0]) {
+  const mapped = await readWorkout(m, w)
+  const [plan, kms] = (w.activities?.length ?? 0) >= 2 ? await Promise.all([getPlan(w.uuid), getStepKm(w.uuid)]) : [null, null]
+  return { ...mapped, segments: applyPlan(withStepKm(mapped.segments, kms), plan, historyFor(past, mapped.startedAt)) }
+}
 
 /** One workout + its samples → Run (import and the RA-43 / RA-6 backfills). */
 async function readWorkout(m: HK, w: Workout) {
