@@ -102,4 +102,7 @@ if (!hasColumn('targets', 'notice')) db.execSync('ALTER TABLE targets ADD COLUMN
 db.execSync('CREATE TABLE IF NOT EXISTS routes (run_id TEXT PRIMARY KEY, points TEXT NOT NULL);')
 // Place name of the route ("Tel Aviv, Israel"). NULL = not looked up yet, '' = Apple knows none.
 if (!hasColumn('routes', 'place')) db.execSync('ALTER TABLE routes ADD COLUMN place TEXT;')
+// RA-79 how hard a run felt; RA-77 indoor. Pull the runs again: an older app version may have pulled one and dropped these two.
+if (!hasColumn('runs', 'rpe')) db.execSync("ALTER TABLE runs ADD COLUMN rpe INTEGER; DELETE FROM sync_state WHERE key = 'pulled:runs';")
+if (!hasColumn('runs', 'indoor')) db.execSync('ALTER TABLE runs ADD COLUMN indoor INTEGER;')
 if (v < 16) db.execSync(`PRAGMA user_version = ${VERSION};`)

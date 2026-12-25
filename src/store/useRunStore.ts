@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { diffEdits, rowToRun, type RunRow } from '../db/merge'
 import { getRunRow, loadRuns, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
+import { validRpe, type Feel } from '../run/feel'
 import { checkShoeAlerts } from '../shoes/alerts'
 import { defaultFill } from '../shoes/shoes'
 import { subProblem } from '../subtypes/subtypes'
@@ -21,6 +22,8 @@ type State = {
   setShoe: (ids: string[], shoeId: string | null) => void
   /** RA-42: save a run's sub-type (NONE = "None"; null = back to detected). Refuses an invalid one. */
   setSubType: (id: string, sub: SubType | null) => void
+  /** RA-79 / RA-80: effort and note, only the fields given (null clears). Refuses an effort outside 1–10. */
+  setFeel: (id: string, patch: Feel) => void
 }
 
 // one Run per stored row (rows stay the same object until they are written to)
@@ -76,6 +79,12 @@ export const useRunStore = create<State>((set, get) => ({
   setSubType: (id, sub) => {
     if (sub && subProblem(sub)) return
     writeChange('runs', 'update', { id, sub_type: sub })
+    get().load()
+    syncNow()
+  },
+  setFeel: (id, patch) => {
+    if (Object.keys(patch).length === 0 || (patch.rpe !== undefined && !validRpe(patch.rpe))) return
+    writeChange('runs', 'update', { id, ...patch })
     get().load()
     syncNow()
   },
