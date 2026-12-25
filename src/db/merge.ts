@@ -32,6 +32,8 @@ export interface RunRow {
   needs_type: boolean
   shoe_id?: string | null  // left out of HealthKit inserts while null
   sub_type?: SubType | null  // RA-42: never in HealthKit inserts
+  rpe?: number | null         // RA-79: never in HealthKit inserts
+  indoor?: boolean | null     // RA-77: HealthKit-derived
   weather: Run['weather']
   edits: RunEdits
   updated_at?: string | null
@@ -47,6 +49,8 @@ export function rowToRun(r: RunRow): Run {
     needsType: (r.needs_type as unknown) === 1 || r.needs_type === true, weather: r.weather,
     shoeId: r.shoe_id ?? null,
     subType: r.sub_type ?? null,
+    rpe: r.rpe ?? null,
+    indoor: r.indoor == null ? null : Boolean(r.indoor),  // SQLite: 1 / 0
     ...r.edits,
     edits: r.edits,
   }
@@ -59,6 +63,7 @@ export function runToRow(r: Run): RunRow {
     distance_km: r.distanceKm, time_sec: r.timeSec, avg_hr: r.avgHr, max_hr: r.maxHr, min_hr: r.minHr,
     elev_gain: r.elevGain, cadence: r.cadence, stride_m: r.strideM, calories: r.calories, source: r.source, notes: r.notes,
     splits: r.splits, splits_mi: r.splitsMi ?? null, bests: r.bests ?? null, segments: r.segments, hr_hist: r.hrHist, hr_curve: r.hrCurve, needs_type: r.needsType, ...(r.shoeId ? { shoe_id: r.shoeId } : {}), weather: r.weather,
+    indoor: r.indoor ?? null,
     edits: {},
   }
 }

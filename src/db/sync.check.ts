@@ -74,6 +74,14 @@ eq(rowToRun({ ...runToRow(raw), splits_mi: undefined as unknown as null }).split
 eq(rowToRun(runToRow({ ...raw, bests: { '5': 1471 } })).bests, { '5': 1471 }, 'bests → bests')
 eq(rowToRun({ ...runToRow(raw), bests: undefined }).bests, null, 'missing bests → null')
 
+// RA-79: the user's effort is never part of a HealthKit insert; RA-77: indoor is, and SQLite gives it back as 1 / 0
+eq('rpe' in runToRow({ ...raw, rpe: 7 }), false, 'effort left out of the insert')
+eq(rowToRun({ ...runToRow(raw), rpe: 7 }).rpe, 7, 'rpe → rpe')
+eq(rowToRun(runToRow(raw)).rpe, null, 'missing rpe → null')
+eq(runToRow({ ...raw, indoor: true }).indoor, true, 'indoor is inserted')
+eq([1, 0, true, false, null, undefined].map(v => rowToRun({ ...runToRow(raw), indoor: v as boolean | null }).indoor),
+  [true, false, true, false, null, null], 'indoor from SQLite and from the cloud')
+
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 // Tripwire: if any of these change, a HealthKit re-import could overwrite the user's type.
 eq(src('../healthkit/importRuns.ts').includes("writeChange('runs', 'insert'"), true, 'import is insert-only')
@@ -83,6 +91,10 @@ eq(src('./queries.ts').includes("'bests'"), true, 'bests is a synced runs column
 eq(src('./queries.ts').includes("'badges_seen'"), true, 'badges_seen is a synced profile column')
 eq(src('./queries.ts').includes('JSON.parse(r.badges_seen'), true, 'badges_seen is parsed on load')
 eq(src('../healthkit/importRuns.ts').includes('badges_seen'), false, 'the import never writes badges_seen itself')
+eq(/\brpe\b/.test(src('../healthkit/importRuns.ts')), false, 'the import never writes the effort')
+eq(/update'[^\n]*\bnotes\b/.test(src('../healthkit/importRuns.ts')), false, 'no backfill writes the notes')
+eq(src('./queries.ts').includes("'rpe', 'indoor'"), true, 'rpe and indoor are synced runs columns')
+eq(src('./schema.ts').includes("key = 'pulled:runs'"), true, 'runs are pulled again after the update')
 eq(src('./queries.ts').includes("'runs_from'"), true, 'runs_from is a synced profile column')
 eq(src('./queries.ts').match(/forget\(tbl, /g)?.length, 2, 'both ways to write a run drop its parsed copy')
 eq(src('./queries.ts').includes('parsed.clear()'), true, 'logout drops the parsed runs')

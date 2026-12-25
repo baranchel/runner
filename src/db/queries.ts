@@ -15,7 +15,7 @@ export type OpKind = 'insert' | 'update' | 'delete'
 
 const COLS: Record<Table, readonly string[]> = {
   runs: ['id', 'healthkit_uuid', 'type_id', 'name', 'date', 'started_at', 'distance_km', 'time_sec', 'avg_hr', 'max_hr',
-    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'weather', 'edits', 'updated_at'],
+    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'rpe', 'indoor', 'weather', 'edits', 'updated_at'],
   run_types: ['id', 'name', 'hue', 'deleted', 'default_shoe_id', 'updated_at'],
   profiles: ['id', 'unit', 'temp_unit', 'weight_unit', 'height_unit', 'week_start', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
     'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'username', 'zone_starts', 'updated_at'],

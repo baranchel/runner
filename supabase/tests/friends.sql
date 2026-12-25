@@ -16,12 +16,12 @@ begin
   update public.profiles set username = 'cat_' || tag, first_name = 'Cat', last_name = 'Cole' where user_id = cat;
   insert into public.shoes (id, user_id, brand, model, in_use_from, limit_km) values (shoe, ann, 'Nike', 'Pegasus', '2026-01-01', 700);
   insert into public.runs (id, user_id, type_id, name, date, started_at, distance_km, time_sec, avg_hr, max_hr, min_hr, elev_gain, cadence, stride_m, calories,
-      source, notes, splits, segments, hr_hist, hr_curve, shoe_id, weather, edits)
+      source, notes, splits, segments, hr_hist, hr_curve, shoe_id, weather, rpe, indoor, edits)
     values (r1, ann, (select id from public.run_types where user_id = ann and name = 'Easy'), 'Morning', '2026-06-01', '2026-06-01T06:00:00.123456Z',
       10, 3000, 150, 170, 120, 55, 172, 1.1, 600, 'apple_health', 'secret note',
       '[{"km":1,"timeSec":300,"avgHr":149,"cadence":171,"strideM":1.1}]',
       '[{"type":"rep","label":"Step 1","distanceKm":1,"timeSec":300,"avgHr":151}]',
-      '{"119":10,"120":20,"179":30,"180":40}', '[[120,130]]', shoe, '{"tempC":20,"humidity":50}', '{"distanceKm":10.5,"maxHr":null}');
+      '{"119":10,"120":20,"179":30,"180":40}', '[[120,130]]', shoe, '{"tempC":20,"humidity":50}', 7, true, '{"distanceKm":10.5,"maxHr":null}');
   insert into public.runs (id, user_id, name, date, started_at, distance_km, time_sec, source, splits)
     values (r0, ann, 'Old', '2025-06-01', '2025-06-01T06:00:00Z', 5, 1500, 'apple_health', '[]');
 
@@ -66,15 +66,15 @@ begin
   assert jsonb_array_length(j) = 1, 'feed: the run before the start date is hidden';
   assert j -> 0 -> 'person' ->> 'name' = 'Ann Archer' and (j -> 0 ->> 'distanceKm')::float8 = 10.5, 'feed: full name, corrected distance';
   select array_agg(k order by k) into keys from jsonb_object_keys(j -> 0) k;
-  assert keys = (select array_agg(k order by k) from unnest(basics || array['route']) k), 'feed: basics and the map';
+  assert keys = (select array_agg(k order by k) from unnest(basics || array['route', 'indoor']) k), 'feed: basics and the map';
   assert public.friend_run(ann, r0) is null and not public.set_kudos(ann, r0, true), 'hidden run stays hidden';
   assert public.friend_feed((j -> 0 ->> 'startedAt')::timestamptz, r1) = '[]', 'next page skips the last row';
 
   -- each switch adds its own fields and nothing else
   for g in select * from (values
-      ('route', array['route']), ('type', array['name', 'segments', 'subType', 'typeHue', 'typeName']), ('splits', array['splits', 'splitsMi']),
+      ('route', array['indoor', 'route']), ('type', array['name', 'segments', 'subType', 'typeHue', 'typeName']), ('splits', array['splits', 'splitsMi']),
       ('hr', array['avgHr', 'hrCurve', 'maxHr', 'minHr', 'zones']), ('elevation', array['elevGain']),
-      ('cadence', array['cadence', 'strideM']), ('notes', array['notes']), ('shoe', array['shoe'])) t(share, fields) loop
+      ('cadence', array['cadence', 'strideM']), ('notes', array['notes']), ('effort', array['rpe']), ('shoe', array['shoe'])) t(share, fields) loop
     perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
     assert public.set_shares(bob, array[g.share]), 'set_shares';
     perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);

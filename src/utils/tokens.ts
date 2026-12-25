@@ -65,6 +65,9 @@ export const runText = { distance: palette.ink, time: palette.ink, pace: '#AD500
 export const heatColors = [palette.fill, palette.runningPale, palette.runningSoft, palette.runningStrong, palette.runningDeep] as const
 // Pace on the live map, slow → fast: one hue, only darker, so colour-blind users can read it. No green or red: those are start and end.
 export const paceColors = ['#6DB3EE', '#4596E0', '#2679CB', '#175AA6', '#0B3A7E'] as const
+// RA-79 how hard a run felt, 1 → 10. The number on it: effortInk().
+export const effortColors = ['#7CCB8B', '#63BF76', '#8CC63F', '#D9CB2E', '#F5B921', '#F79A1F', '#F47B20', '#EE5A24', '#DD3A22', '#B71C2E'] as const
+export const effortInk = (rpe: number): string => (rpe > 8 ? palette.onRunning : palette.ink)
 
 // oklch(0.66 0.17 hue) → hex. React Native can't read oklch().
 export function runTypeColor(hue: number): string {

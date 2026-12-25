@@ -38,6 +38,7 @@ What the app looks like. Values live in `src/utils/tokens.ts`; the reasons are i
 - **Zones** (`ZONE_COLORS`, Z1 to Z5): `#e8c200` `#e89a00` `#e06f00` `#dc4a28` `#d21f1f`. Only fills, never text.
 - **Run types** (`runTypeColor(hue)`): `oklch(0.66 0.17 hue)`, computed. Race 20, Tempo 70, Hills 120, Easy 170, Long 220, Fartlek 270, Interval 320. Only dots, fills and tints; the type name is ink.
 - **Health groups** (`groupColors`, label text in the darker `groupLabelColors`): heart pink, fitness green, form Tartan, sleep sky, body purple, activity indigo.
+- **Effort** (`effortColors`, 1 to 10): green, yellow, orange, red. Only steps and the chip; the number on it is ink up to 8, white on 9 and 10 (`effortInk`).
 - **Sleep stages** (`sleepColors`): awake grey, REM, core and deep in three steps of sky.
 - **Badges** (`badgeColors`): one colour per family; gold, silver, bronze for podium places; grey when locked.
 - **Shoe colours** (`shoeColors`): the 11 choices in Add shoe; "multi" is a split dot.
@@ -84,7 +85,7 @@ Home · Runs [Runs | Progress] · Health [Health | Insights] · People [Friends 
 
 ### Home
 New run card, shoe alerts, main target, Last 30 days, This week, Recent runs.
-- **New run:** `figure.run` + "New run", "1 of 3" when several wait. Name, meta, then the suggested type (dot + name, reason) and detected blocks (3 at most, then "+ N more blocks"). One filled button (Confirm or Choose type); Change, Edit blocks, Skip and "Set all" are links. No runs: "Your first run from Apple Health will show up here."
+- **New run:** `figure.run` + "New run", "1 of 3" when several wait. Name, meta, then the suggested type (dot + name, reason) and detected blocks (3 at most, then "+ N more blocks"). After the type (and sub-type) a last step asks "How hard was it?" with Rate and Skip; "Set all" doesn't ask. One filled button (Confirm or Choose type); Change, Edit blocks, Skip and "Set all" are links. No runs: "Your first run from Apple Health will show up here."
 - **Shoe alert:** from 90 % and again at 100 %, until dismissed. Orange warning symbol, title, text with a Retire link, close button.
 - **Main target:** number and what is left inside the track oval; a one-run target has its name above; a timed distance has no oval. A reached target leaves Home.
 - **Last 30 days:** distance, change against the 30 days before, stats in two columns, then Time in zones with its own type filter.
@@ -105,6 +106,8 @@ Layout kept on purpose (Bar, 2026-12-18): same cards, order and two-column grid 
   - **Menu in the bar** (set once, remembered): Route colour = Run type, Pace or Fastest km (one of three); Show = Km markers, Hold for details. Greyed out when the route's times can't be read.
   - **Pace colours** (`paceColors`): five blues, light = slower, dark = faster, with a legend at the bottom left. Never green or red: those are start and end. Fastest km: that km in `running`, the rest grey.
   - **Box** at the bottom left, for a held finger and the replay: distance, then time · pace · heart rate. Ink on a white card, so it reads on satellite too.
+- **Treadmill:** an indoor run without a route shows the treadmill symbol and "Treadmill" where the map would be: a white card of 100 pt here (not tappable), the 84 pt box on a run card, 100 pt in the feed.
+- **How it felt** (between the distance card and the stat grid): effort chip (44 pt, number on its colour) with name and description, a line, the note in full; a missing part is left out. Empty: one row "How did it feel?". A trainee's: no Edit, no card when empty. The page (full screen) has ten steps to slide or tap (narrow at 1, wide at 10), Clear, and Notes (1,000 characters). It can't be swiped away; Cancel with changes asks.
 - Distance card with time, pace and heart rate; stat grid with a grey symbol and label per value. Missing cadence / stride: "No data", explained on tap.
 - Run insights: the top fact is a card with a bolt, up to two plain rows below. Then achievements, splits, structure, pace chart, heart rate chart.
 - Splits, Segments, Zones and Sub-type are pages or sheets of their own. The bar or dot carries a colour, text stays ink.

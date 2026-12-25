@@ -67,7 +67,7 @@ begin
   perform pg_temp.as_user(cat); perform public.send_coach_request(ann);
   perform pg_temp.as_user(ann); assert public.approve_coach(cat), 'the old call still works';
   assert public.friends_home() -> 'askMaps' = 'true' and public.routes_missing() ->> 'need' = 'none', 'asked, and nothing uploaded';
-  perform pg_temp.as_user(cat); assert public.trainee_data(ann) -> 'maps' = 'false', 'coach: no maps yet';
+  perform pg_temp.as_user(cat); assert public.trainee_data(ann) -> 'maps' = 'false' and not public.trainee_data(ann) -> 'runs' -> 0 ? 'indoor', 'coach: no maps yet, so no treadmill';
   perform pg_temp.as_user(ann); perform public.answer_maps('{}', array[bob]);
   assert public.friends_home() -> 'askMaps' = 'true', 'only the coaches that were on the page';
   perform public.answer_maps('{}', array[cat]);
@@ -80,7 +80,7 @@ begin
   perform public.save_routes(jsonb_build_array(jsonb_build_object('run', r1, 'line', null, 'full', true)));
   assert pg_temp.stored(ann) = '2/1', 'a phone without the route does not remove it';
   perform pg_temp.as_user(cat);
-  assert public.trainee_data(ann) -> 'maps' = 'true' and public.trainee_routes(ann, array[r1, r2, r0]) = jsonb_build_object(r1, line), 'coach: lines, not the hidden run';
+  assert public.trainee_data(ann) -> 'maps' = 'true' and public.trainee_data(ann) -> 'runs' -> 0 ? 'indoor' and public.trainee_routes(ann, array[r1, r2, r0]) = jsonb_build_object(r1, line), 'coach: lines, not the hidden run';
   assert public.trainee_track(ann, r1) = track and public.trainee_track(ann, r0) is null, 'coach: times';
   perform pg_temp.as_user(bob);
   assert public.trainee_routes(ann, array[r1]) = '{}' and public.trainee_track(ann, r1) is null, 'not my trainee';

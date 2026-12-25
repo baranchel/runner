@@ -15,12 +15,12 @@ begin
   update public.profiles set username = 'cat_' || tag, first_name = 'Cat', last_name = 'Cole' where user_id = cat;
   insert into public.shoes (id, user_id, brand, model, in_use_from, limit_km) values (shoe, ann, 'Nike', 'Pegasus', '2026-01-01', 700);
   insert into public.runs (id, user_id, type_id, name, date, started_at, distance_km, time_sec, avg_hr, max_hr, min_hr, elev_gain, cadence, stride_m, calories,
-      source, notes, splits, segments, hr_hist, hr_curve, shoe_id, weather, edits)
+      source, notes, splits, segments, hr_hist, hr_curve, shoe_id, weather, rpe, indoor, edits)
     values (r1, ann, (select id from public.run_types where user_id = ann and name = 'Easy'), 'Morning', '2026-06-01', '2026-06-01T06:00:00.123456Z',
       10, 3000, 150, 170, 120, 55, 172, 1.1, 600, 'apple_health', 'secret note',
       '[{"km":1,"timeSec":300,"avgHr":149,"cadence":171,"strideM":1.1}]',
       '[{"type":"rep","label":"Step 1","distanceKm":1,"timeSec":300,"avgHr":151}]',
-      '{"119":10,"120":20,"179":30,"180":40}', '[[120,130]]', shoe, '{"tempC":20,"humidity":50}', '{"distanceKm":10.5,"maxHr":null,"name":"Easy one"}');
+      '{"119":10,"120":20,"179":30,"180":40}', '[[120,130]]', shoe, '{"tempC":20,"humidity":50}', 7, true, '{"distanceKm":10.5,"maxHr":null,"name":"Easy one"}');
   insert into public.runs (id, user_id, name, date, started_at, distance_km, time_sec, source, splits)
     values (r0, ann, 'Old', '2025-06-01', '2025-06-01T06:00:00Z', 5, 1500, 'apple_health', '[]'),
            (r2, ann, 'Later', '2026-06-03', '2026-06-03T07:00:00Z', 4, 1300, 'apple_health', '[]');
@@ -68,9 +68,10 @@ begin
     'edits applied; only that the distance was corrected is told';
   assert run ->> 'notes' = 'secret note' and (run ->> 'calories')::float8 = 600 and run -> 'weather' ->> 'tempC' = '20'
     and run -> 'splits' -> 0 ->> 'avgHr' = '149' and run -> 'hr_hist' ->> '180' = '40' and run ->> 'shoe_id' = shoe::text, 'every running field';
+  assert (run ->> 'rpe')::int = 7 and not run ? 'indoor', 'effort always, the treadmill only with maps (routes.sql)';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(run) k;
   assert keys = array['avg_hr', 'bests', 'cadence', 'calories', 'date', 'distance_km', 'edits', 'elev_gain', 'healthkit_uuid', 'hr_curve', 'hr_hist',
-    'id', 'max_hr', 'min_hr', 'name', 'needs_type', 'notes', 'segments', 'shoe_id', 'source', 'splits', 'splits_mi', 'started_at',
+    'id', 'max_hr', 'min_hr', 'name', 'needs_type', 'notes', 'rpe', 'segments', 'shoe_id', 'source', 'splits', 'splits_mi', 'started_at',
     'stride_m', 'sub_type', 'time_sec', 'type_id', 'weather'], format('run fields %s', keys);
   assert j -> 'zoneStarts' = '[120,140,160,180]' and jsonb_array_length(j -> 'types') = 7 and j -> 'shoes' -> 0 ->> 'model' = 'Pegasus', 'types, shoes, zones';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(j) k;

@@ -69,6 +69,8 @@ export interface Run {
   needsType: boolean      // RA-39: new run (started after signup) still waiting for the user's type answer
   shoeId: string | null   // RA-8: shoe worn on this run; null = none
   subType: SubType | null // RA-42: saved sub-type; null = not set (screens show the detected one)
+  rpe?: number | null       // RA-79: how hard it felt, 1–10, set by the user; null / absent = not rated
+  indoor?: boolean | null   // RA-77: Apple Health's indoor flag; null / absent = unknown, treated as outdoor
   edits?: RunEdits        // manual edits; the other fields already include them
 }
 

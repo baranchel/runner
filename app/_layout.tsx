@@ -70,6 +70,8 @@ export default function RootLayout() {
           <Stack.Screen name="run/[id]/splits" options={sheet('Splits')} />
           <Stack.Screen name="run/[id]/zones" options={sheet('Heart Rate')} />
           <Stack.Screen name="run/[id]/sub-type" options={sheet('Sub-type')} />
+          {/* full screen, not a sheet: a sheet follows a finger that slides down, which is how the effort is set */}
+          <Stack.Screen name="run/[id]/feel" options={{ ...solidHeader, presentation: 'fullScreenModal', title: 'How it felt' }} />
           <Stack.Screen name="run/[id]/map" options={liveMap} />
           <Stack.Screen name="run/[id]/share" options={{ ...solidHeader, presentation: 'fullScreenModal', title: 'Share run' }} />
           <Stack.Screen name="compare/result" options={detail} />

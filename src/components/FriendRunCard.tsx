@@ -11,6 +11,7 @@ import { font, palette, runTypeColor, shape } from '../utils/tokens'
 import { WideMap } from './MapCard'
 import { PersonRow } from './Person'
 import { Reactions } from './Reactions'
+import { Treadmill } from './Treadmill'
 
 export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudos: () => void; named?: boolean }) {
   const router = useRouter()
@@ -30,6 +31,7 @@ export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudo
         </TouchableOpacity>
       ) : type && <Text style={font.caption}>{type}</Text>}
       {route && <WideMap picture={theirPicture(item.owner, item.id)} route={route} color={item.typeHue != null ? runTypeColor(item.typeHue) : palette.running} height={140} radius={10} />}
+      {!route && item.indoor && <Treadmill height={100} />}
       <TouchableOpacity style={s.numbers} activeOpacity={0.7} onPress={open} accessibilityRole="button" accessibilityHint="Opens the run">
         <Text style={font.number}>{fmtDistance(item.distanceKm, dist)}</Text>
         <Text style={font.support}>{[fmtMMSS(item.timeSec), item.distanceKm > 0 && fmtPace(item.timeSec / item.distanceKm, dist)].filter(Boolean).join('  ·  ')}</Text>
