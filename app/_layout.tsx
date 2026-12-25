@@ -75,7 +75,9 @@ export default function RootLayout() {
           <Stack.Screen name="run/[id]/feel" options={{ ...solidHeader, presentation: 'fullScreenModal', title: 'How it felt' }} />
           <Stack.Screen name="run/[id]/map" options={liveMap} />
           <Stack.Screen name="run/[id]/share" options={{ ...solidHeader, presentation: 'fullScreenModal', title: 'Share run' }} />
-          <Stack.Screen name="recap/[year]" options={{ ...solidHeader, presentation: 'fullScreenModal', title: '' }} />
+          {/* the story has no bar; its single cards are a page of their own, with one */}
+          <Stack.Screen name="recap/[year]" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="recap/[year]/cards" options={{ ...solidHeader, presentation: 'fullScreenModal', title: '' }} />
           <Stack.Screen name="compare/result" options={detail} />
           <Stack.Screen name="insight/[key]" options={detail} />
           <Stack.Screen name="insight-run/[key]" options={detail} />

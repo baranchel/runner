@@ -1,4 +1,4 @@
-// Copy, Save and More under a picture. Share run (RA-62) and the year recap (RA-69).
+// Copy, Save and More under a picture; useShare() alone for other buttons. Share run (RA-62) and the year recap (RA-69).
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Linking, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { copyPicture, saveToPhotos } from '../share/share'
@@ -6,10 +6,11 @@ import { font, palette } from '../utils/tokens'
 import { Icon, type IconName } from './Icon'
 
 type Act = 'copy' | 'save' | 'more'
+interface Props { file(): Promise<string | null | undefined>; video?: boolean; disabled: boolean }
 const DONE_MS = 2000
 
-/** `file` makes the file or finds it; nothing = it already told the user why not, or was cancelled. */
-export function ShareActions({ file, video = false, disabled }: { file(): Promise<string | null | undefined>; video?: boolean; disabled: boolean }) {
+/** `file` makes the file or finds it; nothing = it already told the user why not, or was cancelled. `done` = what just worked, for 2 s. act() is true when the share menu opened. */
+export function useShare({ file, video = false, disabled }: Props) {
   const [done, setDone] = useState<Act | null>(null)
   useEffect(() => {
     if (!done) return
@@ -23,7 +24,7 @@ export function ShareActions({ file, video = false, disabled }: { file(): Promis
     try {
       const url = await file()
       if (!url) return
-      if (what === 'more') { Share.share({ url }).catch(() => {}); return }   // not awaited: it doesn't report every way of closing the menu
+      if (what === 'more') { Share.share({ url }).catch(() => {}); return true }   // not awaited: it doesn't report every way of closing the menu
       if (what === 'copy') await copyPicture(url)
       else if (!(await saveToPhotos(url, video))) {
         Alert.alert("Soleprint can't save to Photos", 'You can allow it in Settings.', [
@@ -36,6 +37,11 @@ export function ShareActions({ file, video = false, disabled }: { file(): Promis
       Alert.alert("That didn't work. Try again.")
     } finally { busy.current = false }
   }
+  return { act, done }
+}
+
+export function ShareActions(p: Props) {
+  const { act, done } = useShare(p), { video = false, disabled } = p
   return (
     <View style={s.actions}>
       <Action icon={done === 'copy' ? 'checkmark' : 'doc.on.doc'} label={done === 'copy' ? 'Copied' : 'Copy'} disabled={disabled || video} onPress={() => act('copy')} />
