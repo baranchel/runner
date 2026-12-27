@@ -244,4 +244,36 @@ begin
   assert not exists (select 1 from public.devices where token = 'ExponentPushToken[d12]'), 'logout';
 end $$;
 
+-- RA-68: added to a race
+do $$
+declare
+  ann uuid := gen_random_uuid(); bob uuid := gen_random_uuid(); e uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); noon text := pg_temp.zone_at(12); m jsonb;
+begin
+  insert into auth.users (id, email) values (ann, ann || '@example.com'), (bob, bob || '@example.com');
+  update public.profiles set first_name = 'Ann' where user_id = ann;
+  insert into public.friendships (requester, addressee, accepted_at) values (ann, bob, now());
+  delete from public.t_sent;
+  perform pg_temp.as_user(bob); perform public.register_device('ExponentPushToken[racebob]', noon, 'km');
+  perform pg_temp.as_user(ann);
+  insert into public.my_races (id, status, name, date, target_sec) values (e, 'signed', 'Park run', current_date + 30, 1500), (e2, 'signed', 'Other run', current_date + 40, null);
+  perform public.invite_to_race(e, array[bob]);
+  select message into m from public.t_sent;
+  assert m ->> 'sound' = 'default' and m -> 'data' = jsonb_build_object('kind', 'race', 'day', current_date + 30), 'opens its day';
+  perform pg_temp.is_eq(pg_temp.got(), 'racebob: Race with Ann | Ann added you to Park run · ' || to_char(current_date + 30, 'Mon FMDD'), 'added');
+  perform public.invite_to_race(e, array[bob]);
+  perform pg_temp.is_eq(pg_temp.got(), '', 'nothing for the same invitation again');
+  perform public.invite_to_race(e2, array[bob]);
+  assert (select message ->> 'interruptionLevel' = 'passive' from public.t_sent), 'one sound an hour per friend';
+  delete from public.t_sent;
+  perform pg_temp.as_user(bob); perform public.answer_race(e, false); perform public.answer_race(e2, true, 5);
+  perform pg_temp.is_eq(pg_temp.got(), '', 'answers are silent');
+  perform pg_temp.as_user(ann); perform public.invite_to_race(e, array[bob]);
+  assert (select count(*) from public.t_sent) = 1, 'asked again after a no';
+  delete from public.t_sent;
+  update public.profiles set notify = '{"raceInvite": false}' where user_id = bob;
+  perform pg_temp.as_user(bob); perform public.answer_race(e, false);
+  perform pg_temp.as_user(ann); perform public.invite_to_race(e, array[bob]);
+  perform pg_temp.is_eq(pg_temp.got(), '', 'switched off');
+end $$;
+
 rollback;

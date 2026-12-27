@@ -491,7 +491,7 @@ Spec `docs/superpowers/specs/2026-12-25-notifications-design.md` (every message,
 
 ## Races and calendar (RA-67, RA-68)
 
-Spec `docs/superpowers/specs/2026-12-25-races-calendar-design.md`. Part B (friends in a race, their message) is not built yet.
+Spec `docs/superpowers/specs/2026-12-25-races-calendar-design.md`.
 
 - **`races`:** the shared list, one row per edition, read-only for the app. Source: `supabase/race-data/races.json` → `node scripts/gen-races.mjs` → `…-races-data.sql`, run in the SQL Editor (only changed rows are written). An `id` never changes, because users' races point at it; a race that is off gets `cancelled`, never a deleted row. Each date was read on the race's own page (`source_url`, `checked_on`); `confirmed = false` shows "Date not confirmed yet".
 - **`my_races`:** own rows, synced through the outbox like targets. `race_id` null = added by hand. With a `race_id` the facts always come from `races` (`mine()`), so a date that moves there moves on every phone. The same race twice (two phones offline) is allowed and shown once.
@@ -501,6 +501,15 @@ Spec `docs/superpowers/specs/2026-12-25-races-calendar-design.md`. Part B (frien
 - **Calendar** (`app/calendar/index.tsx`, `WallCalendar`): the turning page is a box cut off along a slanted edge, its content turned back, with a drawn band of paper on the edge (`rollAt()` in `src/utils/motion.ts`). A month asked for while a page turns wins.
 - **Race page** (`app/race/[id].tsx`): id = a race of the list or an own row. **Countdown** on Home (`Countdown.tsx`) reads the clock every second, only while the screen has focus.
 - **Result:** `run_id` on `my_races`; `guessRun()` offers the longest run of that day within 10 % of the distance, for 14 days.
+
+### Friends in races (RA-68)
+
+- **`race_invites`** (entry = the inviter's `my_races` row, friend, `open` / `in` / `out`, joined = the friend's own row) has Row Level Security on and no grants. Three functions, called only from `src/api/races.ts`: `invite_to_race()` (accepted friends only, at most 20 per race), `answer_race()` (makes the friend's own race), `races_home()` (open invitations to me, and who runs my races with me). A target time never leaves. `my_races` keeps its own-rows-only rule.
+- **Only the two people of an invitation see each other.** Two friends I added don't.
+- **Triggers on `my_races`** (`private.race_changed()`) keep it right however a race changed, also by the sync: removing mine drops my invitations, removing a joined one makes it `out`, adding a race of the list myself answers every invitation to it, and a changed race by hand updates its direct copies (only the changed fields; a copy doesn't pass them on, so nothing reaches a friend's friend). The end of a friendship deletes the invitations; each keeps their own race.
+- **Phone:** in memory only (`useRaceStore.home`), read when the app opens and on the calendar and race pages. `invited()` and `runnersOf()` in `src/races/races.ts` decide what shows. `invite()` syncs first, because the race must be on the server.
+- **Message:** `private.tell_race()`, switch `raceInvite` (on), a tap opens the day in the calendar. Asked again after a no: another message.
+- **After any change** run `supabase/tests/races.sql` and `notifications.sql`.
 
 ### Pictures in the app
 

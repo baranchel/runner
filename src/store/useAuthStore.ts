@@ -37,6 +37,7 @@ const syncThenImport = () => {
   register()
   useFriendsStore.getState().loadHome()  // RA-48: requests and kudos for the badge on the People tab
   useCoachStore.getState().loadHome()    // RA-49: coach requests (the badge) and whether I coach anyone
+  useRaceStore.getState().loadHome()     // RA-68: races friends added me to
 }
 const syncSoon = () => setTimeout(syncThenImport, 0)
 
@@ -49,6 +50,7 @@ onSessionChange(session => {
     currentUser = userId
     useFriendsStore.getState().reset()  // memory only, so also when one account replaces another without a logout
     useCoachStore.getState().reset()
+    useRaceStore.getState().reset()     // friends in races too
     if (userId) {
       // The phone holds one user's data. Another owner (e.g. app killed mid-logout) → start clean.
       if (getMeta('owner') !== userId) { clearAll(); clearMessages(); setMeta('owner', userId) }
@@ -62,7 +64,6 @@ onSessionChange(session => {
       useRunTypeStore.getState().reset()
       useShoeStore.getState().reset()
       useTargetStore.getState().reset()
-      useRaceStore.getState().reset()
       useProfileStore.getState().reset()
       useNews.getState().reset()
     }

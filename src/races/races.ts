@@ -1,4 +1,5 @@
 // RA-67 / RA-68: what the calendar shows. Pure. Check: node src/races/races.check.ts
+import type { Person } from '../friends/friends.ts'
 import { addDays } from '../insights/summary.ts'
 import { fmtDistance, parseMMSS } from '../utils/format.ts'
 import { daysIntoWeek, type DistUnit, type WeekStart } from '../utils/units.ts'
@@ -66,6 +67,49 @@ export function creditOf(credit: string): { text: string; url: string | null } {
   return m ? { text: m[1], url: m[2] } : { text: credit, url: null }
 }
 
+// ─── Friends (RA-68) ─────────────────────────────────────────────────────────
+
+/** What races_home() sends. An invitation I haven't answered; name … start only for a race its inviter added by hand. km = the inviter's distance. */
+export interface Invite {
+  entry: string; person: Person; raceId: string | null; km: number | null
+  name: string | null; date: string | null; city: string | null; start: string | null
+}
+/** Someone who runs one of my races with me, whoever added whom. mine = my own row. */
+export interface Runner { mine: string; raceId: string | null; person: Person; state: 'open' | 'in' | 'out'; status: Status | null; km: number | null }
+export interface RacesHome { invites: Invite[]; people: Runner[] }
+
+/** A race friends added me to. entry = the invitation to answer: one answer counts for everyone who added me to it. */
+export interface Invited { entry: string; race: Race | null; name: string; date: string; city: string | null; code: string; tz: string | null; start: string | null; km: number | null; people: Person[] }
+const keyOf = (raceId: string | null, name: string, date: string) => raceId ?? `${name}|${date}`
+/** By date, one per race; a race by hand is the same one when name and date are (it can come from two friends). Without those that are over, cancelled, or mine already. */
+export function invited(invites: readonly Invite[], races: readonly Race[], own: readonly Mine[], now: number): Invited[] {
+  const table = new Map(races.map(r => [r.id, r])), taken = new Set(own.map(m => keyOf(m.race?.id ?? null, m.name, m.date))), out = new Map<string, Invited>()
+  for (const i of invites) {
+    const race = i.raceId ? table.get(i.raceId) ?? null : null, name = race?.name ?? i.name, date = race?.date ?? i.date
+    if (!name || !date || (i.raceId && (!race || race.cancelled)) || taken.has(keyOf(i.raceId, name, date)) || dayOver(date, race?.tz ?? null, now)) continue
+    const key = keyOf(i.raceId, name, date), same = out.get(key)
+    if (same) same.people.push(i.person)
+    else out.set(key, { entry: i.entry, race, name, date, city: race ? race.city : i.city, code: race?.code ?? codeOf(name, i.city), tz: race?.tz ?? null, start: race ? null : i.start, km: i.km, people: [i.person] })
+  }
+  return [...out.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+const RANK = { in: 0, open: 1, out: 2 }
+/** Everyone in a race of mine, each once: running first, then who hasn't answered, then who isn't running. */
+export function runnersOf(m: Mine, people: readonly Runner[]): Runner[] {
+  const best = new Map<string, Runner>()
+  for (const p of people) {
+    if (p.mine !== m.row.id && !(m.race && p.raceId === m.race.id)) continue   // the race's id too: the same race can be there twice
+    const was = best.get(p.person.id)
+    if (!was || RANK[p.state] < RANK[was.state]) best.set(p.person.id, p)
+  }
+  return [...best.values()].sort((a, b) => RANK[a.state] - RANK[b.state])
+}
+/** "Signed up · Marathon" · "Interested" · "Not answered yet" · "Not running". */
+export const runnerText = (r: Runner, u: DistUnit): string =>
+  r.state === 'open' ? 'Not answered yet' : r.state === 'out' ? 'Not running'
+    : r.status === 'interested' ? 'Interested' : ['Signed up', r.km && distName(r.km, u)].filter(Boolean).join(' · ')
+
 // ─── The race page ───────────────────────────────────────────────────────────
 
 /** "06:45" → 6.75. */
@@ -110,7 +154,7 @@ export type Tile =
   | { kind: 'race'; code: string }
 export interface Cell { date: string; day: number; tile: Tile | null; more: number }   // more = other races that day
 type R = { date: string; distanceKm: number; typeId?: string | null }
-export interface Shown { races: readonly Race[]; mine: readonly Mine[]; invited: readonly Race[]; runs: readonly R[]; today: string; now: number }
+export interface Shown { races: readonly Race[]; mine: readonly Mine[]; invited: readonly Invited[]; runs: readonly R[]; today: string; now: number }
 
 export const monthOf = (date: string): string => date.slice(0, 7)
 export function addMonths(ym: string, n: number): string {
@@ -123,14 +167,14 @@ export function month(ym: string, d: Shown, ws: WeekStart): (Cell | null)[] {
   const first = `${ym}-01`, [y, m] = ym.split('-').map(Number)
   const lead = daysIntoWeek(new Date(y, m - 1, 1, 12), ws), days = new Date(y, m, 0, 12).getDate()
   const own = d.mine.filter(x => monthOf(x.date) === ym), taken = new Set(d.mine.map(x => x.race?.id))
-  const invited = d.invited.filter(r => monthOf(r.date) === ym && !taken.has(r.id)), asked = new Set(invited.map(r => r.id))
+  const added = d.invited.filter(r => monthOf(r.date) === ym), asked = new Set(added.map(r => r.race?.id))
   const others = d.races.filter(r => monthOf(r.date) === ym && r.date >= d.today && !r.cancelled && !taken.has(r.id) && !asked.has(r.id))
   const runs = d.runs.filter(r => r.distanceKm > 0 && monthOf(r.date) === ym)
   return Array.from({ length: 42 }, (_, i) => {
     const day = i - lead + 1
     if (day < 1 || day > days) return null
     const date = addDays(first, day - 1), on = (x: { date: string }) => x.date === date
-    const a = own.filter(on), b = invited.filter(on), c = others.filter(on), ran = runs.filter(on), n = a.length + b.length + c.length
+    const a = own.filter(on), b = added.filter(on), c = others.filter(on), ran = runs.filter(on), n = a.length + b.length + c.length
     const best = a.find(x => x.row.status === 'signed') ?? a[0]
     const tile: Tile | null = best ? { kind: 'mine', code: best.code, signed: best.row.status === 'signed' }
       : b.length ? { kind: 'invited', code: b[0].code }
