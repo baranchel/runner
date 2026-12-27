@@ -12,14 +12,14 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar works on Windows (no Mac), tests in the installed preview build on his iPhone (JS changes via `eas update --branch preview --environment preview`), not `expo start` (Bar, 2026-12-16). Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2026-12-25)
+## Next session: start here (updated 2026-12-27)
 
-### START HERE: where the last session stopped (2026-12-25)
+### START HERE: where the last session stopped (2026-12-27)
 
 - **Now (2026-12-25), `feature/race-friends` (RA-68, part B, merged):** same spec and plan as `feature/races` below (plan Tasks 8 and 9). Add friends to a race, "I'm in" / "No thanks" on Home and in the calendar, who runs with me on the race page, the message with its switch "Race invitations". JS + one SQL migration, no new build.
-  - **Setup:** `supabase/migrations/2026-12-25-race-friends.sql` in Supabase **before** the `eas update`, then the seven SQL tests.
+  - **Setup that was needed (done):** `supabase/migrations/2026-12-25-race-friends.sql` in Supabase **before** the `eas update`, then the seven SQL tests.
   - tsc, all 43 self-checks and the iOS bundle pass; the seven SQL tests pass on a local Postgres, fresh and migrated, and catch faults planted on purpose. An independent review found no leak and no data loss; its four findings are fixed.
-  - **Phone test open (two accounts):** add a friend, both answers, the message and its tap, asked again after a no, a race by hand whose date changes, removing on both sides.
+  - **Phone test passed** (Bar, 2026-12-27). The migration is run. **Not yet confirmed by Bar:** the seven SQL tests in Supabase; `races.sql` stopped there once on a mistake in the test itself (a signed-out user has no rights at all there), which is fixed.
   - The message says "Dana added you to Tel Aviv Marathon", without "the", because names typed by hand would read wrong with it.
   - **Release (RA-33):** names of races typed by hand reach friends (report and block rules); the privacy policy mentions invitations.
 - **Before that (2026-12-25), `feature/races` (RA-67 + RA-68, part A, merged):** spec `docs/superpowers/specs/2026-12-25-races-calendar-design.md` (approved), plan `docs/superpowers/plans/2026-12-25-races-calendar.md`. Calendar with past runs and coming races, race page, my races, countdown on Home, results. JS + SQL, no new build.
