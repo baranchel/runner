@@ -1287,6 +1287,8 @@ begin
     perform private.send(jsonb_build_object('to', d.token, 'data', data, 'collapseId', left(tell.key, 64),
         'title', replace(title, '{dist}', coalesce(private.dist_text(km, d.unit), '')),
         'body', replace(replace(body, '{dist}', coalesce(private.dist_text(km, d.unit), '')), '{pace}', coalesce(private.pace_text(km, sec, d.unit), '')))
+      -- the buttons under a held message; the phone knows them by this name (BUTTONS in src/notify/notify.ts)
+      || case when data ->> 'kind' in ('request', 'race', 'friendRun', 'traineeRun') then jsonb_build_object('categoryId', data ->> 'kind') else '{}' end
       || case when still then '{"interruptionLevel": "passive"}' else '{"sound": "default"}' end::jsonb);
   end loop;
 end $$;
@@ -1296,7 +1298,8 @@ create function private.tell_friendship() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'INSERT' and new.accepted_at is null and private.wants(new.addressee, 'request') then
-    perform private.tell(new.addressee, 'Friend request', private.name_of(new.requester, true) || ' wants to be your friend', '{"kind": "request"}', 'fr-' || new.requester);
+    perform private.tell(new.addressee, 'Friend request', private.name_of(new.requester, true) || ' wants to be your friend',
+      jsonb_build_object('kind', 'request', 'person', new.requester), 'fr-' || new.requester);
   elsif tg_op = 'UPDATE' and old.accepted_at is null and new.accepted_at is not null and private.wants(new.requester, 'accepted') then
     perform private.tell(new.requester, 'You have a new friend', private.name_of(new.addressee, true) || ' accepted your friend request',
       jsonb_build_object('kind', 'person') || private.who_data(new.addressee), 'fa-' || new.addressee);
@@ -1314,7 +1317,8 @@ create function private.tell_coaching() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'INSERT' and new.accepted_at is null and private.wants(new.trainee, 'coachRequest') then
-    perform private.tell(new.trainee, 'Coach request', private.name_of(new.coach, true) || ' wants to coach you', '{"kind": "request"}', 'cr-' || new.coach);
+    perform private.tell(new.trainee, 'Coach request', private.name_of(new.coach, true) || ' wants to coach you',
+      jsonb_build_object('kind', 'request', 'person', new.coach, 'coach', true), 'cr-' || new.coach);
   elsif tg_op = 'UPDATE' and old.accepted_at is null and new.accepted_at is not null and private.wants(new.coach, 'coachAccepted') then
     perform private.tell(new.coach, 'You have a new trainee', private.name_of(new.trainee, true) || ' accepted you as coach',
       jsonb_build_object('kind', 'trainee') || private.who_data(new.trainee), 'ca-' || new.trainee);
@@ -1363,7 +1367,7 @@ begin
   select left(coalesce(r.name, m.name), 80), coalesce(r.date, m.date) into what, day
   from public.my_races m left join public.races r on r.id = m.race_id where m.id = new.entry;
   perform private.tell(new.friend, 'Race with ' || private.name_of(new.inviter), private.name_of(new.inviter) || ' added you to ' || what || ' · ' || to_char(day, 'Mon FMDD'),
-    jsonb_build_object('kind', 'race', 'day', day), 'ri-' || new.entry, once => 'ri-' || new.inviter);
+    jsonb_build_object('kind', 'race', 'day', day, 'entry', new.entry), 'ri-' || new.entry, once => 'ri-' || new.inviter);
   return null;
 exception when others then raise warning 'notify: %', sqlerrm; return null;
 end $$;

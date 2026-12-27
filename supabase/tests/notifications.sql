@@ -67,6 +67,8 @@ begin
 
   -- ─── friend request and approval ───
   perform pg_temp.as_user(bob); perform public.send_request(ann, '{}');
+  select message into m from public.t_sent limit 1;
+  assert m ->> 'categoryId' = 'request' and m -> 'data' = jsonb_build_object('kind', 'request', 'person', bob), 'button Accept';
   perform pg_temp.is_eq(pg_temp.got(), 'ann: Friend request | Bob Baker wants to be your friend', 'request');
   perform public.send_request(ann, '{}');
   perform pg_temp.is_eq(pg_temp.got(), '', 'asking again while it waits');
@@ -77,7 +79,7 @@ begin
   assert m ->> 'sound' is null and m ->> 'interruptionLevel' = 'passive', 'cancel and ask again: no second sound within the hour';
   perform pg_temp.as_user(ann); perform public.approve_request(bob, '{}'); 
   select message into m from public.t_sent;
-  assert m ->> 'sound' = 'default' and m -> 'data' ->> 'kind' = 'person' and (m -> 'data' ->> 'person')::uuid = ann and m -> 'data' ->> 'name' = 'Ann Archer', 'approved: opens her page';
+  assert m ->> 'sound' = 'default' and m -> 'data' ->> 'kind' = 'person' and not m ? 'categoryId' and (m -> 'data' ->> 'person')::uuid = ann and m -> 'data' ->> 'name' = 'Ann Archer', 'approved: opens her page';
   perform pg_temp.is_eq(pg_temp.got(), 'bob: You have a new friend | Ann Archer accepted your friend request', 'approved');
   perform public.approve_request(bob, '{}'); perform public.set_shares(bob, '{type}');
   perform pg_temp.is_eq(pg_temp.got(), '', 'a retry and a change of shares');
@@ -91,7 +93,7 @@ begin
   assert public.friends_home() -> 'friends' -> 0 -> 'notify' = 'true', 'the switch comes back';
   perform pg_temp.run_of(ann, r1);
   select message into m from public.t_sent;
-  assert m -> 'data' ->> 'kind' = 'friendRun' and (m -> 'data' ->> 'run')::uuid = r1, 'opens the run';
+  assert m ->> 'categoryId' = 'friendRun' and m -> 'data' ->> 'kind' = 'friendRun' and (m -> 'data' ->> 'run')::uuid = r1, 'opens the run';
   perform pg_temp.is_eq(pg_temp.got(), 'bob: Ann ran 5.22 mi | 8:51/mi', 'in his own unit, and Ann hears nothing about herself');
   perform pg_temp.run_of(bob, gen_random_uuid());
   perform pg_temp.is_eq(pg_temp.got(), '', 'his choice is not hers');
@@ -134,6 +136,8 @@ begin
 
   -- ─── coach ───
   perform pg_temp.as_user(cat); perform public.send_coach_request(ann);
+  select message into m from public.t_sent limit 1;
+  assert m ->> 'categoryId' = 'request' and m -> 'data' = jsonb_build_object('kind', 'request', 'person', cat, 'coach', true), 'button Accept, for a coach';
   perform pg_temp.is_eq(pg_temp.got(), 'ann: Coach request | Cat wants to coach you', 'coach request');
   perform pg_temp.run_of(ann, gen_random_uuid());
   perform pg_temp.is_eq(pg_temp.got(), '', 'a waiting coach hears nothing');
@@ -258,7 +262,7 @@ begin
   insert into public.my_races (id, status, name, date, target_sec) values (e, 'signed', 'Park run', current_date + 30, 1500), (e2, 'signed', 'Other run', current_date + 40, null);
   perform public.invite_to_race(e, array[bob]);
   select message into m from public.t_sent;
-  assert m ->> 'sound' = 'default' and m -> 'data' = jsonb_build_object('kind', 'race', 'day', current_date + 30), 'opens its day';
+  assert m ->> 'sound' = 'default' and m ->> 'categoryId' = 'race' and m -> 'data' = jsonb_build_object('kind', 'race', 'day', current_date + 30, 'entry', e), 'opens its day, with its buttons';
   perform pg_temp.is_eq(pg_temp.got(), 'racebob: Race with Ann | Ann added you to Park run · ' || to_char(current_date + 30, 'Mon FMDD'), 'added');
   perform public.invite_to_race(e, array[bob]);
   perform pg_temp.is_eq(pg_temp.got(), '', 'nothing for the same invitation again');
