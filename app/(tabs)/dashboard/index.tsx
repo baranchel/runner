@@ -16,13 +16,13 @@ import { homeYear, recapYears } from '../../../src/recap/recap'
 import { useUnits, useZoneStarts } from '../../../src/store/useProfileStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useRunTypeStore } from '../../../src/store/useRunTypeStore'
-import { suggestType } from '../../../src/autotype/suggest'
+import { guessType } from '../../../src/autotype/guess'
 import { cardLevel, displayName, shoeDistance, shoeKmText } from '../../../src/shoes/shoes'
 import { useShoeStore } from '../../../src/store/useShoeStore'
 import { useTargets } from '../../../src/store/useTargetStore'
 import { isActive } from '../../../src/targets/targets'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
-import { blockLabels, defaultFor, detect, isFartlek, label, labelRows, subProblem } from '../../../src/subtypes/subtypes'
+import { blockLabels, label, labelRows, subProblem } from '../../../src/subtypes/subtypes'
 import type { Run } from '../../../src/types'
 import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../../src/utils/format'
 import { tapFeel } from '../../../src/utils/haptics'
@@ -287,7 +287,7 @@ function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
 
 // ─── New run card (RA-39) ─────────────────────────────────────────────────────
 // Runs that started after signup wait here until the user answers (a type or Unclassified).
-// RA-15: the card suggests a type when suggestType() has a good guess; else it asks as before.
+// RA-15: the card suggests a type when guessType() has a good guess; else it asks as before.
 
 function NewRunHead({ count }: { count?: number }) {
   return (
@@ -313,14 +313,9 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const waiting = runs.filter(r => r.needsType)  // store is newest first
   const run: Run | undefined = waiting[waiting.length - 1]  // oldest first
   // Recomputed, never stored. Hook stays above the early returns.
-  const suggestion = useMemo(() => (run ? suggestType(run, runs, types) : null), [run, runs, types])
+  const suggestion = useMemo(() => (run ? guessType(run, runs, types) : null), [run, runs, types])
   // One tap: the blocks the run would get once it has the suggested type, so Confirm saves both.
-  const blocks = useMemo(() => {
-    if (!run || !suggestion) return null
-    const fartlek = isFartlek(types.find(t => t.id === suggestion.typeId)?.name)
-    const sub = detect({ ...run, typeId: suggestion.typeId }, defaultFor(runs, suggestion.typeId), fartlek)
-    return sub && label(sub, du) && !subProblem(sub) ? sub : null
-  }, [run, runs, suggestion, types, du])
+  const blocks = suggestion?.blocks ?? null
   // A run with no sub-type step goes straight to the next waiting run, whose Confirm sits in the same place:
   // a quick double tap must not type that run unseen.
   const lastChoice = useRef(0)
@@ -389,7 +384,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
     setFeelId(run.id)
     if (typeId) setConfirmId(run.id)  // Unclassified has no sub-type → no step 2
   }
-  const suggested = suggestion ? types.find(t => t.id === suggestion.typeId) : undefined
+  const suggested = suggestion?.type
   // Confirm with blocks = type + blocks in one tap (no step 2); without blocks = type only, as before.
   const confirm = (typeId: string) => {
     if (!blocks) return choose(typeId)
