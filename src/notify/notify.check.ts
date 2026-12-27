@@ -1,10 +1,11 @@
 // Run: node src/notify/notify.check.ts
 import assert from 'node:assert/strict'
-import { bestTitle, dailyAt, isOn, LINES, nextRecap, personChoice, personOn, recapAt, routeOf, runMessage, traineeMode, withSwitch, type Notify } from './notify.ts'
+import { readFileSync } from 'node:fs'
+import { BUTTONS, dailyAt, idIn, isOn, nextRecap, personChoice, personOn, quietAt, recapAt, reminderOf, routeOf, traineeMode, withSwitch, type Notify } from './notify.ts'
 
 // ─── settings: everything on, except friends' runs ───
 for (const n of [null, undefined, {}]) {
-  for (const k of ['run', 'best', 'request', 'accepted', 'kudos', 'raceInvite', 'coachRequest', 'coachTarget', 'coachAccepted', 'recap'] as const) assert.equal(isOn(n, k), true, k)
+  for (const k of ['run', 'request', 'accepted', 'kudos', 'raceInvite', 'coachRequest', 'coachTarget', 'coachAccepted', 'recap'] as const) assert.equal(isOn(n, k), true, k)
   assert.equal(isOn(n, 'friendRuns'), false)
   assert.equal(traineeMode(n), 'each')
   assert.equal(dailyAt(n), '20:00')
@@ -28,31 +29,29 @@ for (const [n, trainee, start] of rows) {
   assert.equal(personChoice(start, n, trainee), null, 'back at the general setting = follows it')
 }
 
-// ─── own runs ───
-const run = { id: 'a1b2c3d4-0000-4000-8000-000000000001', distanceKm: 10.2, timeSec: 3182 }
-const plain = runMessage(run, null, null, 'km')!
-assert.ok(LINES.includes(plain.title))
-assert.equal(plain.body, '10.20 km at 5:12/km. What type was it?')
-assert.deepEqual(runMessage(run, null, {}, 'km'), plain, 'the same run, the same line')
-assert.equal(runMessage(run, null, null, 'mi')!.body, '6.34 mi at 8:22/mi. What type was it?')
-assert.equal(runMessage({ ...run, distanceKm: 0 }, null, null, 'km')!.body, '53 min. What type was it?', 'no distance: no pace')
-const best = 'Your fastest 10K ever! 🏆'
-assert.equal(runMessage(run, best, null, 'km')!.title, best)
-assert.equal(runMessage(run, best, { best: false }, 'km')!.title, plain.title)
-assert.equal(runMessage(run, best, { run: false }, 'km')!.title, best)
-assert.equal(runMessage(run, null, { run: false }, 'km'), null)
-assert.equal(runMessage(run, best, { run: false, best: false }, 'km'), null)
-for (const l of LINES) assert.ok(!/today|tonight|morning/i.test(l), 'a run may load later')
-
-const id = run.id
-assert.equal(bestTitle(id, [], []), null)
-assert.equal(bestTitle(id, [{ key: 'w3', kind: 'new', runId: id }, { key: 'd10', kind: 'best', runId: id }], []), best, '1st place before a badge')
-assert.equal(bestTitle(id, [{ key: 'd10', kind: 'best', runId: 'other' }], []), null, "another run's news")
-assert.equal(bestTitle(id, [{ key: 'd10', kind: 'new', runId: id }], []), 'Your first 10K! 🏆')
-assert.equal(bestTitle(id, [{ key: 'd21', kind: 'best', runId: id }], []), 'Your fastest half marathon ever! 🏆')
-assert.equal(bestTitle(id, [{ key: 'longKm', kind: 'best', runId: id }], []), 'Your longest run ever! 🏆')
-assert.equal(bestTitle(id, [{ key: 't500', kind: 'new', runId: id }], [{ runId: id }]), 'New badge: Total 500 km! 🏆')
-assert.equal(bestTitle(id, [], [{ runId: id }]), 'Target reached! 🎯')
+// ─── reminder: only what is open, one message for runs that loaded together ───
+const run = { id: 'a1b2c3d4-0000-4000-8000-000000000001', distanceKm: 10.2, timeSec: 3182, needsType: true, rpe: null as number | null }
+const id = run.id, long = { id: 'long', name: 'Long' }
+const says = (r: Parameters<typeof reminderOf>[0], g: typeof long | null = null, n: Notify | null = null) => { const m = reminderOf(r, g, n, 'km'); return m && [m.title, m.body, m.buttons.map(b => b[1]).join(' | ') || null] }
+assert.deepEqual(says([run]), ['How was your run?', '10.20 km at 5:12/km. Add its type and rate it from 1 to 10.', null])
+assert.deepEqual(says([run], long), ['How was your run?', '10.20 km at 5:12/km. Suggested type: Long. Hold to confirm the type, or open the app to rate the run from 1 to 10.', 'Confirm type: Long | Open app to rate'])
+assert.deepEqual(says([{ ...run, rpe: 4 }]), ['What kind of run was it?', '10.20 km at 5:12/km. Choose its type.', null])
+assert.deepEqual(says([{ ...run, rpe: 4 }], long), ['What kind of run was it?', '10.20 km at 5:12/km. Suggested type: Long. Hold to confirm the type.', 'Confirm type: Long'])
+assert.deepEqual(says([{ ...run, needsType: false }], long), ['How did it feel?', '10.20 km at 5:12/km. Rate it from 1 to 10.', null], 'a run with a type offers none')
+assert.equal(says([{ ...run, needsType: false, rpe: 4 }]), null, 'nothing open')
+assert.equal(says([]), null, 'the run was deleted')
+assert.equal(says([run], long, { run: false }), null, 'switched off')
+assert.equal(reminderOf([run], null, null, 'mi')!.body, '6.34 mi at 8:22/mi. Add its type and rate it from 1 to 10.')
+assert.equal(says([{ ...run, distanceKm: 0 }])![1], '53 min. Add its type and rate it from 1 to 10.', 'no distance: no pace')
+assert.deepEqual(says([run, { ...run, id: 'b' }]), ['2 runs are waiting for you', 'Add their types and rate them from 1 to 10.', null])
+assert.deepEqual(says([run, { ...run, id: 'b', needsType: false, rpe: 4 }]), says([run]), 'one of two is done')
+assert.deepEqual(says([{ ...run, needsType: false }, { ...run, id: 'b', needsType: false }])![1], 'Rate them from 1 to 10.')
+assert.equal(routeOf(reminderOf([run, { ...run, id: 'b' }], null, null, 'km')!.data), '/dashboard')
+assert.equal(routeOf(reminderOf([{ ...run, needsType: false }, { ...run, id: 'b', needsType: false }], null, null, 'km')!.data), `/run/${id}/feel`)
+assert.deepEqual(reminderOf([run], long, null, 'km')!.data, { kind: 'remind', run: id, type: 'long' })
+assert.equal(routeOf(reminderOf([run], long, null, 'km')!.data), '/dashboard', 'the New run card')
+assert.equal(routeOf(reminderOf([{ ...run, needsType: false }], null, null, 'km')!.data), `/run/${id}/feel`)
+assert.deepEqual([21, 22, 3, 7].map(h => quietAt(new Date(2026, 0, 1, h))), [false, true, true, false])
 
 // ─── year recap: Dec 26 at 10:00; installed later = the next day, until Jan 14 ───
 const d = (y: number, m: number, day: number, h = 12) => new Date(y, m - 1, day, h)
@@ -82,6 +81,15 @@ assert.equal(routeOf({ kind: 'recap', year: 2026 }), '/recap/2026')
 assert.equal(routeOf({ kind: 'race', day: '2027-03-19' }), '/calendar?day=2027-03-19')
 assert.deepEqual(routeOf({ kind: 'person', person: p, name: 'Dana Levi', username: null }), { pathname: '/person/[id]', params: { id: p, name: 'Dana Levi', username: '' } })
 assert.deepEqual(routeOf({ kind: 'trainee', person: p, name: 'Dana Levi', username: 'dana' }), { pathname: '/trainee/[tid]', params: { tid: p, name: 'Dana Levi', username: 'dana' } })
-for (const bad of [null, undefined, 'x', {}, { kind: 'evil', url: 'https://x' }, { kind: 'kudos' }, { kind: 'kudos', run: '../../x' }, { kind: 'person', person: p }, { kind: 'recap', year: 'x' }, { kind: 'race' }, { kind: 'race', day: '2027-03-19&x=1' }])
+for (const bad of [null, undefined, 'x', {}, { kind: 'evil', url: 'https://x' }, { kind: 'kudos' }, { kind: 'kudos', run: '../../x' }, { kind: 'person', person: p }, { kind: 'recap', year: 'x' }, { kind: 'race' }, { kind: 'race', day: '2027-03-19&x=1' }, { kind: 'remind', run: '../x', rate: true }])
   assert.equal(routeOf(bad), '/dashboard')
+
+// ─── buttons ───
+for (const [kind, list] of Object.entries(BUTTONS)) {
+  assert.ok(!/[:-]/.test(kind), 'expo: not in a category name')
+  assert.ok(readFileSync(new URL('../../supabase/schema.sql', import.meta.url), 'utf8').includes(`'${kind}'`), `the server sends ${kind}`)
+  assert.equal(new Set(list.map(b => b[0])).size, list.length)
+}
+assert.equal(idIn({ run: id }, 'run'), id)
+for (const bad of [null, 'x', {}, { run: 5 }, { run: '../x' }]) assert.equal(idIn(bad, 'run'), null)
 console.log('notify.check: ok')

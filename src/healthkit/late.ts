@@ -1,12 +1,7 @@
-// RA-59: a run now loads right after it ends, but the Watch can send heart rate and distance later. Such a run is read again. Pure. Check: node src/healthkit/late.check.ts
+// RA-59: the app may be opened right after a run, but the Watch can send heart rate and distance later. Such a run is read again. Pure. Check: node src/healthkit/late.check.ts
 import type { RunRow } from '../db/merge.ts'
 
 const HOUR = 3_600_000
-/** A phone app often saves its copy of a run before the Watch does, and the Watch's copy must win (dedupe.ts): the next wake or opening sees both.
- *  hasWatch: their last runs have heart rate, so a Watch copy is likely. */
-export const waitsForWatch = (todo: readonly { isWatch: boolean; end: number }[], hasWatch: boolean, now: number) =>
-  hasWatch && todo.some(c => !c.isWatch && isLate(c.end, now))
-
 export interface Late { id: string; end: number }
 /** Read less than an hour after the run ended: maybe not complete yet. */
 export const isLate = (end: number, now: number) => now - end < HOUR

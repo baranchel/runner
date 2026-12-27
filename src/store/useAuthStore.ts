@@ -4,8 +4,9 @@ import { useNews } from '../achievements/useAchievements'
 import { onSessionChange, type Session } from '../api/auth'
 import { clearAll, getMeta, setMeta } from '../db/queries'
 import { onPulled } from '../db/sync'
-import { importNewRuns, inBackground } from '../healthkit/importRuns'
+import { importNewRuns } from '../healthkit/importRuns'
 import { clearMessages, register } from '../notify/native'
+import { planReminders } from '../notify/remind'
 import { useCoachStore } from './useCoachStore'
 import { useFriendsStore } from './useFriendsStore'
 import { useProfileStore } from './useProfileStore'
@@ -28,12 +29,12 @@ function loadStores() {
   useRaceStore.getState().load()
 }
 onPulled(loadStores)
+useRunStore.subscribe(() => planReminders())  // RA-59: classified or rated → the reminder changes or goes
 
 // Supabase calls must not run inside its auth callback (it holds a lock) → start sync on the next tick.
 // importNewRuns() syncs first, then imports from HealthKit (just a sync when Health isn't connected).
 const syncThenImport = () => {
   importNewRuns()
-  if (inBackground()) return  // RA-59: iOS woke us for a new run; opening the app comes through here again
   register()
   useFriendsStore.getState().loadHome()  // RA-48: requests and kudos for the badge on the People tab
   useCoachStore.getState().loadHome()    // RA-49: coach requests (the badge) and whether I coach anyone
