@@ -1,14 +1,13 @@
 // The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, who sees maps, targets from a coach, new kudos.
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { approveCoach } from '../../src/api/coach'
 import { approveRequest } from '../../src/api/friends'
 import { COACH_SEES, PersonRow, Small } from '../../src/components/Person'
 import { Chevron, Group } from '../../src/components/ui'
 import { declineCoach, dropFriendRequest, reloadPeople } from '../../src/friends/endLinks'
-import { askOnce } from '../../src/notify/native'
-import { uploadRoutes } from '../../src/routes/uploadRoutes'
+import { approve as answer } from '../../src/friends/approve'
 import { kudosByRun, names, toChoose, willSee, type Link, type NewKudos, type Person } from '../../src/friends/friends'
 import { syncNow } from '../../src/db/sync'
 import { useCoachStore } from '../../src/store/useCoachStore'
@@ -59,13 +58,8 @@ export default function Waiting() {
   const approve = async (p: Person, call: () => Promise<{ data: boolean } | null>) => {
     if (busy) return
     setBusy(true)
-    const res = await call()
+    await answer(p, call)
     setBusy(false)
-    if (!res) return Alert.alert("Couldn't save", 'Check your connection and try again.')
-    if (!res.data) Alert.alert('Request not there any more', `${first(p)} cancelled it.`)
-    else askOnce()
-    reloadPeople()
-    uploadRoutes(true)  // asks the server first: nothing is sent when nobody may see routes
   }
   // my coach sees everything anyway, so there is nothing to choose (null)
   const approveFriend = (l: Link) => (l.coachesMe ? approve(l.person, () => approveRequest(l.person.id, null)) : open(l.person, 'approve'))
