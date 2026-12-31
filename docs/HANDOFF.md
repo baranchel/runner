@@ -17,9 +17,9 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 ### 2026-12-31: profile picture (RA-71), `feature/avatars`
 
 - Photo or initials; ready-made avatars dropped for now (RA-71's text still lists them). Spec and plan `2026-12-31-profile-picture`. Built from `feature/photo-native` (merge that first, with a merge commit).
-- **Setup, in this order:** build 1.7.0 on the phones, `supabase/migrations/2026-12-31-profile-photo.sql`, the seven SQL tests, then `eas update`.
+- **Setup:** the migration `2026-12-31-profile-photo.sql` is in Supabase and the seven SQL tests passed there (run by Claude, 2026-12-31). Left: build 1.7.0 on the phones, then `eas update`.
 - An independent review found no security hole and eight other points (dropped connections, logout during a save, notification links, crop), all fixed.
-- tsc, all 43 self-checks and the iOS bundle pass. Not run yet: the migration and SQL tests; nothing seen on a phone.
+- tsc, all 43 self-checks and the iOS bundle pass. Nothing seen on a phone yet.
 - **Release (RA-33):** report and block; the privacy policy mentions photos.
 - **Next:** run photo (RA-70) on `feature/run-photo`; it needs no new build.
 
