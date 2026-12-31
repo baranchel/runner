@@ -16,7 +16,13 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ### START HERE: where the last session stopped (2026-12-27)
 
-- **Now (2026-12-25), `feature/race-friends` (RA-68, part B, merged):** same spec and plan as `feature/races` below (plan Tasks 8 and 9). Add friends to a race, "I'm in" / "No thanks" on Home and in the calendar, who runs with me on the race page, the message with its switch "Race invitations". JS + one SQL migration, no new build.
+- **Now (2026-12-27), `feature/run-reminder` (RA-59, merged):** runs load when the app is opened; loading in the background is out (it worked, but 64 minutes after the run). One hour after a run loaded a message asks for what is missing: type, effort or both. Holding it shows "Confirm type: Long" (when the app has a guess) and "Open app to rate". Other messages got buttons too: Accept (friend, coach), I'm in / No thanks (race), Give kudos (friend's or trainee's run). No new build.
+  - `supabase/migrations/2026-12-27-notification-buttons.sql` is in Supabase (run by Claude, 2026-12-27; every function of `schema.sql` is the same there, `notifications.sql` passed). The server buttons show once the `eas update` is on the phone. From now on Claude runs migrations and SQL tests itself, after Bar's OK.
+  - tsc, all 43 self-checks and the iOS bundle pass; the seven SQL tests pass on a local Postgres, fresh and migrated. **Not tested on a phone yet:** each button with the app closed, the reminder after an hour, its text after adding only the type, no message after adding both, the button with the app closed, several runs together.
+  - Friends and coaches hear about a run only once the runner has opened the app, and not at all when that is more than 24 hours after the run started.
+  - The next native build no longer has the Health background right (`app.json`) nor `plugins/background-start.js`. Remove the clean-up (`WATCHING` in `importRuns.ts`) with it.
+  - No buttons for the effort (Bar): it is a number from 1 to 10.
+- **Before that (2026-12-25), `feature/race-friends` (RA-68, part B, merged):** same spec and plan as `feature/races` below (plan Tasks 8 and 9). Add friends to a race, "I'm in" / "No thanks" on Home and in the calendar, who runs with me on the race page, the message with its switch "Race invitations". JS + one SQL migration, no new build.
   - **Setup that was needed (done):** `supabase/migrations/2026-12-25-race-friends.sql` in Supabase **before** the `eas update`, then the seven SQL tests.
   - tsc, all 43 self-checks and the iOS bundle pass; the seven SQL tests pass on a local Postgres, fresh and migrated, and catch faults planted on purpose. An independent review found no leak and no data loss; its four findings are fixed.
   - **Migration, the seven SQL tests in Supabase and the phone test: all passed** (Bar, 2026-12-27). In Supabase a signed-out user has no rights at all on new tables, so a test must not read one inside an `assert` (`pg_temp.hidden()` in `races.sql`).
@@ -31,7 +37,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
   - tsc, all 42 self-checks and the iOS bundle pass. Phone test: all good (Bar, 2026-12-25).
 - **State of build 1.6.0 (Bar, 2026-12-25):** on Bar's phone, opens normally. The notifications migration and all six SQL tests are done.
   - **Tested on the phone and fine:** recap story, saving the video, One card, route replay, the kudos notification.
-  - **Still open:** the new-run message and the loading times (Bar runs on 2026-12-26), the "Your 2026 is ready" message, and the other messages about friends and coaching.
+  - **Still open:** the "Your 2026 is ready" message, and the other messages about friends and coaching.
   - **Later:** better wording for the kudos message (needs a SQL migration, no build).
   - **Later, together with the next native build:** update the 16 Expo packages that are slightly behind, add `expo-constants` to `package.json`, remove `newArchEnabled` from `app.json`.
 - **Before that (2026-12-25), `feature/video-recap` (recap video + vibrations, merged):** spec `docs/superpowers/specs/2026-12-25-recap-video-design.md` (approved), plan `docs/superpowers/plans/2026-12-25-recap-video.md`. The recap opens as a full-screen story (tap, hold, X) with Save video below it; Bold / Light, Hide route and One card are in its ••• menu; nine cards in Bar's order, four of them new (all numbers, average run, time on your feet, when I run); the video can be saved. Small vibrations in three places (`expo-haptics`).

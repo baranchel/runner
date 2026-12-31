@@ -1,5 +1,7 @@
 # Notifications (RA-59)
 
+> **Changed by Bar, 2026-12-27:** runs load when the app is opened, not in the background (§4 no longer holds). The message about a new run and the one about achievements are gone. Instead: a reminder 1 hour after a run loaded, only if it has no type or no effort, with the buttons "Confirm type: …" and "Open app to rate". Requests, race invitations and runs of friends and trainees got buttons too. See `architecture.md` → Notifications.
+
 Branch `feature/notifications`. Decided with Bar on 2026-12-25.
 
 ## Goal

@@ -19,7 +19,7 @@ type State = {
   /** What a friend sees of my runs. Shows at once; on a failure home is read again, as the server may have saved it. */
   saveShares: (id: string, shares: Share[]) => Promise<boolean>
   /** Shows at once, goes back if the server refuses. false = it went back; null = ignored, one is on its way for this run. */
-  giveKudos: (x: FeedItem, on: boolean) => Promise<boolean | null>
+  giveKudos: (x: Pick<FeedItem, 'owner' | 'id'>, on: boolean) => Promise<boolean | null>
   openedKudos: () => void
   reset: () => void
 }

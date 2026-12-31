@@ -7,7 +7,6 @@ import { expo } from '../../../app.json'
 import { signOut, deleteAccount } from '../../../src/api/auth'
 import { clearAll, pendingCount } from '../../../src/db/queries'
 import { syncNow } from '../../../src/db/sync'
-import { stopWatching } from '../../../src/healthkit/background'
 import { needsHealthPrompt } from '../../../src/healthkit/permissions'
 import { clearMessages, forget, stay } from '../../../src/notify/native'
 import { coming, inWords, leftTo } from '../../../src/races/races'
@@ -40,7 +39,7 @@ export default function More() {
   useFocusEffect(useCallback(() => { needsHealthPrompt().then(setCanConnect) }, []))
 
   // gate redirects to login on success; an explicit logout wipes the phone's copy
-  const wipe = () => { stopWatching(); clearMessages(); clearAll() }
+  const wipe = () => { clearMessages(); clearAll() }
   const doLogOut = async () => {
     await forget()  // while the server still knows us
     const err = await signOut()
@@ -77,7 +76,7 @@ export default function More() {
 
   const healthHelp = () => Alert.alert('Apple Health',
     'Runs missing? Open the iPhone Settings app → Health → Data Access & Devices → Soleprint, and turn on all categories. ' +
-    'New runs load by themselves, sometimes only when you open the app. You can also pull down on Runs.')
+    'New runs are imported when you open the app or pull down on Runs.')
 
   return (
     <>

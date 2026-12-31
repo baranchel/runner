@@ -29,7 +29,6 @@
       "expo-status-bar",
       "expo-apple-authentication",
       "expo-notifications",
-      "./plugins/background-start",
       [
         "@react-native-google-signin/google-signin",
         {
@@ -41,7 +40,7 @@
         {
           "NSHealthShareUsageDescription": "Soleprint reads your runs and their routes, heart rate, sleep, activity and body data from Apple Health to build your run history and Insights. It never writes to Apple Health.",
           "NSHealthUpdateUsageDescription": false,
-          "background": true
+          "background": false
         }
       ]
     ],

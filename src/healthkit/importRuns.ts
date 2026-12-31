@@ -1,26 +1,24 @@
 // HealthKit → local DB. Read-only on the Health side. Rows are insert-if-missing,
 // so a re-import never touches the user's type, needs_type, notes or edits.
-import { AppState } from 'react-native'
 import { rowToRun, runToRow } from '../db/merge'
-import { newsNow, useNews } from '../achievements/useAchievements'
+import { useNews } from '../achievements/useAchievements'
 import { getEpoch, getMeta, loadRuns, setMeta, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { useRunStore } from '../store/useRunStore'
-import { unitsNow, useProfileStore } from '../store/useProfileStore'
+import { useProfileStore } from '../store/useProfileStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { BEST_KM, reaches } from './bests'
 import { pickNew, type Candidate } from './dedupe'
 import { indoor, mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
 import { isoDate } from '../utils/profile'
-import { watchWorkouts } from './background'
-import { canon, isLate, latePatch, waitsForWatch, type Late } from './late'
+import { canon, isLate, latePatch, type Late } from './late'
 import { getPlan, getStepKm, hasPlanModule, hk } from './native'
 import { applyPlan, historyFor } from './plan'
 import { needsHealthPrompt } from './permissions'
 import { readRoutes } from '../routes/readRoutes'
 import { uploadRoutes } from '../routes/uploadRoutes'
-import { scheduleRecap, show } from '../notify/native'
-import { bestTitle, runMessage } from '../notify/notify'
+import { scheduleRecap } from '../notify/native'
+import { remindLater } from '../notify/remind'
 
 const ANCHOR = 'healthkit_anchor'
 const PLAN_BACKFILL = 'plan_backfill_6'  // RA-40: saved runs got plans + Watch step distances once (_4: goals kept beside open steps; _5: Fast / Steady / Easy levels + goal.kind; _6: planned unit kept on goals, RA-6)
@@ -33,19 +31,16 @@ const BESTS_TRIES_KEY = 'bests_backfill_tries', BESTS_TRIES = 3
 const INDOOR_BACKFILL = 'indoor_backfill_1'  // RA-77: saved indoor runs were marked once
 const INDOOR_TRIES_KEY = 'indoor_backfill_tries', INDOOR_TRIES = 3
 const LATE = 'late_runs'          // RA-59: runs to read again, Late[]
-const LOADED = 'load_times'       // RA-59: when the last 20 runs ended and loaded (preview builds show it)
+const WATCHING = 'health_background_1'   // set by the first version of 1.6.0, which let iOS wake the app for new runs
 const DAY = 86_400_000
-const SYNC_WAIT = 5000            // in the background iOS gives about 25 s for everything
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
 type Progress = (done: number, total: number) => void
 const listeners = new Set<Progress>()
-/** background: that pass is the short one. queried: it has asked Health, so a run added now would be missed → one more pass (again). */
-type Flight = { epoch: number; promise: Promise<number>; background: boolean; queried: boolean; again: boolean }
+/** queried: it has asked Health, so a run added now would be missed → one more pass (again). */
+type Flight = { epoch: number; promise: Promise<number>; queried: boolean; again: boolean }
 let running: Flight | null = null
-/** iOS woke us, nobody is looking. */
-export const inBackground = () => AppState.currentState === 'background'
 
 /** Syncs, then imports running workouts added to Health since last time. Returns how many were saved.
  *  Single-flight per login: a call while one runs gets the same promise (and its progress). */
@@ -53,10 +48,10 @@ export function importNewRuns(onProgress?: Progress): Promise<number> {
   if (onProgress) listeners.add(onProgress)
   // After a logout the old import stops at its next epoch check; this login gets its own.
   if (!running || running.epoch !== getEpoch()) {
-    const mine: Flight = { epoch: getEpoch(), promise: Promise.resolve(0), background: false, queried: false, again: false }
+    const mine: Flight = { epoch: getEpoch(), promise: Promise.resolve(0), queried: false, again: false }
     running = mine
     mine.promise = passes(mine).finally(() => { if (running === mine) running = null })
-  } else if (running.queried || (running.background && !inBackground())) running.again = true
+  } else if (running.queried) running.again = true
   const p = running.promise
   if (onProgress) p.finally(() => listeners.delete(onProgress))
   return p
@@ -65,7 +60,7 @@ export function importNewRuns(onProgress?: Progress): Promise<number> {
 async function passes(f: Flight): Promise<number> {
   let saved = 0
   do {
-    Object.assign(f, { again: false, queried: false, background: inBackground() })
+    Object.assign(f, { again: false, queried: false })
     saved += await run(f).catch(e => { console.warn('[healthkit] import failed', e); return 0 })
   } while (f.again && getEpoch() === f.epoch)
   return saved
@@ -89,11 +84,13 @@ export async function changeRunsFrom(userId: string, from: string | null): Promi
 async function run(f: Flight): Promise<number> {
   const stale = () => getEpoch() !== f.epoch  // logged out meanwhile: write nothing into the next user's data
   const m = await hk()
-  const asked = !(await needsHealthPrompt())
-  if (stale()) return 0
-  if (asked) await watchWorkouts().catch(e => console.warn('[healthkit] no background loading', e))  // first, so the wake that started us joins this pass
+  if (m && getMeta(WATCHING)) {   // ponytail: goes with the next native build
+    await Promise.all([m.clearBackgroundTypes(), m.disableAllBackgroundDelivery()]).then(() => setMeta(WATCHING, ''), () => {})
+    if (stale()) return 0
+  }
   // Pull first, so runs already in the cloud (possibly stored under another app's copy) are known.
-  await (f.background ? Promise.race([syncNow(), new Promise<void>(r => setTimeout(r, SYNC_WAIT))]) : syncNow())
+  await syncNow()
+  const asked = !(await needsHealthPrompt())  // after the sync: the user may have connected Health meanwhile
   if (stale()) return 0
   if (!m) { useNews.getState().check(); return 0 }  // Expo Go: no Health, so no exact times to wait for
   if (!asked) return 0  // not asked yet: an anchor saved now would skip history
@@ -101,7 +98,6 @@ async function run(f: Flight): Promise<number> {
   const createdAt = useAuthStore.getState().session?.user.created_at ?? null
 
   const anchor = getMeta(ANCHOR) || undefined  // '' = read everything again (changeRunsFrom)
-  if (f.background && (!anchor || !getMeta('synced'))) return 0  // the whole history waits for the app to be open
   f.queried = true
   const res = await m.queryWorkoutSamplesWithAnchor({
     filter: { workoutActivityType: m.WorkoutActivityType.running }, limit: 0, anchor,
@@ -123,10 +119,9 @@ async function run(f: Flight): Promise<number> {
     end: r.startedAt ? Date.parse(r.startedAt) + r.timeSec * 1000 : null,
   }))
   const todo = pickNew(cands, saved)  // oldest first: each run's effort history holds the runs before it
-  if (f.background && waitsForWatch(todo, useRunStore.getState().runs.slice(0, 10).some(r => r.avgHr != null), Date.now())) return 0  // anchor not moved
   // effort levels: every saved run + each run imported below (a first import still judges a run by its own 8 weeks)
   const past = useRunStore.getState().runs.map(r => ({ startedAt: r.startedAt, segments: r.segments }))
-  const again = lateRuns(), late: Late[] = [], loaded: LoadTime[] = []
+  const again = lateRuns(), late: Late[] = [], ask: string[] = []
   const progress = (done: number) => listeners.forEach(cb => cb(done, todo.length))
 
   for (let i = 0; i < todo.length; i++) {
@@ -135,9 +130,9 @@ async function run(f: Flight): Promise<number> {
     if (stale()) return 0
     past.push({ startedAt: mapped.startedAt, segments: mapped.segments })
     writeChange('runs', 'insert', { ...runToRow({ ...mapped, needsType: needsType(mapped.startedAt, createdAt) }) })
-    const end = w.endDate.getTime(), now = Date.now()
-    if (isLate(end, now)) late.push({ id: mapped.id, end })
-    if (anchor && now - end < DAY) loaded.push({ end, at: now, background: inBackground() })
+    const end = w.endDate.getTime()
+    if (needsType(mapped.startedAt, createdAt) && (anchor || Date.now() - end < DAY)) ask.push(mapped.id)  // of a first import only today's run
+    if (isLate(end, Date.now())) late.push({ id: mapped.id, end })
     if ((i + 1) % PROGRESS_EVERY === 0) progress(i + 1)
   }
   progress(todo.length)
@@ -146,16 +141,12 @@ async function run(f: Flight): Promise<number> {
   // returns nothing, and an anchor saved then would hide the whole history after access is turned on.
   if (anchor || res.workouts.length > 0) setMeta(ANCHOR, res.newAnchor)
   if (todo.length > 0) {
+    remindLater(ask)
     useRunStore.getState().load()
     useProfileStore.getState().bumpAutoHrMax(useRunStore.getState().runs)
     if (late.length) setMeta(LATE, JSON.stringify([...again, ...late]))
-    if (loaded.length) setMeta(LOADED, JSON.stringify([...loadTimes(), ...loaded].slice(-20)))
-    if (anchor) await announce(todo.map(c => c.uuid))
-    if (stale()) return 0
-    const sent = syncNow()
-    if (f.background) await sent
+    syncNow()
   }
-  if (f.background) return todo.length  // the rest waits for the app to be open
   if (again.length) await readAgain(m, again, stale)
   if (stale()) return 0
   scheduleRecap()
@@ -172,24 +163,9 @@ async function run(f: Flight): Promise<number> {
   return todo.length
 }
 
-/** RA-59: a message per new run, only while nobody is looking at the app. */
-async function announce(ids: string[]) {
-  if (!inBackground()) return
-  const exact = !!getMeta(BESTS_BACKFILL), items = exact ? newsNow() : []   // RA-37: no achievements before every run has its exact times
-  if (exact) useNews.getState().check()   // the full-screen moment waits for the app to be opened
-  const { targets } = useNews.getState(), notify = useProfileStore.getState().profile?.notify
-  for (const r of useRunStore.getState().runs) {
-    if (!ids.includes(r.id.toLowerCase()) || !r.startedAt || Date.now() - Date.parse(r.startedAt) > DAY) continue
-    const message = runMessage(r, bestTitle(r.id, items, targets), notify, unitsNow().dist)
-    if (message && inBackground()) await show(`run-${r.id}`, message, { kind: 'run' })
-  }
-}
-
-type LoadTime = { end: number; at: number; background: boolean }
-export const loadTimes = (): LoadTime[] => JSON.parse(getMeta(LOADED) || '[]')
 const lateRuns = (): Late[] => JSON.parse(getMeta(LATE) || '[]')
 
-/** RA-59: runs that loaded right after they ended get what the Watch sent since. Read at every opening until one read came an hour after the run. */
+/** RA-59: runs that loaded soon after they ended get what the Watch sent since. Read at every opening until one read came an hour after the run. */
 async function readAgain(m: HK, list: Late[], stale: () => boolean) {
   const started = Date.now(), all = loadRuns()
   const failed = new Set<string>()  // locked phone: next time

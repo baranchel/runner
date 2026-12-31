@@ -8,7 +8,7 @@ import { syncNow } from '../../src/db/sync'
 import { reloadPeople } from '../../src/friends/endLinks'
 import { waiting } from '../../src/friends/friends'
 import { onMessages } from '../../src/notify/native'
-import { routeOf } from '../../src/notify/notify'
+import { press } from '../../src/notify/buttons'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { unitsNow, useProfileStore, useZoneStarts } from '../../src/store/useProfileStore'
@@ -23,7 +23,7 @@ function useMoment() {
   const focused = useIsFocused()
   const router = useRouter()
   const ready = useNews(s => (s.moment !== null || s.targets.length > 0) && !s.hold)
-  const [front, setFront] = useState(AppState.currentState !== 'background')  // RA-59: a run that loads in the background must not play it unseen
+  const [front, setFront] = useState(AppState.currentState !== 'background')  // not unseen: the user can leave while a run is loading
   useEffect(() => {
     const sub = AppState.addEventListener('change', x => setFront(x !== 'background'))
     return () => sub.remove()
@@ -40,12 +40,13 @@ function useTaps() {
   const router = useRouter()
   const focused = useIsFocused(), now = useRef(focused)
   now.current = focused
-  useEffect(() => onMessages(data => {
-    const to = routeOf(data) as Href
+  useEffect(() => onMessages((data, button) => { const pressed = Date.now(); press(button, data, route => {
+    const to = route as Href
     if (now.current) return router.navigate(to)
+    if (Date.now() - pressed > 4000) return  // a slow connection: the user opened something meanwhile and may be typing
     router.dismissAll()  // pages and sheets over the tabs: iOS would open the new one behind a sheet
     setTimeout(() => router.navigate(to), 600)
-  }, () => { reloadPeople(); syncNow() }), [])
+  }) }, () => { reloadPeople(); syncNow() }), [])
 }
 
 // RA-48: the server adds up the time per zone of a shared run; it needs the zones this phone works out.

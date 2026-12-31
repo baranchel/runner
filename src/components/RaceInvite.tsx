@@ -14,7 +14,7 @@ import { Link, Primary } from './RaceCard'
 import { RacePicture } from './RacePicture'
 
 /** Asks which distance, then goes on: one of the race's, or typed for a race by hand (empty = none). Cancel does nothing. */
-function askDistance({ race, km }: Invited, u: DistUnit, go: (km: number | null) => void) {
+export function askDistance({ race, km }: Invited, u: DistUnit, go: (km: number | null) => void) {
   if (race) {
     const list = race.distances
     if (list.length < 2) return go(list[0]?.km ?? null)
@@ -32,17 +32,22 @@ function askDistance({ race, km }: Invited, u: DistUnit, go: (km: number | null)
   ], 'plain-text', shown, 'decimal-pad')
 }
 
+/** Sends the answer and says so when it didn't work. */
+export async function answerInvite(item: Invited, yes: boolean, km: number | null): Promise<void> {
+  const res = await useRaceStore.getState().answer(item.entry, yes, km)
+  if (!res) return Alert.alert("Couldn't save", 'Check your connection and try again.')
+  if (res === 'gone') return Alert.alert('Not there any more', `${item.people[0].name.split(' ')[0]} removed this race.`)
+  if (res === 'in') tapFeel()
+}
+
 /** I'm in / No thanks, one answer at a time. */
 export function Answer({ item }: { item: Invited }) {
   const { dist } = useUnits()
   const [busy, setBusy] = useState(false)
   const send = async (yes: boolean, km: number | null) => {
     setBusy(true)
-    const res = await useRaceStore.getState().answer(item.entry, yes, km)
+    await answerInvite(item, yes, km)
     setBusy(false)
-    if (!res) return Alert.alert("Couldn't save", 'Check your connection and try again.')
-    if (res === 'gone') return Alert.alert('Not there any more', `${item.people[0].name.split(' ')[0]} removed this race.`)
-    if (res === 'in') tapFeel()
   }
   return (
     <View style={[s.actions, busy && { opacity: 0.4 }]} pointerEvents={busy ? 'none' : 'auto'}>

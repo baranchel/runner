@@ -1,7 +1,7 @@
 // Run: node src/healthkit/late.check.ts
 import assert from 'node:assert/strict'
 import type { RunRow } from '../db/merge.ts'
-import { isLate, latePatch, waitsForWatch } from './late.ts'
+import { isLate, latePatch } from './late.ts'
 
 const MIN = 60_000, end = Date.parse('2026-12-25T18:00:00Z')
 assert.equal(isLate(end, end + 59 * MIN), true)
@@ -26,10 +26,4 @@ assert.deepEqual(latePatch(saved, { ...fresh, splits: [{ avgHr: null, timeSec: 3
 const seg = (goal: object | null) => ({ type: 'fast', label: 'x', distanceKm: 1, timeSec: 300, ...(goal ? { goal } : {}) })
 const planned = { ...saved, segments: [seg({ kind: 'work', km: 1 })] } as unknown as RunRow
 assert.deepEqual(latePatch(planned, { ...fresh, segments: [seg(null)] } as unknown as RunRow), {}, 'a plan that could not be read again stays')
-
-const app = { isWatch: false, end }, watch = { isWatch: true, end }
-assert.equal(waitsForWatch([app], true, end + MIN), true)
-assert.equal(waitsForWatch([app], false, end + MIN), false, 'runs with the phone only: nothing to wait for')
-assert.equal(waitsForWatch([watch], true, end + MIN), false)
-assert.equal(waitsForWatch([app], true, end + 60 * MIN), false, 'the Watch had its time')
 console.log('late.check: ok')

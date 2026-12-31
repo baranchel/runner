@@ -9,7 +9,8 @@ import { homeYear, recapYears } from '../recap/recap'
 import { unitsNow, useProfileStore } from '../store/useProfileStore'
 import { useRunStore } from '../store/useRunStore'
 import { isoDate } from '../utils/profile'
-import { isOn, nextRecap, type Planned } from './notify'
+import { BUTTONS, isOn, nextRecap, quietAt, type Button, type Planned, type Reminder } from './notify'
+import { planReminders } from './remind'
 
 type Lib = typeof import('expo-notifications')
 let mod: Promise<Lib | null> | null = null
@@ -17,7 +18,8 @@ function lib(): Promise<Lib | null> {
   mod ??= requireOptionalNativeModule('ExpoPushTokenManager') === null ? Promise.resolve(null)
     : import('expo-notifications').then(n => {
       // the app is open: no banner, the screens show what is new
-      n.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }) })
+      // (a reminder waits in the list, as it comes only once)
+      n.setNotificationHandler({ handleNotification: async x => ({ shouldShowBanner: false, shouldShowList: x.request.content.data?.kind === 'remind', shouldPlaySound: false, shouldSetBadge: false }) })
       return n
     }).catch(() => null)
   return mod
@@ -49,7 +51,7 @@ export async function askApple(): Promise<void> {
 export async function askOnce(): Promise<void> {
   if ((await permission()) !== 'ask' || (await AsyncStorage.getItem(ASKED).catch(() => '1'))) return
   await AsyncStorage.setItem(ASKED, '1').catch(() => {})
-  Alert.alert('Get notified?', 'Soleprint can tell you about new runs, friends and your coach. You choose which ones in More → Notifications.', [
+  Alert.alert('Get notified?', 'Soleprint can remind you to classify and rate a run, and tell you about friends and your coach. You choose which ones in More → Notifications.', [
     { text: 'Not now', style: 'cancel' },
     { text: 'Turn on', onPress: () => { askApple() } },
   ])
@@ -60,7 +62,9 @@ let leaving = -1   // the login that is logging out: a token on its way must not
 export async function register(): Promise<void> {
   const n = await lib(), epoch = getEpoch()
   if (!n || (await permission()) !== 'on') return
+  for (const [kind, list] of Object.entries(BUTTONS)) setButtons(n, kind, list)
   scheduleRecap()
+  planReminders()
   try {
     const token = (await n.getExpoPushTokenAsync()).data
     if (getEpoch() !== epoch || leaving === epoch) return
@@ -87,11 +91,35 @@ export async function clearMessages(): Promise<void> {
   await Promise.all([n.cancelAllScheduledNotificationsAsync(), n.dismissAllNotificationsAsync()]).catch(() => {})
 }
 
-/** Shown at once by this phone. The same id never shows twice. */
-export async function show(id: string, message: { title: string; body: string }, data: Record<string, unknown>): Promise<void> {
-  const n = await lib()
-  if (!n || (await permission()) !== 'on') return
-  await n.scheduleNotificationAsync({ identifier: id, content: { ...message, data, sound: 'default' }, trigger: null }).catch(e => console.warn('[notify] not shown', e))
+// One after the other: the package reads the list of categories and writes it back, so two at once can lose one.
+let categories: Promise<unknown> = Promise.resolve()
+const inTurn = (f: () => Promise<unknown>) => (categories = categories.then(f).catch(e => console.warn('[notify] buttons', e)))
+/** The buttons a held message shows. Each opens the app: one that doesn't is lost when iOS has closed the app. */
+const setButtons = (n: Lib, category: string, list: readonly Button[]) => inTurn(() =>
+  n.setNotificationCategoryAsync(category, list.map(([identifier, buttonTitle]) => ({ identifier, buttonTitle, options: { opensAppToForeground: true } }))))
+
+/** Plans the reminder, changes it, or takes it back (null). `at` = ms; once that has passed it is only taken back. */
+export async function remind(id: string, at: number, m: Reminder | null): Promise<void> {
+  const epoch = getEpoch(), n = await lib()
+  if (!n) return
+  if (!m) {
+    await Promise.all([n.cancelScheduledNotificationAsync(id), n.dismissNotificationAsync(id), inTurn(() => n.deleteNotificationCategoryAsync(id))])
+    return
+  }
+  if (at <= Date.now()) {   // it came: gone once it asks for something that is done
+    const shown = (await n.getPresentedNotificationsAsync()).find(x => x.request.identifier === id)
+    if (shown && shown.request.content.body !== m.body) await n.dismissNotificationAsync(id)
+    return
+  }
+  if ((await permission()) !== 'on') return
+  if (m.buttons.length) await setButtons(n, id, m.buttons)
+  if (getEpoch() !== epoch) return
+  const { title, body, data } = m, date = new Date(at)
+  await n.scheduleNotificationAsync({
+    identifier: id,
+    content: { title, body, data, sound: quietAt(date) ? false : 'default', ...(m.buttons.length ? { categoryIdentifier: id } : {}) },
+    trigger: { type: n.SchedulableTriggerInputTypes.DATE, date },
+  })
 }
 
 /** "Your 2026 is ready", planned on the phone. Called again whenever something about it may have changed. */
@@ -119,8 +147,8 @@ export async function recapDone(year: number): Promise<void> {
   await (await lib())?.cancelScheduledNotificationAsync('recap').catch(() => {})
 }
 
-/** Calls back with a tapped message's data, also the tap that started the app; `arrived` = one came while the app is open. */
-export function onMessages(tapped: (data: unknown) => void, arrived: () => void): () => void {
+/** Calls back with a tapped message's data and which button it was, also the tap that started the app; `arrived` = one came while the app is open. */
+export function onMessages(tapped: (data: unknown, button: string) => void, arrived: () => void): () => void {
   let off = false
   const subs: { remove: () => void }[] = []
   lib().then(n => {
@@ -132,7 +160,7 @@ export function onMessages(tapped: (data: unknown) => void, arrived: () => void)
       n.clearLastNotificationResponse()
       if (key === last) return
       last = key
-      tapped(r.notification.request.content.data)
+      tapped(r.notification.request.content.data, r.actionIdentifier)
     }
     subs.push(n.addNotificationResponseReceivedListener(open), n.addNotificationReceivedListener(arrived))
     open(n.getLastNotificationResponse())
