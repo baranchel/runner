@@ -34,12 +34,12 @@ Server first, like the username (`claimUsername`):
 
 1. Upload the new file.
 2. Set `profiles.photo` on the server and wait for the answer.
-3. Save it locally through the normal profile save.
+3. Write it to the phone only (`setLocalPhoto`): an upload queued from here could undo a newer photo from another device.
 4. Delete every other file in the user's folder (this also clears leftovers of an earlier failure).
 
 Remove = steps 2–4 with null. If step 2 fails, the uploaded file is deleted again where possible.
 
-**Delete account:** the app deletes the user's files first, then calls `delete_account()`. If the files can't be deleted, the account is not deleted and the user is told. Deleting `storage.objects` rows in SQL would leave the files, so this is done from the app. A user removed by hand in the Supabase dashboard leaves files behind.
+**Delete account:** the app clears `profiles.photo` and deletes the user's files first, then calls `delete_account()`. If the files can't be deleted, the account is not deleted and the user is told. Deleting `storage.objects` rows in SQL would leave the files, so this is done from the app. A user removed by hand in the Supabase dashboard leaves files behind.
 
 ## Code
 

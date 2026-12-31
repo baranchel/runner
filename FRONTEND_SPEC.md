@@ -146,6 +146,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **List:** Your coach, Friends (with their last run), Sent. Tap = their page, swipe left = remove.
 - **Bell page:** requests, "Choose what Avi sees" after a friend stops coaching you, new kudos with one row per run.
 - **Add a person:** own username and search by exact username, nothing else.
+- **Profile photo:** covers the initials in every person circle (rows and page tops); without one the initials stay.
 - **Person page:** big initials that shrink while scrolling (then the bar shows the name), who they are to me, What Avi sees, their 3 latest runs as feed cards with "Show all runs", and Remove as coach / Remove friend in red at the end. The trainee page has the same top and end.
 - Each person has one place: a coach who is also a friend shows under Your coach, a trainee only under Trainees.
 - **Trainees:** one card per trainee with the 7-day distance and runs this week; a Tartan dot marks a run not opened yet; coach requests I sent at the bottom. Trainee page: "Also your friend" row when so, Last 30 days, This week, Last 8 weeks, Targets, Runs. **Targets** (only those this coach set), with the link Set target: progress, then one grey line ("Reached 3 times · 4 days left", "Reached on Dec 17 · Back on Dec 21", "Date passed"); tap: Edit · Remove. One the trainee removed says "Removed by Noa" and has a ✕. The form is New target with "Suggested for Noa".
@@ -163,7 +164,7 @@ Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a t
 - **Add a race** (+): native sheet. For a race of the list only status, distance and target time can be changed.
 
 ### More, preferences, forms
-- **More:** big initials, name and @username like the person page (no large title), then lists with coloured symbol tiles, the first one Personal info. Log out in ink, Delete account in red, both without a symbol. At the bottom the app icon, "Soleprint" and the version.
+- **More:** big photo or initials (tap → iOS action sheet: Take photo, Choose from library, Remove photo; spinner while saving), name (tap → Personal info) and @username like the person page (no large title), then lists with coloured symbol tiles, the first one Personal info. Log out in ink, Delete account in red, both without a symbol. At the bottom the app icon, "Soleprint" and the version.
 - **Run types** (More → Training): a row per type with its dot. A tap opens its 28 colours, seven in a row; a ring marks its own, two letters mark one another type uses. A free colour is set at once; a used one asks "Swap colors?" first.
 - **Notifications (RA-59):** row with a bell above Preferences. Groups My runs, Friends, My coach, My trainees (only for a coach) and Soleprint, one iOS switch per message. My runs has one: Reminder to classify and rate. Buttons under a held message: Confirm type: Long and Open app to rate; Accept; I'm in and No thanks; Give kudos. Trainees' runs opens Per trainee | Daily review, and Daily review a time in steps of 15 minutes. When iOS doesn't allow notifications, a card on top says so with one button. The page of a friend or trainee has one switch, "Tell me when Dana runs".
 - **Preferences:** one list with a switch per setting; until one is picked it follows the phone's region.

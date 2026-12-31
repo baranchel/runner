@@ -535,6 +535,14 @@ Spec `docs/superpowers/specs/2026-12-16-friends-design.md`. First version: conne
 - **SQLite v16** (15 was used by dropped RA-31 code on some phones).
 - **Before the public release (RA-33):** blocking a user, limits on searches and requests.
 
+## Profile photo (RA-71)
+
+Spec `docs/superpowers/specs/2026-12-31-profile-picture-design.md`. Needs build 1.7.0 and `supabase/migrations/2026-12-31-profile-photo.sql`.
+
+- **Data:** `profiles.photo` = `<user id>/<random>.jpg` in the public bucket `avatars` (a check refuses anything else), null = initials. Storage rules: a user adds, lists and deletes only in their own folder. `private.person()` returns it, so anyone who finds the user by username or is linked with them sees it; anyone with the exact address can open the file.
+- **Saving:** server first (`savePhoto()`, `src/api/photos.ts`): upload, set the column, delete every other file in the folder, then write the phone's copy with `setLocalPhoto()` (never the outbox). Delete account removes the files before `delete_account()`; a user removed by hand in the dashboard leaves files behind.
+- **Screens:** `Face` in `Person.tsx` draws initials with the photo on top. A person passed between pages carries `photo` next to `name`. Choosing: `pickPhoto()` (iOS square crop, 512 px JPEG), from the circle on More.
+
 ## Coach (RA-49)
 
 Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers/plans/2026-12-18-coach.md`. First version, covers the coach parts of RA-49 / RA-51 / RA-52. Not yet: coach code (RA-50, Bar still decides who may coach and how), a trainee asking for a coach, comments, groups.
