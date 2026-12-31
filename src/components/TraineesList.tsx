@@ -51,8 +51,8 @@ export function TraineesList() {
       renderItem={({ item: t }) => (
         <SwipeToRemove label="Remove" radius={14} ask={close => askRemoveTrainee(t, isFriend(t.id), { close, done: () => drop(t.id) })}>
         <TouchableOpacity style={s.card} activeOpacity={0.7}
-          onPress={() => router.push({ pathname: '/trainee/[tid]', params: { tid: t.id, name: t.name, username: t.username ?? '' } })}>
-          <PersonRow name={t.name} sub={lastRunText(t, today)}>
+          onPress={() => router.push({ pathname: '/trainee/[tid]', params: { tid: t.id, name: t.name, photo: t.photo ?? '', username: t.username ?? '' } })}>
+          <PersonRow name={t.name} photo={t.photo} sub={lastRunText(t, today)}>
             <View style={s.right}>
               <Text style={font.bodyStrong}>{hasNew(t.lastAt, seen[t.id]) && <Text style={{ color: palette.running }}>● </Text>}{fmtDistance(t.weekKm, dist)}</Text>
               <Text style={font.caption}>{t.weekRuns} {t.weekRuns === 1 ? 'run' : 'runs'} this week</Text>

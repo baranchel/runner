@@ -53,7 +53,7 @@ export default function AddFriends() {
             return (
               <TouchableOpacity key={p.id} disabled={!free || busy} activeOpacity={0.6} onPress={() => setPicked(on ? picked.filter(x => x !== p.id) : [...picked, p.id])}
                 accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: !free }}>
-                <PersonRow name={p.name} sub={r ? runnerText(r, dist) : p.username && `@${p.username}`} style={s.row}>{free && <Check on={on} />}</PersonRow>
+                <PersonRow name={p.name} photo={p.photo} sub={r ? runnerText(r, dist) : p.username && `@${p.username}`} style={s.row}>{free && <Check on={on} />}</PersonRow>
               </TouchableOpacity>
             )
           })}

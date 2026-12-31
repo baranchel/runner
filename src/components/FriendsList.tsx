@@ -26,7 +26,7 @@ export function FriendsList({ onSwitch }: { onSwitch: () => void }) {
   const friendLink = (p: Person) => home?.friends.find(l => l.person.id === p.id)
   const friends = justFriends(home?.friends ?? [], coaches)
   const sent = home?.sent ?? []
-  const open = (p: Person) => router.push({ pathname: '/person/[id]', params: { id: p.id, name: p.name, username: p.username ?? '' } })
+  const open = (p: Person) => router.push({ pathname: '/person/[id]', params: { id: p.id, name: p.name, photo: p.photo ?? '', username: p.username ?? '' } })
   const last = (l: Link) => (l.lastDay ? lastRunText({ lastDay: l.lastDay, lastLabel: l.lastLabel ?? null }, new Date()) : 'No runs to show yet')
 
   return (
@@ -42,10 +42,10 @@ export function FriendsList({ onSwitch }: { onSwitch: () => void }) {
           {coaches.map(p => (
             <SwipeToRemove key={p.id} label="Remove" radius={0} background={palette.card} ask={close => askRemoveCoach(p, !!friendLink(p), {
               close,
-              done: () => { if (friendLink(p)) router.push({ pathname: '/friends/[id]', params: { id: p.id, mode: 'choose', name: p.name, username: p.username ?? '' } }) },
+              done: () => { if (friendLink(p)) router.push({ pathname: '/friends/[id]', params: { id: p.id, mode: 'choose', name: p.name, photo: p.photo ?? '', username: p.username ?? '' } }) },
             })}>
               <TouchableOpacity style={s.item} activeOpacity={0.7} onPress={() => open(p)} accessibilityRole="button">
-                <PersonRow name={p.name} sub={friendLink(p) ? 'Also your friend' : p.username ? `@${p.username}` : null}><Chevron /></PersonRow>
+                <PersonRow name={p.name} photo={p.photo} sub={friendLink(p) ? 'Also your friend' : p.username ? `@${p.username}` : null}><Chevron /></PersonRow>
               </TouchableOpacity>
             </SwipeToRemove>
           ))}
@@ -56,7 +56,7 @@ export function FriendsList({ onSwitch }: { onSwitch: () => void }) {
           {friends.map(l => (
             <SwipeToRemove key={l.person.id} label="Remove" radius={0} background={palette.card} ask={close => askRemoveFriend(l, { close })}>
               <TouchableOpacity style={s.item} activeOpacity={0.7} onPress={() => open(l.person)} accessibilityRole="button">
-                <PersonRow name={l.person.name} sub={last(l)}><Chevron /></PersonRow>
+                <PersonRow name={l.person.name} photo={l.person.photo} sub={last(l)}><Chevron /></PersonRow>
               </TouchableOpacity>
             </SwipeToRemove>
           ))}
@@ -73,7 +73,7 @@ export function SentRequests({ people, onCancel }: { people: readonly Person[]; 
   return (
     <Group title="Sent">
       {people.map(p => (
-        <PersonRow key={p.id} style={s.item} name={p.name} sub={p.username ? `@${p.username}` : null}>
+        <PersonRow key={p.id} style={s.item} name={p.name} photo={p.photo} sub={p.username ? `@${p.username}` : null}>
           <TouchableOpacity style={buttons.link} onPress={() => onCancel(p.id)} activeOpacity={0.8} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Cancel the request to ${p.name}`}>
             <Text style={buttons.linkText}>Cancel</Text>
           </TouchableOpacity>

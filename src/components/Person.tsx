@@ -1,15 +1,27 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Image } from 'expo-image'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import Animated, { Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
+import { photoUrl } from '../api/photos'
 import { initials } from '../friends/friends'
 import { buttons, font, palette } from '../utils/tokens'
 
-/** Initials circle · name · small line; children sit on the right. */
-export function PersonRow({ name, sub, style, children }: { name: string; sub?: ReactNode; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+/** Initials, with the photo on top: without a photo, or one that can't load, the initials stay. */
+function Face({ name, photo, big }: { name: string; photo: string | null | undefined; big?: boolean }) {
+  return (
+    <View style={[s.avatar, big && s.big]}>
+      <Text style={[s.initials, big && s.bigInitials]}>{initials(name)}</Text>
+      {!!photo && <Image source={photoUrl(photo)} style={s.photo} cachePolicy="disk" />}
+    </View>
+  )
+}
+
+/** Photo or initials circle · name · small line; children sit on the right. */
+export function PersonRow({ name, photo, sub, style, children }: { name: string; photo: string | null | undefined; sub?: ReactNode; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   return (
     <View style={[s.row, style]}>
-      <View style={s.avatar}><Text style={s.initials}>{initials(name)}</Text></View>
+      <Face name={name} photo={photo} />
       <View style={s.text}>
         <Text style={font.bodyStrong} numberOfLines={1}>{name}</Text>
         {sub ? <Text style={font.caption} numberOfLines={1}>{sub}</Text> : null}
@@ -36,9 +48,12 @@ export function usePersonScroll() {
 }
 
 const BIG = 84
-/** The top of a person's page and of More: big initials, name, username, and who they are to me. Scrolling up shrinks the circle:
+/** The top of a person's page and of More: big photo or initials, name, username, and who they are to me. Scrolling up shrinks the circle:
  *  its lower edge goes with the page, so the circle seems to stay below the bar and get smaller. */
-export function PersonTop({ name, username, role, scrolled }: { name: string; username?: string; role?: string; scrolled: Scrolled }) {
+export function PersonTop({ name, photo, username, role, scrolled, onCircle, onName, busy }: {
+  name: string; photo: string | null | undefined; username?: string; role?: string; scrolled: Scrolled
+  onCircle?: () => void; onName?: () => void; busy?: boolean
+}) {
   const { y, nameEnd } = scrolled
   const still = useReducedMotion()
   const circle = useAnimatedStyle(() => (still ? {} : {
@@ -48,8 +63,13 @@ export function PersonTop({ name, username, role, scrolled }: { name: string; us
   const fade = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [nameEnd.value - 30, nameEnd.value], [1, 0], Extrapolation.CLAMP) }))
   return (
     <View style={s.top}>
-      <Animated.View style={[s.avatar, s.big, circle]}><Text style={[s.initials, s.bigInitials]}>{initials(name)}</Text></Animated.View>
-      <Animated.Text style={[font.number, s.center, fade]} accessibilityRole="header"
+      <Animated.View style={[s.circle, circle]}>
+        <Pressable onPress={onCircle} disabled={!onCircle || busy} accessible={!!onCircle} accessibilityRole="button" accessibilityLabel="Profile photo">
+          <Face name={name} photo={photo} big />
+          {busy && <ActivityIndicator style={StyleSheet.absoluteFill} color={palette.ink} />}
+        </Pressable>
+      </Animated.View>
+      <Animated.Text style={[font.number, s.center, fade]} accessibilityRole={onName ? 'button' : 'header'} accessibilityHint={onName ? 'Opens Personal info' : undefined} onPress={onName}
         onLayout={e => { nameEnd.value = e.nativeEvent.layout.y + e.nativeEvent.layout.height }}>{name || 'Your profile'}</Animated.Text>
       {!!username && <Text style={font.support}>@{username}</Text>}
       {!!role && <Text style={[font.support, s.center]}>{role}</Text>}
@@ -74,11 +94,13 @@ export const COACH_SEES = 'A coach sees all your runs: maps with the start and e
 
 const s = StyleSheet.create({
   row:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar:   { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center' },
+  avatar:   { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  photo:    { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   initials: { ...font.bodyStrong, fontSize: 15 },
   text:     { flex: 1, gap: 2 },
   top:      { alignItems: 'center', gap: 4, paddingVertical: 8 },
-  big:      { width: BIG, height: BIG, borderRadius: BIG / 2, marginBottom: 6, transformOrigin: 'bottom' },
+  big:      { width: BIG, height: BIG, borderRadius: BIG / 2 },
+  circle:   { marginBottom: 6, transformOrigin: 'bottom' },
   bigInitials: { fontSize: 30 },
   center:   { textAlign: 'center' },
   remove:   { alignItems: 'center', justifyContent: 'center', minHeight: 48 },

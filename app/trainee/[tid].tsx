@@ -21,7 +21,7 @@ import { font, palette, shape } from '../../src/utils/tokens'
 const BAR_H = 56
 
 export default function TraineePage() {
-  const { tid, name, username } = useLocalSearchParams<{ tid: string; name: string; username: string }>()
+  const { tid, name, username, photo: sent } = useLocalSearchParams<{ tid: string; name: string; username: string; photo: string }>()
   const router = useRouter()
   const navigation = useNavigation()
   const units = useUnits()
@@ -29,6 +29,7 @@ export default function TraineePage() {
   const gone = set === 'gone'
   const link = useCoachStore(s => s.home?.trainees.find(t => t.id === tid)), since = link?.since
   const friend = useFriendsStore(s => s.home?.friends.find(l => l.person.id === tid))
+  const photo = link ? link.photo ?? '' : sent
   const seen = useCoachStore(s => s.seen[tid])
   const source = useTraineeSource(tid)
   const [before] = useState(seen)  // dots = runs newer than the last visit; kept while the page is open
@@ -58,10 +59,10 @@ export default function TraineePage() {
 
   const header = (
     <View style={s.head}>
-      <PersonTop name={name} username={username} role={[since ? `Your trainee since ${monthYear(since)}` : 'Your trainee', friend && 'Your friend'].filter(Boolean).join(' · ')} scrolled={scrolled} />
+      <PersonTop name={name} photo={photo} username={username} role={[since ? `Your trainee since ${monthYear(since)}` : 'Your trainee', friend && 'Your friend'].filter(Boolean).join(' · ')} scrolled={scrolled} />
       {friend && (
         <TouchableOpacity style={s.friend} activeOpacity={0.7} accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/friends/[id]', params: { id: tid, mode: linkMode(friend), name, username } })}>
+          onPress={() => router.push({ pathname: '/friends/[id]', params: { id: tid, mode: linkMode(friend), name, username, photo } })}>
           <Text style={[font.body, { flex: 1 }]}>Also your friend</Text>
           <Text style={font.support}>What {first} sees</Text>
           <Chevron />

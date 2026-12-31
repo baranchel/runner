@@ -26,8 +26,8 @@ export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudo
     <TouchableOpacity style={s.card} activeOpacity={0.7} onPress={open} accessible={false}>
       {named ? (
         <TouchableOpacity style={s.who} activeOpacity={0.6} accessibilityRole="button" accessibilityHint="Opens their page"
-          onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.owner, name: item.person.name, username: item.person.username ?? '' } })}>
-          <PersonRow name={item.person.name} sub={type} />
+          onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.owner, name: item.person.name, photo: item.person.photo ?? '', username: item.person.username ?? '' } })}>
+          <PersonRow name={item.person.name} photo={item.person.photo} sub={type} />
         </TouchableOpacity>
       ) : type && <Text style={font.caption}>{type}</Text>}
       {route && <WideMap picture={theirPicture(item.owner, item.id)} route={route} color={item.typeHue != null ? runTypeColor(item.typeHue) : palette.running} height={140} radius={10} />}

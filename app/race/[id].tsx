@@ -119,7 +119,7 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
           {(runners.length > 0 || canAdd) && (
             <View style={s.people}>
               {runners.length > 0 && <Text style={font.bodyStrong} accessibilityRole="header">Friends in this race</Text>}
-              {runners.map(r => <PersonRow key={r.person.id} name={r.person.name} sub={runnerText(r, unit)} style={r.state !== 'in' && s.away} />)}
+              {runners.map(r => <PersonRow key={r.person.id} name={r.person.name} photo={r.person.photo} sub={runnerText(r, unit)} style={r.state !== 'in' && s.away} />)}
               {canAdd && <View style={s.links}><Link label="Add friends" onPress={() => router.push({ pathname: '/calendar/friends', params: { id: row.id } })} /></View>}
             </View>
           )}
