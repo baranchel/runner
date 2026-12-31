@@ -31,6 +31,7 @@ create table public.profiles (
   username      text unique check (username ~ '^[a-z0-9_]{3,20}$'),    -- RA-48: required by the form, not the DB
   zone_starts   jsonb check (jsonb_array_length(zone_starts) = 4),     -- RA-48: bpm where Z2..Z5 start, worked out by the owner's phone
   notify        jsonb,                                  -- RA-59: which messages the user wants, only what differs from the default (src/notify/notify.ts)
+  photo         text constraint profiles_photo_own check (photo ~ ('^' || user_id::text || '/[a-z0-9-]+\.jpg$')),  -- RA-71: file in the avatars bucket; null = initials
   updated_at    timestamptz not null default now()
 );
 
@@ -185,6 +186,18 @@ create policy "read" on public.shoe_models for select to authenticated using (tr
 -- Brand logos: public bucket, file = brand name lowercased, non-letters → '-' (nike.png, new-balance.png).
 insert into storage.buckets (id, name, public) values ('brand-logos', 'brand-logos', true)
   on conflict (id) do nothing;
+
+-- ─── Profile photos (RA-71) ─────────────────────────────────────────────────
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('avatars', 'avatars', true, 1048576, array['image/jpeg'])
+  on conflict (id) do nothing;
+-- Reading by address needs no rule (public bucket). Adding, listing and deleting: own folder only.
+create policy "avatars own add" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and name ~ ('^' || auth.uid()::text || '/[a-z0-9-]+\.jpg$'));
+create policy "avatars own list" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "avatars own delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ─── Personal targets (RA-23) ───────────────────────────────────────────────
 -- Progress and medals are computed in the app from the runs, never stored.
@@ -460,7 +473,7 @@ $$;
 
 create function private.person(who uuid, short boolean default false) returns jsonb
 language sql stable set search_path = '' as $$
-  select jsonb_build_object('id', p.user_id, 'username', p.username,
+  select jsonb_build_object('id', p.user_id, 'username', p.username, 'photo', p.photo,
     'name', concat_ws(' ', p.first_name, case when short then left(p.last_name, 1) else p.last_name end))
   from public.profiles p where p.user_id = who
 $$;
