@@ -19,7 +19,7 @@ const COLS: Record<Table, readonly string[]> = {
     'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'rpe', 'indoor', 'weather', 'edits', 'updated_at'],
   run_types: ['id', 'name', 'hue', 'deleted', 'default_shoe_id', 'updated_at'],
   profiles: ['id', 'unit', 'temp_unit', 'weight_unit', 'height_unit', 'week_start', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
-    'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'username', 'zone_starts', 'notify', 'updated_at'],
+    'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'username', 'zone_starts', 'notify', 'photo', 'updated_at'],
   shoes: ['id', 'brand', 'model', 'name', 'color', 'in_use_from', 'limit_km', 'extra_km', 'retired',
     'alert_level', 'card_dismissed', 'updated_at'],
   targets: ['id', 'kind', 'period', 'repeats', 'goal_km', 'goal_runs', 'goal_sec', 'starts_on', 'due_on', 'ended_on',
@@ -103,6 +103,12 @@ export const loadMyRaces = (): MyRaceRow[] =>
 /** Offline before the first pull there is no local profile row yet; an update needs one. The cloud row always exists (signup trigger). */
 export const ensureProfileRow = (userId: string) =>
   db.runSync('INSERT OR IGNORE INTO profiles (id) VALUES (?)', [userId])
+
+/** RA-71: the server already has the photo, so only the phone's copy changes; a queued upload could undo a newer one. */
+export function setLocalPhoto(userId: string, path: string | null) {
+  ensureProfileRow(userId)
+  db.runSync('UPDATE profiles SET photo = ? WHERE id = ?', [path, userId])
+}
 
 function upsertLocal(tbl: Table, row: Record<string, unknown>) {
   forget(tbl, row.id as string)

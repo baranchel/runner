@@ -107,6 +107,8 @@ if (!hasColumn('runs', 'rpe')) db.execSync("ALTER TABLE runs ADD COLUMN rpe INTE
 if (!hasColumn('runs', 'indoor')) db.execSync('ALTER TABLE runs ADD COLUMN indoor INTEGER;')
 // RA-59: which messages the user wants (JSON text). Pull the profile again: an older app version may have dropped it.
 if (!hasColumn('profiles', 'notify')) db.execSync("ALTER TABLE profiles ADD COLUMN notify TEXT; DELETE FROM sync_state WHERE key = 'pulled:profiles';")
+// RA-71: profile photo. Pull the profile again: an older app version may have dropped it.
+if (!hasColumn('profiles', 'photo')) db.execSync("ALTER TABLE profiles ADD COLUMN photo TEXT; DELETE FROM sync_state WHERE key = 'pulled:profiles';")
 // RA-67: the shared list of races (only ever pulled) and the user's own ones.
 db.execSync(`CREATE TABLE IF NOT EXISTS races (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, date TEXT NOT NULL, confirmed INTEGER NOT NULL DEFAULT 1, city TEXT, code TEXT NOT NULL,
