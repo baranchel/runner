@@ -31,7 +31,6 @@ const BESTS_TRIES_KEY = 'bests_backfill_tries', BESTS_TRIES = 3
 const INDOOR_BACKFILL = 'indoor_backfill_1'  // RA-77: saved indoor runs were marked once
 const INDOOR_TRIES_KEY = 'indoor_backfill_tries', INDOOR_TRIES = 3
 const LATE = 'late_runs'          // RA-59: runs to read again, Late[]
-const WATCHING = 'health_background_1'   // set by the first version of 1.6.0, which let iOS wake the app for new runs
 const DAY = 86_400_000
 const PROGRESS_EVERY = 20
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
@@ -84,10 +83,6 @@ export async function changeRunsFrom(userId: string, from: string | null): Promi
 async function run(f: Flight): Promise<number> {
   const stale = () => getEpoch() !== f.epoch  // logged out meanwhile: write nothing into the next user's data
   const m = await hk()
-  if (m && getMeta(WATCHING)) {   // ponytail: goes with the next native build
-    await Promise.all([m.clearBackgroundTypes(), m.disableAllBackgroundDelivery()]).then(() => setMeta(WATCHING, ''), () => {})
-    if (stale()) return 0
-  }
   // Pull first, so runs already in the cloud (possibly stored under another app's copy) are known.
   await syncNow()
   const asked = !(await needsHealthPrompt())  // after the sync: the user may have connected Health meanwhile
