@@ -22,6 +22,21 @@ export const confetti = (n: number): Piece[] => Array.from({ length: n }, (_, i)
   return { x: Math.round(Math.cos(angle) * far), y: Math.round(Math.sin(angle) * far + 40), turn: i * 47 % 360, color: i }
 })
 
+/** The medal of a reached target (RA-78): how long it falls and swings, and where it is at each moment (% of SWING_MS → degrees).
+ *  It hits the end of its ribbon at the first one and swings less each time. */
+export const SWING_MS = 2200
+export const SWING: readonly (readonly [number, number])[] = [[16, 0], [28, 12], [42, -8.5], [56, 5.5], [70, -3], [85, 1.5], [100, 0]]
+
+/** Where the kudos sparks end (points from the middle of the thumb): a fan upwards. */
+export const sparks = (n: number): Piece[] => Array.from({ length: n }, (_, i) => {
+  const angle = (-160 + i * 140 / (n - 1)) * Math.PI / 180
+  return { x: Math.round(Math.cos(angle) * 26), y: Math.round(Math.sin(angle) * 26), turn: 0, color: i }
+})
+
+/** A route that draws itself (RA-78): once iOS has slid the page in, then its finish dot. */
+export const DRAW_MS = 1400
+export const DOT_MS = 250
+
 /** A share card `away` cards from the middle (negative = left). */
 export function tilt(away: number): { turn: number; down: number; scale: number } {
   'worklet'

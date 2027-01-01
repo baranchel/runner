@@ -10,7 +10,7 @@ import type { Moment, NewsItem, TargetNews } from '../../src/achievements/news'
 import { useAchievements, useNews } from '../../src/achievements/useAchievements'
 import { momentText } from '../../src/achievements/words'
 import { Badge } from '../../src/components/Badge'
-import { Confetti, lineIn, popIn } from '../../src/components/Pop'
+import { Confetti, dropIn, lineIn, popIn } from '../../src/components/Pop'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useTargetStore } from '../../src/store/useTargetStore'
@@ -75,7 +75,7 @@ export default function NewAchievements() {
       <View key={i} style={s.mid}>
         <View style={s.fan}>
           {item?.kind === 'best' && <Confetti delay={start + 300} />}
-          {target && <Animated.Image entering={popIn(start)} source={require('../../assets/medal.png')} style={{ width: size, height: size }} />}
+          {target && <Animated.Image entering={dropIn(win.height * 0.6, start)} source={require('../../assets/medal.png')} style={{ width: size, height: size, transformOrigin: 'top' }} />}
           {badges.map((b, n) => <Animated.View key={b.key} entering={popIn(start + n * 120)}><Badge badge={b} size={item ? size : size * 0.55} /></Animated.View>)}
         </View>
         <Animated.Text entering={line(0)} style={[font.number, s.center]}>{title}</Animated.Text>
