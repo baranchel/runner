@@ -2,12 +2,11 @@
   "expo": {
     "name": "Soleprint",
     "slug": "chronodrom",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "scheme": "chronodrom",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.chronodrom.app",
@@ -42,6 +41,15 @@
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }
+      ],
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Soleprint lets you choose a photo for your profile or your runs.",
+          "cameraPermission": "Soleprint uses the camera when you take a photo for your profile or your runs.",
+          "microphonePermission": false
+        }
       ]
     ],
     "extra": {
@@ -54,7 +62,9 @@
         "projectId": "7bd49bdb-3dc2-4808-8b50-8612f455b0a1"
       }
     },
-    "runtimeVersion": { "policy": "appVersion" },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "updates": {
       "url": "https://u.expo.dev/7bd49bdb-3dc2-4808-8b50-8612f455b0a1"
     },
