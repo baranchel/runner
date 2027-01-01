@@ -1,5 +1,6 @@
 // All local reads/writes. Every user change goes through writeChange (local row + outbox, one transaction).
 import type { SQLiteBindValue } from 'expo-sqlite'
+import { Image } from 'expo-image'
 import { db } from './schema'
 import { JSON_COLS, filterPulled, type RunRow } from './merge'
 import type { ProfileRow } from '../utils/profile'
@@ -218,4 +219,5 @@ export function clearAll() {
   parsed.clear()
   db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM races; DELETE FROM my_races; DELETE FROM routes; DELETE FROM pending_ops; DELETE FROM sync_state;')
   clearPictures()
+  Image.clearDiskCache().catch(() => {})  // RA-70: other people's run photos
 }
