@@ -1,7 +1,8 @@
 // RA-67: one race. Its city large behind the name, a live countdown (also when it isn't one of mine), then everything about it.
+// Four tabs under it: distances with their start, general facts, signing up, friends.
 // The light on the page is that of the start: choose another distance and it moves on to that hour. id = a race of the list, or my own row's.
 import { useCallback, useState } from 'react'
-import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import Animated, { FadeIn } from 'react-native-reanimated'
@@ -11,34 +12,37 @@ import { PersonRow } from '../../src/components/Person'
 import { Credit, itemOf, Link, note, placeOf, Primary, Result, Shade } from '../../src/components/RaceCard'
 import { Answer } from '../../src/components/RaceInvite'
 import { RacePicture } from '../../src/components/RacePicture'
+import { DistanceRow, InfoTab, RaceTabs, Rise, SignUpTab, type Tab } from '../../src/components/RaceTabs'
 import { names } from '../../src/friends/friends'
 import { dayOver, left, moment } from '../../src/races/countdown'
+import { detailsOf } from '../../src/races/details'
 import { distName, runnersOf, runnerText, skyOf, type Dist, type Sky } from '../../src/races/races'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useInvited, useMine, useRaceStore, useRunners } from '../../src/store/useRaceStore'
 import { fmtDateFull, fmtMMSS } from '../../src/utils/format'
 import { tapFeel } from '../../src/utils/haptics'
-import { font, listDigits, palette, shape, skies } from '../../src/utils/tokens'
+import { isoDate } from '../../src/utils/profile'
+import { font, palette, shape, skies } from '../../src/utils/tokens'
 
-const PHOTO = 420
+const PHOTO = 380
 
 export default function RacePage() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, km } = useLocalSearchParams<{ id: string; km?: string }>()   // km = the distance to open on
   useFocusEffect(useCallback(() => { useRaceStore.getState().loadHome() }, []))
   const own = useMine(), races = useRaceStore(s => s.races)
   const mine = own.find(m => m.race?.id === id || m.row.id === id) ?? null, race = mine?.race ?? races.find(r => r.id === id) ?? null
   if (!mine && !race) return <View style={[shape.screen, s.gone]}><Text style={font.support}>This race isn't here any more.</Text></View>
-  return <Page key={race?.id ?? id} item={itemOf(race, mine)} />
+  return <Page key={race?.id ?? id} item={itemOf(race, mine)} first={Number(km) || null} />
 }
 
-function Page({ item }: { item: ReturnType<typeof itemOf> }) {
+function Page({ item, first }: { item: ReturnType<typeof itemOf>; first: number | null }) {
   const { race, mine } = item, row = mine?.row
   const router = useRouter(), insets = useSafeAreaInsets()
   const { dist: unit } = useUnits()
   const { choose, update, remove } = useRaceStore.getState()
   const now = useNow(true)
   const distances: Dist[] = race?.distances ?? (row?.distance_km ? [{ km: row.distance_km, start: row.start_time }] : [])
-  const [km, setKm] = useState(row?.distance_km ?? distances[0]?.km ?? null)   // the distance looked at
+  const [km, setKm] = useState(first ?? row?.distance_km ?? distances[0]?.km ?? null)   // the distance looked at
   const [mineKm, setMineKm] = useState(row?.distance_km)
   if (mineKm !== row?.distance_km) { setMineKm(row?.distance_km); if (row?.distance_km) setKm(row.distance_km) }   // chosen in "I'm in" or the sheet
   const at = distances.find(d => d.km === km) ?? null
@@ -56,7 +60,8 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
     { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { remove(row.id); if (!race) router.back() } }])
   const asked = useInvited().find(i => race && i.race?.id === race.id), people = useRunners(), runners = mine ? runnersOf(mine, people) : []
   const canAdd = !!row && !over && !race?.cancelled
-  const site = race?.website ?? row?.website
+  const site = race?.website ?? row?.website ?? null, facts = detailsOf(race?.id), today = isoDate(new Date())
+  const [tab, setTab] = useState<Tab>('distances')
 
   return (
     <View style={[s.page, { backgroundColor: skies[sky].ground }]}>
@@ -88,50 +93,45 @@ function Page({ item }: { item: ReturnType<typeof itemOf> }) {
 
         <View style={[s.card, { paddingBottom: insets.bottom + 24 }]}>
           <View style={s.below} />
-          <Text style={font.section}>{start ? `Starts at ${start}` : 'Start time not known yet'}</Text>
-          {!start && !over && <Text style={font.support}>Counting to midnight on race day.</Text>}
+          <RaceTabs value={tab} onChange={setTab} />
 
-          {distances.length > 1 && (
-            <View style={s.pills}>
-              {distances.map(d => (
-                <TouchableOpacity key={d.km} style={[s.pill, d.km === km && s.pillOn]} hitSlop={4} onPress={() => setKm(d.km)} accessibilityRole="button" accessibilityState={{ selected: d.km === km }}>
-                  <Text style={[s.pillText, d.km === km && s.white]}>{distName(d.km, unit)}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
+          <View key={tab} style={s.tab}>
+            {tab === 'distances' && (
+              <>
+                {asked && (
+                  <View style={s.asked}>
+                    <Text style={font.bodyStrong}>{names(asked.people)} added you to this race</Text>
+                    <Answer item={asked} />
+                  </View>
+                )}
+                {distances.map((d, n) => (
+                  <Rise key={d.km} n={n}>
+                    <DistanceRow name={distName(d.km, unit)} start={d.start} date={d.date} limit={facts?.limits?.[d.km]} mine={row?.distance_km === d.km} on={d.km === km && distances.length > 1} onPress={() => setKm(d.km)} />
+                  </Rise>
+                ))}
+                {!distances.length && <Text style={font.support}>The distances are not known yet.</Text>}
+                {!start && !over && !race?.cancelled && <Text style={s.small}>Counting to midnight on race day.</Text>}
 
-          {mine && <Text style={s.state}>{signed ? `✓ Signed up${row!.distance_km ? ` · ${distName(row!.distance_km, unit)}` : ''}` : '✓ Interested'}</Text>}
-          {row?.target_sec != null && <Text style={font.support}>Target time {fmtMMSS(row.target_sec)}</Text>}
-          {asked && (
-            <View style={s.asked}>
-              <Text style={font.bodyStrong}>{names(asked.people)} added you to this race</Text>
-              <Answer item={asked} />
-            </View>
-          )}
-          {over ? mine && <Result item={item} mine={mine} /> : !race?.cancelled && !asked && (
-            <View style={s.actions}>
-              {!signed ? <Primary label="I'm signed up" onPress={signUp} /> : race && km !== row!.distance_km && <Primary label={`Change to ${distName(km!, unit)}`} onPress={signUp} />}
-              {!row && race && <Link label="Interested" onPress={() => { choose(race.id, 'interested', null); tapFeel() }} />}
-            </View>
-          )}
-
-          {(runners.length > 0 || canAdd) && (
-            <View style={s.people}>
-              {runners.length > 0 && <Text style={font.bodyStrong} accessibilityRole="header">Friends in this race</Text>}
-              {runners.map(r => <PersonRow key={r.person.id} name={r.person.name} photo={r.person.photo} sub={runnerText(r, unit)} style={r.state !== 'in' && s.away} />)}
-              {canAdd && <View style={s.links}><Link label="Add friends" onPress={() => router.push({ pathname: '/calendar/friends', params: { id: row.id } })} /></View>}
-            </View>
-          )}
-
-          <View style={s.rows}>
-            {distances.map(d => <Fact key={d.km} label={distName(d.km, unit)} value={[d.date && fmtDateFull(d.date), d.start ?? 'Time to come'].filter(Boolean).join(' · ')} />)}
-            {!!placeOf(item) && <Fact label="Place" value={placeOf(item)} />}
-            {race?.surface && <Fact label="Surface" value={race.surface === 'trail' ? 'Trail' : 'Road'} />}
-          </View>
-          <View style={s.links}>
-            {site && <Link label="Website" onPress={() => Linking.openURL(site).catch(() => {})} />}
-            {row && <Link label="Remove" onPress={askRemove} />}
+                {mine && <Text style={s.state}>{signed ? `✓ Signed up${row!.distance_km ? ` · ${distName(row!.distance_km, unit)}` : ''}` : '✓ Interested'}</Text>}
+                {row?.target_sec != null && <Text style={font.support}>Target time {fmtMMSS(row.target_sec)}</Text>}
+                {over ? mine && <Result item={item} mine={mine} /> : !race?.cancelled && !asked && (
+                  <View style={s.actions}>
+                    {!signed ? <Primary label="I'm signed up" onPress={signUp} /> : race && km !== row!.distance_km && <Primary label={`Change to ${distName(km!, unit)}`} onPress={signUp} />}
+                    {!row && race && <Link label="Interested" onPress={() => { choose(race.id, 'interested', null); tapFeel() }} />}
+                  </View>
+                )}
+                {row && <View style={s.links}><Link label="Remove" onPress={askRemove} /></View>}
+              </>
+            )}
+            {tab === 'info' && <InfoTab place={placeOf(item)} surface={race?.surface ? (race.surface === 'trail' ? 'Trail' : 'Road') : null} site={site} d={facts} />}
+            {tab === 'signup' && <SignUpTab d={facts} site={site} today={today} over={over || !!race?.cancelled} />}
+            {tab === 'friends' && (
+              <>
+                {runners.map((r, n) => <Rise key={r.person.id} n={n}><PersonRow name={r.person.name} photo={r.person.photo} sub={runnerText(r, unit)} style={[s.friend, r.state !== 'in' && s.away]} /></Rise>)}
+                {runners.length === 0 && <Text style={font.support}>{canAdd ? 'Nobody runs this race with you yet.' : row ? 'No friends were in this race.' : 'Choose "I\'m signed up" or "Interested" first, then you can add friends.'}</Text>}
+                {canAdd && <View style={s.links}><Link label="Add friends" onPress={() => router.push({ pathname: '/calendar/friends', params: { id: row.id } })} /></View>}
+              </>
+            )}
           </View>
           {race?.photo && race.photo_credit && <Credit credit={race.photo_credit} />}
         </View>
@@ -151,10 +151,6 @@ function Light({ sky, fade }: { sky: Sky; fade: boolean }) {
   )
 }
 
-const Fact = ({ label, value }: { label: string; value: string }) => (
-  <View style={s.fact}><Text style={[font.body, listDigits]}>{label}</Text><Text style={[font.support, s.value]}>{value}</Text></View>
-)
-
 const s = StyleSheet.create({
   gone:    { alignItems: 'center', justifyContent: 'center' },
   page:    { flex: 1 },
@@ -163,21 +159,16 @@ const s = StyleSheet.create({
   strong:  { fontWeight: '600' },
   photo:   { position: 'absolute', left: 0, right: 0, top: 0, height: PHOTO },
   fadeOut: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190 },
-  top:     { minHeight: PHOTO - 60, flexDirection: 'row', gap: 12, paddingHorizontal: 20, alignItems: 'flex-start' },
+  top:     { minHeight: PHOTO - 110, flexDirection: 'row', gap: 12, paddingHorizontal: 20, alignItems: 'flex-start' },
   clock:   { flexDirection: 'row', justifyContent: 'center', gap: 28, minHeight: 68 },
-  card:    { flexGrow: 1, backgroundColor: palette.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: 18, padding: 20, gap: 6 },   // always down to the bottom edge
-  below:   { position: 'absolute', left: 0, right: 0, top: '100%', height: 600, backgroundColor: palette.card },   // pulled past the end: still white
-  pills:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  pill:    { backgroundColor: palette.fillSoft, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },
-  pillOn:  { backgroundColor: palette.runningStrong },
-  pillText:{ ...font.support, fontWeight: '600', color: palette.ink },
-  state:   { ...font.bodyStrong, color: palette.runningStrong, marginTop: 8 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 6 },
-  asked:   { gap: 10, marginTop: 10 },
-  people:  { gap: 10, marginTop: 14 },
+  card:    { flexGrow: 1, backgroundColor: palette.page, borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: 14, padding: 16, gap: 10 },   // always down to the bottom edge
+  below:   { position: 'absolute', left: 0, right: 0, top: '100%', height: 600, backgroundColor: palette.page },   // pulled past the end: still the card
+  tab:     { gap: 10 },
+  small:   { ...font.caption, marginLeft: 4 },
+  state:   { ...font.bodyStrong, color: palette.runningStrong, marginTop: 4 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  asked:   { ...shape.card, gap: 10 },
+  friend:  { ...shape.card, paddingVertical: 11 },
   away:    { opacity: 0.6 },
-  rows:    { marginTop: 10 },
-  fact:    { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderTopWidth: 0.5, borderTopColor: palette.separatorStrong },
-  value:   { flexShrink: 1, textAlign: 'right' },
   links:   { flexDirection: 'row', gap: 20 },
 })
