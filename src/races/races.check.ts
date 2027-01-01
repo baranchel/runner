@@ -1,6 +1,6 @@
 // Run: node src/races/races.check.ts
 import assert from 'node:assert/strict'
-import { addMonths, codeOf, coming, creditOf, distName, groupOf, GROUPS, guessRun, inGroup, invited, inWords, mine, month, skyOf, parseSite, parseTarget, runnersOf, runnerText, top, type Cell, type Invite, type MyRaceRow, type Race, type Runner, type Shown } from './races.ts'
+import { addMonths, codeOf, coming, creditOf, distName, groupOf, GROUPS, guessRun, inGroup, invited, inWords, mine, month, monthList, skyOf, parseSite, parseTarget, runnersOf, runnerText, top, type Cell, type Invite, type MyRaceRow, type Race, type Runner, type Shown } from './races.ts'
 
 const today = '2026-12-25', now = new Date(2026, 11, 25, 12).getTime(), onDay = (d: string) => new Date(`${d}T12:00`).getTime()
 const race = (id: string, date: string, code: string, more: Partial<Race> = {}): Race => ({
@@ -71,6 +71,10 @@ const dec = month('2026-12', { ...base, runs }, 0)
 assert.deepEqual(at(dec, '2026-12-08').tile, { kind: 'run', km: 10, typeId: 'long' }, "the day's distance, the longest run's type")
 assert.equal(at(dec, '2026-12-04').tile, null, 'past races of others are not shown')
 assert.equal(at(dec, '2026-12-09').tile, null, 'a run without distance has no tile')
+
+// Go to month
+assert.deepEqual(monthList('2025-11', '2027-03', '2027-02'), { ahead: ['2027-02', '2027-03'], past: [{ year: '2027', months: ['2027-01'] }, { year: '2026', months: Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`) }, { year: '2025', months: ['2025-11', '2025-12'] }] })
+assert.deepEqual(monthList('2027-02', '2027-02', '2027-02'), { ahead: ['2027-02'], past: [] })
 
 // The distance filter
 assert.deepEqual([4.92, 10, 21.0975, 42, 42.195, 50, 15, 1.7].map(groupOf), ['5', '10', 'half', 'marathon', 'marathon', 'ultra', 'other', 'other'])

@@ -9,7 +9,7 @@ import { RollingNumber } from '../../src/components/Rolling'
 import { RunCard } from '../../src/components/RunCard'
 import { Segmented } from '../../src/components/Segmented'
 import { WallCalendar, type Look } from '../../src/components/WallCalendar'
-import { groupName, groupOf, GROUPS, inGroup, inWords, month, monthOf, top, type Cell, type Group, type Shown } from '../../src/races/races'
+import { groupName, groupOf, GROUPS, inGroup, inWords, month, monthList, monthOf, top, type Cell, type Group, type Shown } from '../../src/races/races'
 import { names } from '../../src/friends/friends'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useInvited, useMine, useRaceStore } from '../../src/store/useRaceStore'
@@ -105,6 +105,10 @@ export default function Calendar() {
   const asked = added.filter(i => inView(i.date)), list = items(inView), ran = runs.filter(r => inView(r.date))
   const results = filter === 'mine' && !picked ? own.filter(m => m.row.run_id && runs.some(r => r.id === m.row.run_id)).reverse() : NONE
 
+  const months = useMemo(() => monthList(min, max, monthOf(today)), [min, max, today])
+  const goTo = (m: string) => (   // one page turns, however far it is
+    <Stack.Toolbar.MenuAction key={m} isOn={m === ym} onPress={() => { if (m !== ym) to(m) }}>{`${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`}</Stack.Toolbar.MenuAction>
+  )
   const label = group && groupName(group, unit)
   const after = group && !picked ? [...own, ...others.filter(r => !r.cancelled)].map(r => r.date).filter(d => d >= today && monthOf(d) > ym).sort()[0] : undefined
 
@@ -112,6 +116,10 @@ export default function Calendar() {
     <>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button onPress={() => { if (ym !== monthOf(today)) to(monthOf(today)); else setPicked(null) }}>Today</Stack.Toolbar.Button>
+        <Stack.Toolbar.Menu icon="calendar" accessibilityLabel="Go to month">
+          {months.ahead.map(goTo)}
+          {months.past.map(y => <Stack.Toolbar.Menu key={y.year} title={`Past months of ${y.year}`}>{y.months.map(goTo)}</Stack.Toolbar.Menu>)}
+        </Stack.Toolbar.Menu>
         <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add a race" onPress={() => router.push({ pathname: '/calendar/race', params: picked ? { date: picked } : {} })} />
       </Stack.Toolbar>
       <ScrollView style={shape.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={shape.content}>

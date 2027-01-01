@@ -173,6 +173,14 @@ export function addMonths(ym: string, n: number): string {
   return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`
 }
 
+/** For "Go to month": from this month on one by one, the past by year, last year first. */
+export function monthList(min: string, max: string, now: string): { ahead: string[]; past: { year: string; months: string[] }[] } {
+  const all: string[] = []
+  for (let m = min; m <= max; m = addMonths(m, 1)) all.push(m)
+  const before = all.filter(m => m < now), years = [...new Set(before.map(m => m.slice(0, 4)))].reverse()
+  return { ahead: all.filter(m => m >= now), past: years.map(year => ({ year, months: before.filter(m => m.startsWith(year)) })) }
+}
+
 /** Six weeks, so the page always has the same height. null = a day of another month. */
 export function month(ym: string, d: Shown, ws: WeekStart): (Cell | null)[] {
   const first = `${ym}-01`, [y, m] = ym.split('-').map(Number)
