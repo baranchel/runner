@@ -41,6 +41,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - The races are in Supabase (written by Claude, 2027-01-01; table and `races.json` compared by checksum). Details and design published by `eas update` to 1.7.0. tsc, all 44 self-checks pass.
 - "Date not confirmed yet" = the organiser doesn't state the 2027 date. Not in the calendar because no 2027 date is published: Arad-Masada, Bible Marathon and eight abroad. Without distances: Karmiel, Rosh HaAyin, Eitan Run, Givatayim, Behobia, Dam tot Damloop and others.
 - Photos for the 29 places that had none: chosen by Bar on a page with free Wikimedia Commons photos, 900 × 563 in `assets/race-cities`, credits in `photos.json` and `races.json`. They are only in the app, not in the bucket: a phone without the update shows the code tile.
+- Home race cards now move like the iPhone's widget stack, sideways (Bar's recording): `stacked()`; the lean and the light are gone. Calendar: menu "Go to month" in the bar.
 - Prices and registration get old: read them again before the release, and from time to time.
 
 ### To test on the phone, all together (Bar, 2026-12-31)
@@ -72,10 +73,11 @@ Run photo (RA-70), two accounts:
 - [ ] Friend: sees the photo only with "Photos" on; coach sees it; delete an account with run photos.
 
 Race cards (`feature/race-cards`):
-- [ ] Home with one race (no dots) and with several: swipe, lean, light, dots; text readable on a bright photo.
+- [ ] Home with one race (no dots) and with several: swipe both ways, the next card grows into the frame, dots; text readable on a bright photo.
 - [ ] + in the calendar: Cancel and Save show in the short sheet, the keyboard covers nothing, More details makes it taller.
 - [ ] Save a race in this month and in another month: tile and row come in. Also on a day that already has a run.
 - [ ] Change a race of the list and one added by hand from the race page.
+- [ ] Go to month: a far month, a past year, back with Today.
 - [ ] Distance filter: month grid and list, "Next one", a race opens on that distance.
 - [ ] Race page: marker slides, a race with and without details, a race by hand, Register opens the site, Friends with and without my race.
 
