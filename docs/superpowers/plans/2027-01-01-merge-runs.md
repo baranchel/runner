@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2027-01-01-merge-runs-design.md`
 
+**Changed while building (after the review):** the cloud gets one update per merge and a trigger hides the parts (`merge_changed`), in place of one update per run; `mergeRows()` / `undoRows()` return `Writes`; `timeForKm()` looks inside one stretch only. `architecture.md` → Merged runs is right where this plan differs.
+
 **Commits:** Bar approves files and messages before any commit, so the tasks have no commit step. The split is in Task 9. No `Co-Authored-By` line.
 
 ---

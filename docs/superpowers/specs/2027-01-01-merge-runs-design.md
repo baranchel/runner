@@ -52,7 +52,7 @@ Nothing is saved before Merge. Then the merged run opens, in place of the previe
 
 **Structure:** each run without structure is one row, "Run 1", "Run 2"… by its place. A tap opens the iPhone's menu: no label, Work, Warm-up, Recovery, Cool-down. Name and colour change in the table, the pace chart and the Segments filter. It works in the preview and later on the merged run (own run only). Steps of a run with structure keep their names and have no menu. The app never guesses a label.
 
-**Merged run:** the normal run screen. Its last card has "Merged from 2 km + 5.05 km + 1.51 km" (user's unit) and under it "Undo merge". Friends and the coach see a normal run without these two rows.
+**Merged run:** the normal run screen. Its last card has "Merged from 2 km + 5.05 km + 1.51 km" (user's unit) and under it "Undo merge". Friends and the coach see a normal run without these two rows. If the run is a race result, the question also says that the race time changes.
 
 **Undo:** "Undo merge? The 3 runs come back as they were. Type, shoe, effort and notes you changed on the merged run are lost." Then the Runs list.
 
@@ -105,7 +105,8 @@ A segment made from a whole run carries its number, so its label can be changed 
 
 - `src/merge/merge.ts`, pure: which runs fit, joining the parts, the user's fields, the label of a part. Self-check `node src/merge/merge.check.ts`.
 - `loadRuns()` leaves hidden parts out, so every statistic, target, badge and list is right without changes.
-- All rows of a merge or an undo are written in one local transaction, each through the outbox as usual.
+- A merge or an undo is one local transaction, and one update for the cloud: the merged run's row. The database hides or shows the parts itself, so a refused or interrupted upload can't lose a run or count it twice. (Changed after the review, 2027-01-01.)
+- Two phones: the second merge that touches the same run is refused, and that phone takes the runs as they are in the cloud.
 - **Import:** hidden parts still count as saved, so they and copies of them from other apps are never imported again.
 - **Second read and one-time backfills:** they read one workout per run and would overwrite the merged numbers. The second read joins all parts; backfills skip merged runs, which are complete already.
 - **Routes:** readers take the list of Health ids instead of one. A merge or undo, also one that arrives by sync, drops the saved route and its picture, and they are made again.
@@ -122,7 +123,7 @@ A segment made from a whole run carries its number, so its label can be changed 
 
 - A second phone with an older app version shows the parts and the merged run until it is updated.
 - The phone that merges needs the parts in its own Apple Health. Afterwards every phone shows the result.
-- For a few seconds during the sync, another phone or a friend can miss a part. Hidden parts are sent first, so nothing is counted twice.
+- A run from an app that saved no distance samples leaves the merged run without splits. Nothing is made up.
 
 ## Not now
 
@@ -134,6 +135,6 @@ A segment made from a whole run carries its number, so its label can be changed 
 
 - `merge.check.ts`: the 2.4 km example (split 3 = 400 m + 600 m, without the break), mile splits, sums equal the parts, best times across a break of 59 s and of 60 s, a workout in the middle keeps its steps, each rule of "Which runs", the user's fields, edited values, labels, undo gives back the same rows.
 - `sync.check.ts` and `import.check.ts`: new columns; hidden parts aren't imported again.
-- SQL: `friends.sql`, `coach.sql`, `comments.sql`, `routes.sql`, `notifications.sql` get a hidden run each; then all eight files.
+- SQL: `friends.sql`, `coach.sql`, `comments.sql`, `routes.sql`, `notifications.sql` get a hidden run each; the new `merge.sql` has one update, two phones and undo; then all nine files.
 - Real data: the three runs of 28 December against Apple Fitness: 8.56 km and 58:08, and each part's km times.
 - **On the phone:** merge, look at every chart and the map, change a label, undo; a run with a Watch workout; a friend's and the coach's view; aeroplane mode; miles; VoiceOver.
