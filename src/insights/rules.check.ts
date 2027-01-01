@@ -134,7 +134,7 @@ eq(new Set(all.map(x => x.key)).size, 13, 'every rule was exercised')
 
 // ─── rank.ts: links, hero, accents ───────────────────────────────────────────
 const F = (key: InsightKey, side: 'running' | 'health', score: number, boost = false, direction: Direction = 'up'): Finding => ({
-  key, side, direction, score, boost, values: { period: '7 DAYS', delta: key }, evidence: key, series: [], seriesKind: 'line',
+  key, side, direction, score, boost, values: { period: 'last 7 days', delta: key }, evidence: key, series: [], seriesKind: 'line',
 })
 const linked = link([F('restingHr', 'health', 3.5, true, 'up'), F('sleep', 'health', 2.5, false, 'down'), F('steps', 'health', 1)])
 eq(linked.map(x => x.key).sort(), ['restingHrSleep', 'steps'], 'resting HR up + sleep down → one merged card')

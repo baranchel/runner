@@ -285,7 +285,7 @@ function AmtInput({ f, onChange }: { f: AmtField; onChange: (f: AmtField) => voi
 const s = StyleSheet.create({
   screen: shape.screen,
   center: { alignItems: 'center', justifyContent: 'center' },
-  body:   { paddingHorizontal: 16, paddingTop: 8, gap: 14 },
+  body:   { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   dim:    font.caption,
   chips:  { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip:   { minHeight: 32, paddingVertical: 6, justifyContent: 'center', backgroundColor: palette.fill, borderRadius: 16, paddingHorizontal: 12 },

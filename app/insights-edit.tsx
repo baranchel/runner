@@ -156,7 +156,7 @@ function Row({ m, count, positions, activeKey, on, noData, onToggle, onMove }: {
 
 const s = StyleSheet.create({
   screen:  shape.screen,
-  content: { ...shape.content, paddingTop: 12, gap: 18, paddingBottom: 40 },
+  content: { ...shape.content, paddingTop: 12, gap: 16, paddingBottom: 40 },
   gtitle:  { ...font.support, marginLeft: 16, marginBottom: 6 },
   list:    { backgroundColor: palette.card, borderRadius: 14 },
   row:     {

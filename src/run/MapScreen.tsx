@@ -182,7 +182,7 @@ const s = StyleSheet.create({
   left:   { position: 'absolute', left: 16, right: 80, gap: 8, alignItems: 'flex-start' },   // clear of the buttons
   box:    { ...shape.card, paddingVertical: 8, paddingHorizontal: 12, gap: 2 },
   small:  { ...font.caption, color: palette.ink },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   shade:  { width: 14, height: 8, borderRadius: 2 },
   round:  { borderRadius: 24 },
   flat:   { backgroundColor: palette.card },   // before iOS 26

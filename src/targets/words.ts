@@ -16,7 +16,7 @@ const dist = (km: number, u: DistUnit) => `${num(distNum(km, u))} ${u}`
 /** A total, rounded down to one decimal, so 99.96 of 100 km never reads as 100. */
 const soFar = (km: number, u: DistUnit) => Math.floor(distIn(km, u) * 10 + 1e-6) / 10
 /** 5400 → "1:30:00", 1500 → "25:00". */
-export const clock = (sec: number) => fmtMMSS(sec).replace(/^0(?=\d:\d\d:)/, '')
+export const clock = fmtMMSS
 /** "5K", "Half marathon", else "18 km". */
 const raceName = (km: number, u: DistUnit) => { const k = badgeKm(km); return k ? badgeOf(`d${k}`)!.name : dist(km, u) }
 

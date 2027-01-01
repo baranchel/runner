@@ -1,6 +1,6 @@
 // Health tab (was the RA-29 Insights tab): Apple Health metrics as grouped trend cards, one colour per group.
 // The Insights side is the RA-45 feed.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import { InsightsFeed } from '../../../src/components/InsightsFeed'
@@ -19,13 +19,14 @@ import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
 import { fmtHMM } from '../../../src/utils/format'
 import { isoDate } from '../../../src/utils/profile'
 import { buttons, font, groupColors, groupLabelColors, palette, shape, sleepColors } from '../../../src/utils/tokens'
+import { useRemembered } from '../../../src/utils/useRemembered'
 
 const VIEWS = [{ key: 'health', label: 'Health' }, { key: 'insights', label: 'Insights' }] as const
 const WIDE = new Set(['hrEvents', 'vo2max', 'sleep', 'otherWorkouts'])
 
 export default function Health() {
   const router = useRouter()
-  const [view, setView] = useState<'health' | 'insights'>('health')  // the tab keeps its side while the app is open
+  const [view, setView] = useRemembered('health', 'health', ['health', 'insights'] as const)
   const data = useInsightsStore(s => s.data)
   const loading = useInsightsStore(s => s.loading)
   const loadedAt = useInsightsStore(s => s.loadedAt)
@@ -160,7 +161,7 @@ const HealthBones = () => (
 const s = StyleSheet.create({
   safe:    shape.screen,
   content: { ...shape.content, paddingTop: 12 },
-  empty:   { alignItems: 'center', gap: 14, paddingVertical: 60 },
+  empty:   { alignItems: 'center', gap: 12, paddingVertical: 60 },
   emptyText: { ...font.support, textAlign: 'center' },
   group:   { gap: 12 },
   grid:    { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' },

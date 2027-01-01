@@ -156,7 +156,7 @@ const s = StyleSheet.create({
   tableRow:  { ...shape.card, flexDirection: 'row', paddingVertical: 0, overflow: 'hidden' },
   scrollArea:{ flex: 1 },
 
-  pinRow:    { minWidth: PINNED_MIN_W, height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 10 },
+  pinRow:    { minWidth: PINNED_MIN_W, height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 10 },
   idx:       { ...font.support, width: 24 },
   dot:       { width: 8, height: 8, borderRadius: 4 },
 

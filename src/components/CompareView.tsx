@@ -128,8 +128,8 @@ function MetricsTable({ a, b }: { a: Run; b: Run }) {
       </View>
       <View style={s.tRow}>
         <View style={s.tLabelCol} />
-        <Text style={[s.tHead, s.tCol]} onPress={() => router.push(`/run/${a.id}`)}>{fmtDate(a.date)} ›</Text>
-        <Text style={[s.tHead, s.tCol]} onPress={() => router.push(`/run/${b.id}`)}>{fmtDate(b.date)} ›</Text>
+        <Text style={[s.tHead, s.tCol]} onPress={() => router.push(`/run/${a.id}`)}>{fmtDate(a.date)}</Text>
+        <Text style={[s.tHead, s.tCol]} onPress={() => router.push(`/run/${b.id}`)}>{fmtDate(b.date)}</Text>
       </View>
       {COMPARE_METRICS.map(m => {
         const va = m.get(a, starts)
@@ -162,8 +162,7 @@ export function CompareView({ initialA = null, initialB = null }: {
     <>
       <ScrollView contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
         <View style={s.header}>
-          <Text style={s.title}>See how you’re growing.</Text>
-          <Text style={s.subtitle}>Two runs. A little more perspective.</Text>
+          <Text style={s.title} accessibilityRole="header">Compare runs</Text>
         </View>
 
         <View style={s.selectors}>
@@ -213,7 +212,6 @@ const s = StyleSheet.create({
   content:  { ...shape.content, paddingTop: 14 },
   header:   { gap: 6 },
   title:    font.number,
-  subtitle: font.support,
 
   selectors: { gap: 12 },
   kicker:    font.caption,
@@ -230,8 +228,8 @@ const s = StyleSheet.create({
 
   chartCard:  { ...shape.card, gap: 10 },
   chartTitle: font.bodyStrong,
-  legend:     { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  legend:     { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendLine: { width: 15, height: 3, borderRadius: 1 },
   legendText: { ...font.caption, color: palette.ink },
   legendUnit: { marginLeft: 'auto' },

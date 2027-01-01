@@ -1,13 +1,13 @@
 // RA-8 Add / Edit shoe. Brand → model from the catalogue (each list ends with "Other…" → typed),
 // colour, name, in use from, limit (prefilled, editable), default-for run types (existing shoe). A new shoe goes on to "default for which
 // runs?", then (past "in use from" with runs to offer) the past-runs step. Edit can retire or delete.
-import { useEffect, useState, type ReactNode } from 'react'
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AccessibilityInfo, Alert, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { fetchCatalogue, type CatalogueBrand } from '../../src/api/shoes'
 import { ListPicker } from '../../src/components/ListPicker'
-import { Group, Row } from '../../src/components/ui'
+import { FieldError, Group, Row, wrongField } from '../../src/components/ui'
 import { ColorDot, ShoeLogo } from '../../src/components/ShoeLogo'
 import { confirmDeleteShoe, editShoe } from '../../src/shoes/alerts'
 import { COLOR_KEYS, GENERIC_KM, pastRunCandidates, type ColorKey } from '../../src/shoes/shoes'
@@ -70,11 +70,15 @@ export default function EditShoe() {
     prefill(GENERIC_KM, `Typical for running shoes: ${Math.round(distIn(GENERIC_KM, u))} ${u}`)
   }
 
+  const scroll = useRef<ScrollViewInstance>(null), limitY = useRef(0), limitText = `Type the limit in ${u}, like 700`
+  const show = (text: string, y: number) => { AccessibilityInfo.announceForAccessibility(text); scroll.current?.scrollTo({ y }) }
+  const [tried, setTried] = useState(false)   // Save was tapped: show what is missing until it is there
   const save = () => {
+    setTried(true)
     const typed = Number(limit.replace(',', '.'))
     const limitKm = existing && limit === limit0 ? existing.limit_km : !existing && prefilled && limit === prefilled.text ? prefilled.km : u === 'mi' ? miToKm(typed) : typed
-    if (!brand.trim() || !model.trim()) return Alert.alert('Brand and model are needed.')
-    if (!(limitKm > 0)) return Alert.alert(`Set a limit in ${u}.`)
+    if (!brand.trim() || !model.trim()) return show(!brand.trim() ? 'Add the brand' : 'Add the model', 0)
+    if (!(limitKm > 0)) return show(limitText, limitY.current)
     const fields = { brand: brand.trim(), model: model.trim(), name: name.trim() || null, color, in_use_from: from, limit_km: limitKm }
     if (existing) {
       editShoe(existing.id, fields)  // lowers remembered alert levels + runs the 90% / 100% check
@@ -96,11 +100,13 @@ export default function EditShoe() {
     ])
   }
 
+  const noShoe = !tried ? null : !brand.trim() ? 'Add the brand' : !model.trim() ? 'Add the model' : null
+  const noLimit = tried && !(Number(limit.replace(',', '.')) > 0)
   const brandField = typedBrand || offline
   const modelField = typedModel || brandField || (brandEntry && brandEntry.models.length === 0)
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
+    <ScrollView ref={scroll} style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
       <Stack.Screen options={{ title: existing ? 'Edit shoe' : 'Add shoe' }} />
       <Stack.Toolbar placement="left">
@@ -109,9 +115,9 @@ export default function EditShoe() {
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button>
       </Stack.Toolbar>
-      {offline && <Text style={s.note}>Catalogue unavailable — type brand and model.</Text>}
+      {offline && <Text style={s.note}>The list of shoes couldn't load. Type the brand and model.</Text>}
 
-      <Group>
+      <View style={noShoe && s.wrong}><Group>
         {brandField ? (
           <Field label="Brand"><TextInput style={s.input} value={brand} onChangeText={setBrand} placeholder="Brand" placeholderTextColor={palette.inkTertiary} /></Field>
         ) : (
@@ -126,7 +132,8 @@ export default function EditShoe() {
         ) : (
           <Row label="Model" chevron onPress={brand ? () => setPicker('model') : undefined} value={model || 'Choose model'} />
         )}
-      </Group>
+      </Group></View>
+      {noShoe && <FieldError text={noShoe} />}
 
       <View style={shape.card}>
         <Text style={font.support}>Colour (optional)</Text>
@@ -139,7 +146,7 @@ export default function EditShoe() {
         </View>
       </View>
 
-      <Group note={hint}>
+      <View style={noLimit && s.wrong} onLayout={e => { limitY.current = e.nativeEvent.layout.y }}><Group note={noLimit ? undefined : hint}>
         <Field label="Name (optional)"><TextInput style={s.input} value={name} onChangeText={setName} placeholder="e.g. Race pair" placeholderTextColor={palette.inkTertiary} /></Field>
         <Row label="In use from" chevron onPress={() => setShowDate(v => !v)} value={from === today() ? 'Today' : fmtDate(from)} />
         {showDate && (
@@ -152,7 +159,8 @@ export default function EditShoe() {
             onChangeText={t => { setLimit(t); setLimitTouched(t !== '') }} placeholder="700" placeholderTextColor={palette.inkTertiary} />
           <Text style={font.body}>{u}</Text>
         </Field>
-      </Group>
+      </Group></View>
+      {noLimit && <FieldError text={limitText} />}
 
       {existing && (
         <Group>
@@ -198,6 +206,7 @@ const s = StyleSheet.create({
   screen:     shape.screen,
   content:    { ...shape.content, paddingTop: 12, paddingBottom: 60 },
   note:       { ...font.caption, color: runText.warn },
+  wrong:      { ...wrongField, borderRadius: 15 },   // around the group, whose corners are 14
   field:      { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16 },
   input:      { ...font.body, flex: 1, minHeight: 44, textAlign: 'right' },
   swatches:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

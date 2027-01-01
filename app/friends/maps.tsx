@@ -1,4 +1,4 @@
-// Asks once who may see maps: nothing is shown or uploaded before Done (spec 2026-12-19-friends-maps). Opens from the bell.
+// Asks once who may see maps: nothing is shown or uploaded before Save (spec 2026-12-19-friends-maps). Opens from the bell.
 import { useCallback, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router'
@@ -25,7 +25,7 @@ export default function Maps() {
   const [changed, setChanged] = useState<Record<string, boolean>>({})
   const [busy, setBusy] = useState(false)
   useFocusEffect(useCallback(() => { reloadPeople() }, []))   // also after removing a coach from here
-  // Done tells the server which coaches were on the page, so both lists must be here first
+  // Save tells the server which coaches were on the page, so both lists must be here first
   if (!home || !coaches) return failed ? (
     <TouchableOpacity onPress={reloadPeople} activeOpacity={0.7} accessibilityRole="button">
       <Text style={s.failed}>Couldn't load this page. Check your connection, then tap to try again.</Text>
@@ -82,7 +82,7 @@ export default function Maps() {
         </Group>
       )}
       <TouchableOpacity style={[buttons.primary, s.cta, busy && { opacity: 0.5 }]} onPress={done} disabled={busy} activeOpacity={0.82} accessibilityRole="button">
-        <Text style={buttons.primaryText}>Done</Text>
+        <Text style={buttons.primaryText}>Save</Text>
       </TouchableOpacity>
     </ScrollView>
   )

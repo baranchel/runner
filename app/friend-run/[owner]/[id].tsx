@@ -150,7 +150,7 @@ const s = StyleSheet.create({
   content:  { ...shape.content, paddingTop: 12 },
   message:  { ...font.support, textAlign: 'center', marginTop: 40 },
   title:    font.number,
-  typeRow:  { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  typeRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
   typeDot:  { width: 8, height: 8, borderRadius: 4 },
   type:     { ...font.support, color: palette.ink },
   grid:     { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

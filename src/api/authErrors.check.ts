@@ -13,7 +13,7 @@ const cases: [Parameters<typeof authErrorMessage>[0], string][] = [
   [{ code: 'needs_dev_build' },                             'Google sign-in needs the dev build (not Expo Go)'],
   [{ name: 'AuthRetryableFetchError', message: 'x' },       'No connection, try again'],
   [{ name: 'TypeError', message: 'Network request failed' }, 'No connection, try again'],
-  [{ code: 'something_new' },                               'Something went wrong, try again'],
+  [{ code: 'something_new' },                               "This didn't go through, try again"],
 ]
 
 for (const [input, expected] of cases) {

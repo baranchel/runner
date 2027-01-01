@@ -90,7 +90,7 @@ export default function HrZones() {
       )}
       <ScrollView contentContainerStyle={[st.container, editing && st.containerEdit]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {!editing && <Text style={font.number}>Your heart-rate zones</Text>}
-        <Text style={font.support}>Same heart, four ways to split it into 5 zones. Tap one to compare.</Text>
+        <Text style={font.support}>Choose how your 5 zones are set.</Text>
 
         <View style={st.cols}>
           {METHODS.map(m => (

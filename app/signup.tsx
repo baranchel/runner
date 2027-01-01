@@ -82,7 +82,7 @@ export default function SignupScreen() {
 
   if (sentTo) {
     return (
-      <View style={[s.screen, s.container, { gap: 14 }]}>
+      <View style={[s.screen, s.container, { gap: 12 }]}>
         <Text style={s.formTitle}>Check your email</Text>
         <Text style={font.support}>We sent a confirmation link to {sentTo}. Tap it on this phone to finish signing up.</Text>
         <TouchableOpacity style={[buttons.primary, s.cta]} onPress={resend} activeOpacity={0.82} disabled={resent}>

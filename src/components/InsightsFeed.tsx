@@ -46,7 +46,7 @@ export function InsightsFeed() {
 
       {noHealth && (
         <TouchableOpacity style={s.allow} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
-          <Text style={s.allowText}>Allow Apple Health to see health insights ›</Text>
+          <Text style={s.allowText}>Allow Apple Health to see health insights</Text>
         </TouchableOpacity>
       )}
       {loadedAt === 0 && <InsightBones n={feed.hero ? 2 : 4} first={!feed.hero} />}

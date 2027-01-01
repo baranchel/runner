@@ -76,7 +76,7 @@ export function TraineesList() {
         )) : none ? (
           <View style={s.invite}>
             <Text style={font.section}>Coach a runner</Text>
-            <Text style={[font.support, { textAlign: 'center' }]}>Find them by username and send a coach request. Once they approve, you see all their runs here.</Text>
+            <Text style={[font.support, { textAlign: 'center' }]}>Find them by username and send a coach request. Once they accept, you see all their runs here.</Text>
             <TouchableOpacity style={buttons.primary} activeOpacity={0.82} onPress={() => router.push('/friends')}>
               <Text style={buttons.primaryText}>Find a runner</Text>
             </TouchableOpacity>

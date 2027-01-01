@@ -16,7 +16,7 @@ export function link(fs: Finding[]): Finding[] {
     if (!a || !b || a.direction !== l.da || b.direction !== l.db) continue
     out = [...out.filter(f => f !== a && f !== b), {
       ...a, key: l.key, side: l.side, direction: 'up', score: Math.max(a.score, b.score), boost: a.boost || b.boost,
-      values: { period: '7 DAYS', ...prefix('a', a.values), ...prefix('b', b.values) },
+      values: { period: 'last 7 days', ...prefix('a', a.values), ...prefix('b', b.values) },
       evidence: `${a.evidence} · ${b.evidence}`,
     }]
   }

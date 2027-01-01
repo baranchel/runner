@@ -164,7 +164,7 @@ const s = StyleSheet.create({
   digits: { flexDirection: 'row' },
   digit:  { ...font.hero },
   clock:  { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6 },
-  hours:  { flexDirection: 'row', gap: 18 },
+  hours:  { flexDirection: 'row', gap: 16 },
   dots:   { flexDirection: 'row', justifyContent: 'center', gap: 5, paddingTop: 10 },
   dot:    { height: 6, borderRadius: 3 },
 })

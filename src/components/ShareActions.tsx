@@ -34,7 +34,7 @@ export function useShare({ file, video = false, disabled }: Props) {
       }
       setDone(what)
     } catch {
-      Alert.alert("That didn't work. Try again.")
+      Alert.alert(`The ${video ? 'video' : 'picture'} wasn't ${what === 'copy' ? 'copied' : what === 'save' ? 'saved' : 'shared'}`, 'Try again.')
     } finally { busy.current = false }
   }
   return { act, done }

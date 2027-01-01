@@ -2,19 +2,21 @@
 // app/trainee/[tid]/runs.tsx (RA-88, a trainee's). Nothing stored: it lives as long as the screen.
 import { useRef, useState } from 'react'
 import type { SearchBarCommands } from 'react-native-screens'
-import { buildSections, type SortKey } from '../components/RunPickerList'
+import { buildSections, SORTS, type SortKey } from '../components/RunPickerList'
 import { matchedValue, matches, search, splitDraft, suggest, textToken, type Ctx, type Token } from '../search/search'
 import { useUnits } from '../store/useProfileStore'
+import { useRemembered } from '../utils/useRemembered'
 import { key, label } from '../subtypes/subtypes'
 import type { Run, RunType, SubType } from '../types'
 import { activeCount, chips as filterChips, clearGroup, keep, NO_FILTERS, subOptions, UNCLASSIFIED, type Group, type RunFilters } from './filters'
 
-export function useRunSearch({ runs, types, typeMap, eff }: {
+export function useRunSearch({ runs, types, typeMap, eff, remember = false }: {
   runs: Run[]; types: RunType[]; typeMap: Record<string, RunType>
   eff: Record<string, SubType | null>   // saved ?? detected sub-type per run
+  remember?: boolean   // the sort order is still there after a restart: own runs only
 }) {
   const units = useUnits()
-  const [sort, setSort] = useState<SortKey>('newest')
+  const [sort, setSort] = useRemembered<SortKey>(remember ? 'runs_sort' : null, 'newest', SORTS.map(x => x.key))
   const [allTime, setAllTime] = useState(false)
 
   const [picked, setFilters] = useState<RunFilters>(NO_FILTERS)

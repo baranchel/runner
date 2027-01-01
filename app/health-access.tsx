@@ -61,7 +61,7 @@ export default function HealthAccess() {
       <Text style={s.title}>Connect Apple Health</Text>
       <Text style={s.body}>
         Soleprint builds your run history from Apple Health: your runs and their routes, heart rate, splits and body data.
-        It only reads — it never writes to Apple Health. Routes are never sent to our servers.
+        It only reads and never changes anything in Apple Health. Routes stay on this phone unless you let a friend or coach see your maps.
       </Text>
       <Text style={s.question}>Which runs should count?</Text>
       <RunsFromPicker value={from} onChange={setPicked} disabled={step !== 'ask'} />

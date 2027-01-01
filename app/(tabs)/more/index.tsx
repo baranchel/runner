@@ -39,7 +39,7 @@ export default function More() {
 
   const userId = useAuthStore(s => s.session?.user.id)
   const [savingPhoto, setSavingPhoto] = useState(false)
-  const failed = () => Alert.alert("Couldn't save the photo", 'Check your internet and try again.')
+  const failed = () => Alert.alert("Couldn't save the photo", 'Check your connection and try again.')
 
   const setPhoto = async (from: 'camera' | 'library' | null) => {
     if (!userId || savingPhoto) return
