@@ -32,6 +32,8 @@ export const FEED_PAGE = 30
 
 /** data null = nobody has that name. shares null below = the other one coaches me: nothing to choose. */
 export const findUser = (uname: string) => call<Found | null>('find_user', { uname })
+/** People whose username has these letters (MIN_SEARCH or more), 20 at most. */
+export const searchUsers = (part: string) => call<Found[]>('search_users', { part })
 export const sendRequest = (other: string, shares: Share[] | null) => call<Relation>('send_request', { other, shares })
 export const approveRequest = (other: string, shares: Share[] | null) => call<boolean>('approve_request', { other, shares })
 /** Decline, cancel and remove. */

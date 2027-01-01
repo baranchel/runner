@@ -5,7 +5,7 @@ import { useHeaderHeight } from 'expo-router/react-navigation'
 import Animated, { Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { photoUrl } from '../api/photos'
 import { initials } from '../friends/friends'
-import { buttons, font, palette } from '../utils/tokens'
+import { font, palette } from '../utils/tokens'
 import { Bone } from './Skeleton'
 import { Group } from './ui'
 
@@ -20,14 +20,19 @@ export function Face({ name, photo, size = 40 }: { name: string; photo: string |
 }
 
 /** Photo or initials circle · name · small line; children sit on the right. */
-export function PersonRow({ name, photo, sub, style, children }: { name: string; photo: string | null | undefined; sub?: ReactNode; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  return (
-    <View style={[s.row, style]}>
+export function PersonRow({ name, photo, sub, style, children, onPress }: { name: string; photo: string | null | undefined; sub?: ReactNode; style?: StyleProp<ViewStyle>; children?: ReactNode; onPress?: () => void }) {
+  const who = (
+    <>
       <Face name={name} photo={photo} />
       <View style={s.text}>
         <Text style={font.bodyStrong} numberOfLines={1}>{name}</Text>
         {sub ? <Text style={font.caption} numberOfLines={1}>{sub}</Text> : null}
       </View>
+    </>
+  )
+  return (
+    <View style={[s.row, style]}>
+      {onPress ? <TouchableOpacity style={s.who} activeOpacity={0.6} onPress={onPress} accessibilityRole="button" accessibilityHint="Opens their profile">{who}</TouchableOpacity> : who}
       {children}
     </View>
   )
@@ -108,18 +113,11 @@ export const RemoveButton = ({ label, onPress }: { label: string; onPress: () =>
   <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={s.remove} accessibilityRole="button"><Text style={s.removeText}>{label}</Text></TouchableOpacity>
 )
 
-export function Small({ label, onPress, main }: { label: string; onPress: () => void; main?: boolean }) {
-  return (
-    <TouchableOpacity style={main ? buttons.primary : buttons.link} onPress={onPress} activeOpacity={0.8} hitSlop={8} accessibilityRole="button">
-      <Text style={main ? buttons.primaryText : buttons.linkText}>{label}</Text>
-    </TouchableOpacity>
-  )
-}
-
 export const COACH_SEES = 'A coach sees all your runs: maps with the start and end and where you were at each moment, charts, splits, heart rate, how hard it felt, notes, shoe. Never your Apple Health data. A coach can also set targets for you.'
 
 const s = StyleSheet.create({
   row:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  who:      { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar:   { backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photo:    { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   initials: font.bodyStrong,

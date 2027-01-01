@@ -1,7 +1,7 @@
 // The Friends side as a list of people: my coach, friends, requests I sent. Tap = their page, swipe left = remove.
 import { useCallback, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { router, useFocusEffect, useRouter } from 'expo-router'
 import { lastRunText } from '../coach/coach'
 import { askRemoveCoach, askRemoveFriend, dropFriendRequest, reloadPeople } from '../friends/endLinks'
 import { justFriends, type Link, type Person } from '../friends/friends'
@@ -68,13 +68,16 @@ export function FriendsList({ onSwitch }: { onSwitch: () => void }) {
   )
 }
 
+/** Opens who someone is before we are connected; nothing for an account without a username. */
+export const openProfile = (p: Person) => (p.username ? () => router.push({ pathname: '/friends/profile', params: { id: p.id, name: p.name, username: p.username!, photo: p.photo ?? '' } }) : undefined)
+
 /** Requests waiting for the other person: friend requests here, coach requests under the trainees. */
 export function SentRequests({ people, onCancel }: { people: readonly Person[]; onCancel: (id: string) => void }) {
   if (!people.length) return null
   return (
     <Group title="Sent">
       {people.map(p => (
-        <PersonRow key={p.id} style={s.item} name={p.name} photo={p.photo} sub={p.username ? `@${p.username}` : null}>
+        <PersonRow key={p.id} style={s.item} name={p.name} photo={p.photo} sub={p.username ? `@${p.username}` : null} onPress={openProfile(p)}>
           <TouchableOpacity style={buttons.link} onPress={() => onCancel(p.id)} activeOpacity={0.8} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Cancel the request to ${p.name}`}>
             <Text style={buttons.linkText}>Cancel</Text>
           </TouchableOpacity>

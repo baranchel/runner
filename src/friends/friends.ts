@@ -10,6 +10,20 @@ import type { ZoneSeconds } from '../utils/zones.ts'
 export const cleanUsername = (text: string) => text.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
 export const validUsername = (u: string) => /^[a-z0-9_]{3,20}$/.test(u)
 
+// ─── Search (RA-76) ──────────────────────────────────────────────────────────
+
+/** Letters before the search starts; the same number as in search_users(). */
+export const MIN_SEARCH = 2
+/** The username cut at the first place it has `part`: before, match, after. */
+export function matchParts(username: string, part: string): [string, string, string] {
+  const i = part ? username.indexOf(part) : -1
+  return i < 0 ? [username, '', ''] : [username.slice(0, i), part, username.slice(i + part.length)]
+}
+/** How someone in the list is connected to me; null = not at all. */
+export const linkText = (p: Pick<Found, 'relation' | 'coaching' | 'coachesMe'>): string | null =>
+  p.coaching === 'coach' ? 'Your trainee' : p.coachesMe ? 'Your coach' : p.relation === 'friend' ? 'Friends'
+    : p.relation === 'received' ? 'Wants to be your friend' : p.relation === 'sent' ? 'Requested' : p.coaching === 'sent' ? 'Coach request sent' : null
+
 // ─── Sharing ─────────────────────────────────────────────────────────────────
 
 /** Same names as the DB check and private.shared_run(). Date, distance, time and pace are always shared.
@@ -77,7 +91,7 @@ export const justFriends = (friends: readonly Link[], coaches: readonly Person[]
 export const willSee = (l: Link): string =>
   l.coachedByMe ? 'You already see all their runs as their coach.'
     : l.shares ? `You will see: ${sharesText(l.shares)}.`
-    : `${l.person.name.split(' ')[0]} chooses what you see after you approve.`  // asked while I was their coach
+    : `${l.person.name.split(' ')[0]} chooses what you see after you accept.`  // asked while I was their coach
 /** Friends who see nothing of mine until I choose: they stopped coaching me. */
 export const toChoose = (friends: readonly Link[]): Link[] => friends.filter(l => l.shares == null && !l.coachesMe)
 /** The friends on the page "Maps of your runs". My coach sees maps anyway; a former coach has their own row under the bell. */
