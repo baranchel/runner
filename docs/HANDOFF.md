@@ -21,7 +21,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 ### 2027-01-01: merge runs (RA-66), `feature/merge-runs` (cut from `feature/comments`)
 
 - Runs recorded in parts become one, with undo: splits and all numbers over the whole run, each run a segment (or its own steps), labels Work / Warm-up / Recovery / Cool-down. Runs → ••• → Select runs → Merge. Spec and plan `2027-01-01-merge-runs`; mockup approved by Bar. JS + one SQL migration, no new build.
-- **Setup, in this order:** `supabase/migrations/2027-01-01-merge-runs.sql` in Supabase, the nine SQL tests there, then the `eas update` to 1.7.0. **Not done yet.**
+- **Setup (done by Claude, 2027-01-01):** `2027-01-01-merge-runs.sql` is in Supabase; `merge.sql` passed there, and every function, trigger and the view are the same as in the local database where all nine SQL tests passed (the other eight were not run again in Supabase). Then the `eas update` to 1.7.0.
 - tsc, all 49 self-checks and the iOS bundle pass; the nine SQL tests pass on a local Postgres (PGlite), fresh and migrated. An independent review found six points and four small ones: all fixed, except that a run from an app without distance samples leaves the merged run without splits (on purpose).
 - **Not seen on a phone yet.** First the three runs of 28 December: 8.56 km, 58:08, km times against Apple Fitness. Then: every chart and the map, a label, undo; a run with a Watch workout inside; a friend's and the coach's view; aeroplane mode; miles; VoiceOver; the page opening after Merge.
 - **PRs:** `feature/ui-ux`, `feature/comments`, then this.
