@@ -14,7 +14,9 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ## Next session: start here (updated 2027-01-01)
 
-**Next: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. Something to fix → new branch from `main`, e.g. `feature/notification-fixes`. All four branches of build 1.7.0 are merged, in this order: `photo-native`, `avatars`, `run-photo`, `race-cards`. Their migrations and the race data are already in Supabase; the last `eas update` holds everything.
+**Branch `feature/ui-ux` is pushed, no PR yet** (Bar can't open one now, 2027-01-01). **The next task starts from this branch, not from `main`**: cut the new branch from `feature/ui-ux`; its PR goes first when Bar opens them. The design work is finished for now; searching people by name (RA-76) was offered and is "not yet". The migration `2027-01-01-search-users.sql` is in Supabase, and the last `eas update` (1.7.0) holds everything on the branch. Not ticked off on the phone: the lists in the specs `2027-01-01-ui-ux` and `2027-01-01-answers`.
+
+**Still open: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. All four branches of build 1.7.0 are merged: `photo-native`, `avatars`, `run-photo`, `race-cards`.
 
 ### 2027-01-01: loading and small animations (RA-87 + RA-74 + RA-78), `feature/ui-ux`
 
@@ -22,6 +24,24 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - After login the app waits up to 15 s (before: 5 s) for the first sync, so a slow connection no longer asks for details that were filled in already.
 - tsc, all 45 self-checks and the iOS bundle pass; the runner was drawn on the PC from the real code. Published by `eas update`; "looks good" on Bar's phone (2027-01-01). Not ticked off one by one: the list is in the spec, §5 (the medal, the runner during a real import).
 - **Home bar** (Bar, same day): bell on the left, profile photo on the right; they open the same pages as in People and More. "Looks good" on the phone (2027-01-01).
+
+### 2027-01-01: clearer answers (same branch `feature/ui-ux`)
+
+- Requests (Decline | Accept, undo, "You and Dana are friends"), Add friend → Requested, Interested | Signed up that can be tapped off, race invitation answered in its card, New run card with blocks and the effort from 1 to 10. Bar approved from tappable mockups. Spec `2027-01-01-answers-design.md`. JS only, no migration, no new build. Not seen on a phone yet; the test list is at the end of the spec.
+
+### 2027-01-01: "unslop your UI" pass (same branch `feature/ui-ux`)
+
+- The app was checked against the 50 points of gokhan's five videos (x.com/gkurttech; written version github.com/una/unslop-ui). Built after Bar's OK: no slogans, no arrows on buttons, one way to write a run's time, clear errors, shorter lines, no capitals, same corners, facts in columns, form errors at the field, the last view is remembered. **Kept by Bar:** the comment button. Left because Bar chose them earlier: centred table numbers, coloured icons in More, the light sweep, the animations. JS only.
+
+### 2027-01-01: Home distance card and run screen (same branch `feature/ui-ux`)
+
+- From a clickable mockup Bar approved: Home's week and 30 days are one card with a switch; run screen with type / workout / shoe tiles, one Details card, a pace switch Structure | Splits (bars per km), How it felt last. Average distance and average time are gone from Home. The workout tile was checked on the PC with 12 kinds of sessions. A shoe's colour is in its name only for two or more of the same brand and model. Published to 1.7.0 by `eas update` (2027-01-01) with everything above; **not seen on a phone yet**, nothing after the first six commits is committed. Open: "Cancel" under Sent in the friends list can still end a friendship that was accepted a moment before (the Requested button checks first). JS only.
+
+### 2027-01-01: find people while typing (RA-76, first part; same branch `feature/ui-ux`)
+
+- Search by a part of the username and a profile page for people who aren't connected yet. Bar approved from a clickable mockup, knowing that anyone with an account can now find others by a part of their username (photo, first name, first letter of the last name). Migration `2027-01-01-search-users.sql`. It is in Supabase; `friends.sql` and `people-links.sql` passed there (run by Claude, 2027-01-01). Published by `eas update`; not seen on a phone yet.
+- All running times on screen are written 1:16:08 now, totals too.
+- **Release (RA-33 / RA-86):** a limit on searches, block, and a switch not to be found.
 
 ### 2027-01-01: coach searches a trainee's runs (RA-88), `feature/coach-search` (merged)
 

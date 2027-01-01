@@ -62,7 +62,7 @@ Light Tartan palette (design refresh, spec `docs/superpowers/specs/2026-12-18-de
 - Page `#F2F2F7`, cards `#FFFFFF` (flat, no shadow), ink `#1C1C1E`
 - Tartan `#E2401F` for running data, the oval, dots and bars; `#C8361A` for anything that is text or carries text (links, active tab, the one main button), white text on it
 - One colour per Health group (`groupColors`; label text uses the darker `groupLabelColors`); gold only for earned badges and podiums
-- Text styles come from `font` (hero 34 · number 28 · stat / section 20 · body 17 · support 15 · caption 13 · chart 11, charts only), card and field shapes from `shape`, list rows and section titles from `src/components/ui.tsx` (`Section`, `Group`, `Row`, `Chevron`, `Check`). No raw hex in screens, no all-caps labels, one filled button (`buttons.primary`) per screen or card, the rest `buttons.link`
+- Text styles come from `font` (hero 34 · number 28 · stat / section 20 · body 17 · support 15 · caption 13 · chart 11, charts only), card and field shapes from `shape`, list rows and section titles from `src/components/ui.tsx` (`Section`, `Group`, `Row`, `Chevron`, `Check`). No raw hex in screens, no all-caps labels, one filled button (`buttons.primary`) per screen or card, the rest `buttons.link`; a question with two answers = `Answers` + `Big` (`src/components/Answers.tsx`), a declined one can be undone through `useUndo()`
 - Font: SF Pro (system). Icons: SF Symbols through `src/components/Icon.tsx` (`expo-symbols`)
 
 ## Data Rules
