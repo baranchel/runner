@@ -23,6 +23,15 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **Release (RA-33):** report and block; the privacy policy mentions photos.
 - **Next:** run photo (RA-70) on `feature/run-photo`; it needs no new build.
 
+### 2027-01-01: run photo (RA-70), `feature/run-photo`
+
+- One photo per run and a new top of the run screen (photo, else map, with the numbers on it; map card at the end). The coach sees run photos without a new approval (Bar has the trainees' permission); friends only with the new share "Photos". Spec and plan `2027-01-01-run-photo`. Built on `feature/avatars` (merge order: `photo-native`, `avatars`, this).
+- **Setup:** the migration `2027-01-01-run-photo.sql` is in Supabase and the seven SQL tests passed there (run by Claude, 2027-01-01). Left: build 1.7.0 on the phones, then `eas update`.
+- tsc, all 43 self-checks and the iOS bundle pass. Nothing seen on a phone yet; the header sizes are estimates.
+- An independent review found no security hole. Fixed: a failed account deletion left runs pointing at deleted photos; a photo that failed to load offline stayed grey. Open: on the map header the bottom fade likely covers the Apple Maps mark (check on the phone, then change the look); a trainee's run without a photo jumps when its route arrives (left as is).
+- RA-70's Jira text still says a run without a photo looks as before; new text needs Bar's OK.
+- **Release (RA-33):** report and block; the privacy policy mentions photos.
+
 ### To test on the phone, all together (Bar, 2026-12-31)
 
 Run reminder and notification buttons (RA-59):
@@ -42,6 +51,14 @@ Profile picture (RA-71, once it is built and sent by `eas update`), two accounts
 - [ ] Aeroplane mode: an error, and the old photo stays.
 - [ ] The other account sees it in username search, the friends list, the feed, the person page, the trainee page and a race.
 - [ ] Delete a test account with a photo: its folder in the `avatars` bucket is empty.
+
+Run photo (RA-70), two accounts:
+- [ ] Add from the library and with the camera; change; remove.
+- [ ] A landscape and a dark photo: what is cut, the status bar and buttons stay readable.
+- [ ] A run without a photo: the route sits between the bar and the numbers, the Apple Maps mark isn't covered.
+- [ ] A treadmill run looks as before; tap photo = whole photo, tap map = live map.
+- [ ] Aeroplane mode: an error on save; a photo seen before still shows.
+- [ ] Friend: sees the photo only with "Photos" on; coach sees it; delete an account with run photos.
 
 ### START HERE: where the last session stopped (2026-12-27)
 
