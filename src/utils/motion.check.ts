@@ -1,6 +1,6 @@
 // Run: node src/utils/motion.check.ts
 import assert from 'node:assert/strict'
-import { confetti, nextToMake, STEP_AT, STEP_H, stepHeight, tilt, rollAt } from './motion.ts'
+import { confetti, lean, nextToMake, STEP_AT, STEP_H, stepHeight, tilt, rollAt } from './motion.ts'
 
 // podium: gold is the tallest and the last to rise
 assert.ok(STEP_H[1] > STEP_H[2] && STEP_H[2] > STEP_H[3], 'heights follow the places')
@@ -24,6 +24,11 @@ assert.equal(tilt(-1).turn, -8)
 assert.equal(tilt(3).turn, 8, 'far cards turn no further')
 assert.equal(tilt(1).scale, tilt(-1).scale)
 assert.ok(tilt(1).scale < 1 && tilt(1).down > 0)
+
+// race cards on Home
+assert.ok(lean(0).turn === 0 && Math.abs(lean(0).near) === 0 && lean(0).scale === 1, 'the card in the middle lies still')
+assert.ok(lean(1).near < 0 && lean(-1).near > 0, 'neighbours come closer, from both sides')
+assert.deepEqual(lean(4), lean(1), 'far cards lean no further')
 
 // which picture next: the chosen card, then right, then left; Video uses the Map picture
 const map = {}, sticker = {}, numbers = {}, cards = [map, sticker, numbers, map]

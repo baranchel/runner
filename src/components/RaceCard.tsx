@@ -71,12 +71,12 @@ export function DayCard({ item, onPress }: { item: Item; onPress: () => void }) 
 }
 const DAY_H = 156
 
-/** One colour fading over a picture: downwards, or across from the left. The first quarter keeps its strength when across, for the text. */
-export const Shade = ({ id, color, from, to, across, height }: { id: string; color: string; from: number; to: number; across?: boolean; height?: number }) => (
+/** One colour fading over a picture: downwards, or across from the left. The first quarter keeps its strength when across, for the text. end = where (0–1) it reaches `to` on the way down. */
+export const Shade = ({ id, color, from, to, across, end = 1, height }: { id: string; color: string; from: number; to: number; across?: boolean; end?: number; height?: number }) => (
   <Svg style={StyleSheet.absoluteFill} width="100%" height={height ?? '100%'}>
     <Defs>
       <LinearGradient id={id} x1="0" y1="0" x2={across ? '1' : '0'} y2={across ? '0' : '1'}>
-        <Stop offset={across ? 0.3 : 0} stopColor={color} stopOpacity={from} /><Stop offset={across ? 0.9 : 1} stopColor={color} stopOpacity={to} />
+        <Stop offset={across ? 0.3 : 0} stopColor={color} stopOpacity={from} /><Stop offset={across ? 0.9 : end} stopColor={color} stopOpacity={to} />
       </LinearGradient>
     </Defs>
     <Rect width="100%" height="100%" fill={`url(#${id})`} />

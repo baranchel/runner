@@ -29,6 +29,13 @@ export function tilt(away: number): { turn: number; down: number; scale: number 
   return { turn: a * 8, down: far * 14, scale: 1 - far * 0.07 }
 }
 
+/** A race card on Home `away` pages from the middle. near = how far it is pulled in, so the gap between two cards stays small. */
+export function lean(away: number): { turn: number; near: number; scale: number } {
+  'worklet'
+  const a = Math.max(-1, Math.min(1, away))
+  return { turn: a * 3, near: -a * 26, scale: 1 - Math.abs(a) * 0.06 }
+}
+
 /** The next picture to make: the chosen card's, then its neighbours'. null = nothing to do. */
 export function nextToMake<T>(at: number, cards: readonly (T | null)[], made: { has(t: T): boolean }): T | null {
   for (const i of [at, at + 1, at - 1]) {
