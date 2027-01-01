@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
 import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
+import { runComments } from '../../src/api/comments'
 import { runKudos } from '../../src/api/friends'
 import { Icon, type IconName } from '../../src/components/Icon'
 import { MapCard } from '../../src/components/MapCard'
@@ -274,6 +275,18 @@ function KudosLine({ id }: { id: string }) {
   return people.length ? <Text style={s.kudos}>Kudos from {names(people)}</Text> : null
 }
 
+// RA-52: asked again each time the run shows, so it is right after answering. Offline or none → no row.
+function CommentsRow({ id }: { id: string }) {
+  const router = useRouter()
+  const [n, setN] = useState(0)
+  useFocusEffect(useCallback(() => {
+    let alive = true
+    runComments(null, id).then(res => { if (alive && res) setN(res.data?.comments.length ?? 0) })
+    return () => { alive = false }
+  }, [id]))
+  return n ? <Group><Row label="Comments" value={String(n)} chevron onPress={() => router.push(`/comments/me/${id}`)} /></Group> : null
+}
+
 // ─── Edit Modal ──────────────────────────────────────────────────────────────
 
 // blank → null, otherwise a non-negative integer (NaN signals invalid)
@@ -544,7 +557,7 @@ export default function RunDetail() {
             onType={readOnly ? undefined : () => pickRunType('Run type', run.needsType ? undefined : run.typeId, typeId => setType([run.id], typeId))}
             onWorkout={readOnly ? undefined : () => router.push(`/run/${run.id}/sub-type`)} onShoe={readOnly ? undefined : chooseShoe} />
           <Text style={font.caption}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
-          {readOnly ? <TraineeKudos run={run.id} /> : <KudosLine id={run.id} />}
+          {readOnly ? <TraineeKudos run={run.id} /> : <><KudosLine id={run.id} /><CommentsRow id={run.id} /></>}
         </View>
 
         {!header && <RunMapCard run={run} color={typeColor} />}

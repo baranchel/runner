@@ -5,7 +5,7 @@ import { BUTTONS, dailyAt, idIn, isOn, nextRecap, personChoice, personOn, quietA
 
 // ─── settings: everything on, except friends' runs ───
 for (const n of [null, undefined, {}]) {
-  for (const k of ['run', 'request', 'accepted', 'kudos', 'raceInvite', 'coachRequest', 'coachTarget', 'coachAccepted', 'recap'] as const) assert.equal(isOn(n, k), true, k)
+  for (const k of ['run', 'request', 'accepted', 'kudos', 'comments', 'raceInvite', 'coachRequest', 'coachTarget', 'coachAccepted', 'recap'] as const) assert.equal(isOn(n, k), true, k)
   assert.equal(isOn(n, 'friendRuns'), false)
   assert.equal(traineeMode(n), 'each')
   assert.equal(dailyAt(n), '20:00')
@@ -75,13 +75,14 @@ const p = '0b9f3c52-1111-4222-8333-444455556666'
 assert.equal(routeOf({ kind: 'request' }), '/friends/waiting')
 assert.equal(routeOf({ kind: 'target' }), '/targets')
 assert.equal(routeOf({ kind: 'kudos', run: id }), `/run/${id}`)
+assert.equal(routeOf({ kind: 'comment', run: id }), `/comments/me/${id}`)
 assert.equal(routeOf({ kind: 'friendRun', person: p, run: id }), `/friend-run/${p}/${id}`)
 assert.equal(routeOf({ kind: 'traineeRun', person: p, run: id }), `/trainee/${p}/run/${id}`)
 assert.equal(routeOf({ kind: 'recap', year: 2026 }), '/recap/2026')
 assert.equal(routeOf({ kind: 'race', day: '2027-03-19' }), '/calendar?day=2027-03-19')
 assert.deepEqual(routeOf({ kind: 'person', person: p, name: 'Dana Levi', username: null }), { pathname: '/person/[id]', params: { id: p, name: 'Dana Levi', username: '' } })
 assert.deepEqual(routeOf({ kind: 'trainee', person: p, name: 'Dana Levi', username: 'dana' }), { pathname: '/trainee/[tid]', params: { tid: p, name: 'Dana Levi', username: 'dana' } })
-for (const bad of [null, undefined, 'x', {}, { kind: 'evil', url: 'https://x' }, { kind: 'kudos' }, { kind: 'kudos', run: '../../x' }, { kind: 'person', person: p }, { kind: 'recap', year: 'x' }, { kind: 'race' }, { kind: 'race', day: '2027-03-19&x=1' }, { kind: 'remind', run: '../x', rate: true }])
+for (const bad of [null, undefined, 'x', {}, { kind: 'evil', url: 'https://x' }, { kind: 'kudos' }, { kind: 'comment' }, { kind: 'kudos', run: '../../x' }, { kind: 'person', person: p }, { kind: 'recap', year: 'x' }, { kind: 'race' }, { kind: 'race', day: '2027-03-19&x=1' }, { kind: 'remind', run: '../x', rate: true }])
   assert.equal(routeOf(bad), '/dashboard')
 
 // ─── buttons ───

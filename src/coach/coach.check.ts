@@ -50,6 +50,7 @@ eq(withTraineeKudos(set, 'a', true).kudos.a, { kudos: 3, mine: true }, 'given')
 eq(withTraineeKudos(set, 'b', true).kudos.b, { kudos: 1, mine: true }, 'the first one')
 eq(withTraineeKudos(withTraineeKudos(set, 'a', true), 'a', false).kudos.a, { kudos: 2, mine: false }, 'taken back')
 eq(withTraineeKudos(set, 'b', false) === set, true, 'nothing to take back')
+eq([set.comments, fromServer({ runs: [], types: [], shoes: [], zoneStarts: null, comments: { a: 2 } }, new Date()).comments], [{}, { a: 2 }], 'comments per run, none from an older server')
 
 // page numbers: Wed 10 Jun 2026; Sunday weeks start 7 Jun, Monday weeks 8 Jun
 const runs: Run[] = set.runs.concat(fromServer({ runs: [row('c', '2026-06-07', 8, 2400), row('d', '2026-05-12', 6, 1800), row('e', '2026-05-11', 20, 6000), row('f', '2026-06-11', 3, 900)],

@@ -132,6 +132,26 @@ begin
   update public.profiles set notify = '{"kudos": false}' where user_id = ann;
   delete from public.kudos where giver = bob; perform public.set_kudos(ann, r1, true);
   perform pg_temp.is_eq(pg_temp.got(), '', 'kudos off');
+
+  -- ─── comments: to the owner only, never their text ───
+  assert public.add_comment(gen_random_uuid(), ann, r1, 'my heart was at 190') = 'ok', 'Bob comments';
+  select message into m from public.t_sent order by n desc limit 1;
+  assert m ->> 'sound' = 'default' and m ->> 'collapseId' = 'c-' || r1 and m -> 'data' ->> 'kind' = 'comment' and m::text not like '%190%', 'first comment, without its text';
+  perform pg_temp.is_eq(pg_temp.got(), 'ann: Bob commented on your run | 8.40 km · ' || to_char(now()::date, 'Mon FMDD'), 'comment');
+  insert into public.comments (id, owner, run_id, writer, body) values (gen_random_uuid(), ann, r1, cat, 'x');
+  select message into m from public.t_sent order by n desc limit 1;
+  assert m ->> 'sound' is null and m ->> 'title' = 'Cat and Bob commented on your run', 'the second one takes its place quietly';
+  perform pg_temp.got();
+  insert into public.comment_reports (comment_id, reporter, writer, owner, run_id, body) select c.id, ann, c.writer, c.owner, c.run_id, c.body from public.comments c where c.writer = bob;
+  insert into public.comments (id, owner, run_id, writer, body) values (gen_random_uuid(), ann, r1, cat, 'y');
+  assert (select message ->> 'title' from public.t_sent order by n desc limit 1) = 'Cat commented on your run', 'nobody whose comment she reported';
+  perform pg_temp.got();
+  insert into public.comments (id, owner, run_id, writer, body) values (gen_random_uuid(), ann, r1, ann, 'x');
+  perform pg_temp.is_eq(pg_temp.got(), '', 'my own comment');
+  update public.profiles set notify = '{"kudos": false, "comments": false}' where user_id = ann;
+  perform public.add_comment(gen_random_uuid(), ann, r1, 'again');
+  perform pg_temp.is_eq(pg_temp.got(), '', 'comments off');
+  update public.profiles set notify = '{"kudos": false}' where user_id = ann;
   update public.profiles set notify = null where user_id = ann;
 
   -- ─── coach ───

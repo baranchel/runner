@@ -1,4 +1,4 @@
-// The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, who sees maps, targets from a coach, new kudos.
+// The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, who sees maps, targets from a coach, new comments and kudos.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router'
@@ -54,6 +54,14 @@ export default function Waiting() {
     setFresh(old => [...unseen, ...old.filter(x => !unseen.some(n => n.id === x.id))])
     if (synced) useTargetStore.getState().noticed(unseen.map(x => x.id))  // not before: a newer change could be on its way
   }, [unseen.map(x => x.id).join(), synced])
+  const openedComments = useFriendsStore(s => s.openedComments)
+  const [comments, setComments] = useState<NewKudos[]>([])   // as the kudos: seen now, shown until the page closes
+  useEffect(() => {
+    const fresh = home?.comments
+    if (!fresh?.length) return
+    setComments(old => [...fresh, ...old])
+    openedComments(fresh[0].createdAt, null)
+  }, [home?.comments])
   const pull = async () => { setRefreshing(true); await Promise.all([reloadPeople(), syncNow()]); setRefreshing(false) }
 
   const open = (p: Person, mode: 'approve' | 'choose') =>
@@ -81,10 +89,10 @@ export default function Waiting() {
   useEffect(() => { if (back) { newFriends.forEach(l => met.current.add(l.person.id)); newCoaches.forEach(p => met.current.add(`coach-${p.id}`)) } })
   const openPerson = (p: Person) => router.push({ pathname: '/person/[id]', params: { id: p.id, name: p.name, photo: p.photo ?? '', username: p.username ?? '' } })
 
-  const choices = toChoose(home?.friends ?? []), byRun = kudosByRun(kudos)
+  const choices = toChoose(home?.friends ?? []), byRun = kudosByRun(kudos), talked = kudosByRun(comments)
   const newTargets = fresh.flatMap(n => { const t = targets.find(x => x.target.id === n.id); return t?.target.set_by ? [{ ...n, t }] : [] })
   const askMaps = !!home?.askMaps
-  const empty = home && !askMaps && !coachAsks.length && !requests.length && !newFriends.length && !newCoaches.length && !choices.length && !newTargets.length && !byRun.length
+  const empty = home && !askMaps && !coachAsks.length && !requests.length && !newFriends.length && !newCoaches.length && !choices.length && !newTargets.length && !byRun.length && !talked.length
 
   return (
     <ScrollView style={shape.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic"
@@ -155,6 +163,23 @@ export default function Waiting() {
               <Chevron />
             </TouchableOpacity>
           ))}
+        </Group>
+      )}
+
+      {talked.length > 0 && (
+        <Group title="Comments">
+          {talked.map(({ runId, people }) => {
+            const run = runs.find(r => r.id === runId)  // older than my start date: not on this phone, its comments still open
+            return (
+              <TouchableOpacity key={runId} style={s.row} activeOpacity={0.6} onPress={() => router.push(`/comments/me/${runId}`)} accessibilityRole="button">
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={font.body}>{names(people)} commented on your run</Text>
+                  {run && <Text style={font.caption}>{fmtDistance(run.distanceKm, dist)} · {fmtDate(run.date)}</Text>}
+                </View>
+                <Chevron />
+              </TouchableOpacity>
+            )
+          })}
         </Group>
       )}
 

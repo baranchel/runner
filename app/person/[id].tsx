@@ -117,9 +117,10 @@ function useRunsOf(id: string) {
 
   const load = async (again = false) => {
     if (!again && (now.current?.length ?? 0) > FEED_PAGE) return  // coming back further down keeps the place
-    const t = ++turn.current
+    const t = ++turn.current, known = useFriendsStore.getState().commented
     const res = await friendFeed(undefined, id)
     if (t !== turn.current) return
+    if (res) useFriendsStore.getState().freshCounts(known, res.data)
     setFailed(!res)
     if (res) { end.current = res.data.length < FEED_PAGE; show(res.data) }
   }

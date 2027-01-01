@@ -31,7 +31,9 @@ export default function FriendRunScreen() {
 
   const load = async () => {
     setState('loading')
+    const known = useFriendsStore.getState().commented
     const res = await friendRun(owner, id)
+    if (res?.data) useFriendsStore.getState().freshCounts(known, [res.data])
     setRun(res?.data ?? null)
     setState(!res ? 'failed' : res.data ? 'ready' : 'gone')
   }

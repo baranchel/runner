@@ -14,9 +14,19 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ## Next session: start here (updated 2027-01-01)
 
-**Branch `feature/ui-ux` is pushed, no PR yet** (Bar can't open one now, 2027-01-01). **The next task starts from this branch, not from `main`**: cut the new branch from `feature/ui-ux`; its PR goes first when Bar opens them. The design work is finished for now; searching people by name (RA-76) was offered and is "not yet". The migration `2027-01-01-search-users.sql` is in Supabase, and the last `eas update` (1.7.0) holds everything on the branch. Not ticked off on the phone: the lists in the specs `2027-01-01-ui-ux` and `2027-01-01-answers`.
+**Branch `feature/ui-ux` is pushed, no PR yet** (Bar can't open one now, 2027-01-01). **The next task starts from this branch, not from `main`**: cut the new branch from `feature/ui-ux`; its PR goes first when Bar opens them. The design work is finished for now; searching people by name (RA-76) was offered and is "not yet". The migration `2027-01-01-search-users.sql` is in Supabase, and the last `eas update` (1.7.0) holds everything on the branch. Bar gave his OK for the last update (2027-01-01); the lists in the specs `2027-01-01-ui-ux` and `2027-01-01-answers` were not ticked off one by one. Jira: RA-74, RA-78, RA-87 Done, RA-76 In Progress with a comment on what is left.
 
 **Still open: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. All four branches of build 1.7.0 are merged: `photo-native`, `avatars`, `run-photo`, `race-cards`.
+
+### 2027-01-01: comments on runs (RA-52 + RA-75), `feature/comments` (cut from `feature/ui-ux`)
+
+- Written and ready-made comments on a friend's, a trainee's and my own run; everyone who sees the run reads them all, also a coach's (Bar). Only the run's owner gets a message, without the text. Spec and plan `2027-01-01-comments`; mockup approved by Bar. JS + one SQL migration, no new build.
+- **Setup (done by Claude, 2027-01-01):** `2027-01-01-comments.sql` is in Supabase, the eight SQL tests passed there, then the `eas update` to 1.7.0.
+- tsc, all 47 self-checks and the iOS bundle pass. An independent review found no privacy hole; its five points (stale refresh, bell dot, number under a run, name in the message, scrolling with the keyboard) are fixed.
+- **Not seen on a phone yet.** Two accounts: write, ready-made and delete as a friend; answer and delete as the owner; the coach's line; report; the number in the feed after going back; bell and dot; the message with the app closed, and its switch; a tap on a friend, a trainee and a stranger; five long lines with the keyboard open; aeroplane mode (the text stays); VoiceOver.
+- **PRs:** `feature/ui-ux` first, then this.
+- **Release (RA-33 / RA-86):** block a person, a filter for offensive text, a contact address, somebody who reads `comment_reports` (nobody is told today), comments in the privacy policy.
+- **Jira:** RA-52 and RA-75 still have the old texts; new ones need Bar's OK.
 
 ### 2027-01-01: loading and small animations (RA-87 + RA-74 + RA-78), `feature/ui-ux`
 
