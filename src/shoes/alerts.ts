@@ -27,7 +27,7 @@ export function checkShoeAlerts() {
     const l = popupLevel(shoe, dist)
     if (!l) continue
     update(shoe.id, { alert_level: l })
-    const name = displayName(shoe)
+    const name = displayName(shoe, shoes)
     const km = shoeKmText(dist, shoe.limit_km, unitsNow().dist)
     if (l === 90) {
       Alert.alert(`${name} is at ${Math.floor((dist / shoe.limit_km) * 100)}%`, `${km}. Time to get a new pair.`)
@@ -43,7 +43,7 @@ export function checkShoeAlerts() {
 
 /** Delete with confirmation (Edit screen, swipe left in My Shoes). onCancel e.g. closes the swipe. */
 export function confirmDeleteShoe(shoe: ShoeRow, onDeleted?: () => void, onCancel?: () => void) {
-  Alert.alert(`Delete ${displayName(shoe)}?`, "Its runs lose this shoe. This can't be undone. To keep its history, retire it instead.", [
+  Alert.alert(`Delete ${displayName(shoe, useShoeStore.getState().shoes)}?`, "Its runs lose this shoe. This can't be undone. To keep its history, retire it instead.", [
     { text: 'Cancel', style: 'cancel', onPress: onCancel },
     { text: 'Delete', style: 'destructive', onPress: () => { useShoeStore.getState().remove(shoe.id); onDeleted?.() } },
   ])

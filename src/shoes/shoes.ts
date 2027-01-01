@@ -94,8 +94,12 @@ export function shoeStats(shoe: ShoeRow, runs: Run[]) {
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
-export const displayName = (s: Pick<ShoeRow, 'name' | 'model' | 'color'>) =>
-  s.name?.trim() || (s.color ? `${s.model} · ${cap(s.color)}` : s.model)
+type Named = Pick<ShoeRow, 'name' | 'brand' | 'model' | 'color'>
+const kindOf = (s: Named) => `${s.brand.trim()}|${s.model.trim()}`.toLowerCase()
+/** Its own name, else the model. The colour only tells two pairs of the same brand and model apart (Bar, 2027-01-01);
+ *  `all` = every shoe of its owner, retired ones too, because old runs still show them. */
+export const displayName = (s: Named, all: readonly Named[]): string =>
+  s.name?.trim() || (s.color && all.filter(x => kindOf(x) === kindOf(s)).length > 1 ? `${s.model} · ${cap(s.color)}` : s.model)
 
 /** Logo file in the brand-logos bucket: "New Balance" → "new-balance.png". */
 export const logoFile = (brand: string) =>

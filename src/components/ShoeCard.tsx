@@ -2,11 +2,12 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { displayName, level, shoeKmText, type ShoeRow } from '../shoes/shoes'
 import { useUnits } from '../store/useProfileStore'
+import { useShoeStore } from '../store/useShoeStore'
 import { font, palette, runColors, runText, shape } from '../utils/tokens'
 import { ShoeLogo } from './ShoeLogo'
 
 export function ShoeCard({ shoe, dist, defaults, onPress }: { shoe: ShoeRow; dist: number; defaults: string[]; onPress?: () => void }) {
-  const units = useUnits()
+  const units = useUnits(), all = useShoeStore(x => x.shoes)
   const warn = !shoe.retired && level(dist, shoe.limit_km) > 0
   const pct = shoe.limit_km > 0 ? Math.min(1, dist / shoe.limit_km) : 0
   const sub = [shoe.brand + ' ' + shoe.model, defaults.length ? `default: ${defaults.join(', ')}` : null].filter(Boolean).join(' · ')
@@ -15,7 +16,7 @@ export function ShoeCard({ shoe, dist, defaults, onPress }: { shoe: ShoeRow; dis
       <View style={s.row}>
         <ShoeLogo brand={shoe.brand} color={shoe.color} />
         <View style={{ flex: 1 }}>
-          <Text style={s.name} numberOfLines={1}>{displayName(shoe)}</Text>
+          <Text style={s.name} numberOfLines={1}>{displayName(shoe, all)}</Text>
           <Text style={s.sub} numberOfLines={1}>{sub}</Text>
         </View>
         {warn && <Text style={s.tag}>{Math.floor((dist / shoe.limit_km) * 100)}%</Text>}
