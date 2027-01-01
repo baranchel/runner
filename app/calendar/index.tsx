@@ -9,7 +9,7 @@ import { RollingNumber } from '../../src/components/Rolling'
 import { RunCard } from '../../src/components/RunCard'
 import { Segmented } from '../../src/components/Segmented'
 import { WallCalendar, type Look } from '../../src/components/WallCalendar'
-import { inWords, month, monthOf, top, type Cell, type Shown } from '../../src/races/races'
+import { groupName, groupOf, GROUPS, inGroup, inWords, month, monthOf, top, type Cell, type Group, type Shown } from '../../src/races/races'
 import { names } from '../../src/friends/friends'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useInvited, useMine, useRaceStore } from '../../src/store/useRaceStore'
@@ -32,8 +32,10 @@ export default function Calendar() {
   const router = useRouter()
   const { day } = useLocalSearchParams<{ day?: string }>()
   const runs = useRunStore(s => s.runs), typeMap = useRunTypeStore(s => s.typeMap)
-  const races = useRaceStore(s => s.races), all = useMine(), added = useInvited(), fresh = useRaceStore(s => s.fresh)
-  const own = useMemo(() => (fresh ? all.filter(m => m.row.id !== fresh) : all), [all, fresh])   // one just added waits until its month is there
+  const races = useRaceStore(s => s.races), all = useMine(), everyInvite = useInvited(), fresh = useRaceStore(s => s.fresh)
+  const [group, setGroup] = useState<Group | null>(null)   // the distance filter: for every race here, mine too; never for runs
+  const own = useMemo(() => all.filter(m => m.row.id !== fresh && inGroup(group, m.race, m.row.distance_km)), [all, fresh, group])   // one just added waits until its month is there
+  const added = useMemo(() => everyInvite.filter(i => inGroup(group, i.race, i.km)), [everyInvite, group])
   useFocusEffect(useCallback(() => { useRaceStore.getState().loadHome() }, []))
   const { dist: unit, weekStart } = useUnits()
   const today = isoDate(new Date())
@@ -44,13 +46,13 @@ export default function Calendar() {
   const [filter, setFilter] = useState<Filter>('all')
 
   const here = races.find(r => r.country === REGION)?.country_name   // no race there: no such choice
-  const others = useMemo(() => (filter === 'mine' ? NONE : filter === 'here' ? races.filter(r => r.country === REGION) : races), [races, filter])
+  const others = useMemo(() => (filter === 'mine' ? NONE : races.filter(r => (filter !== 'here' || r.country === REGION) && inGroup(group, r, null))), [races, filter, group])
   const shown = useMemo<Shown>(() => ({ races: others, mine: own, invited: added, runs, today, now: Date.now() }), [others, own, added, runs, today])
   const cells = useCallback((m: string) => month(m, shown, weekStart), [shown, weekStart])
   const [min, max] = useMemo(() => {   // from every race, not only those shown, so the switch never leaves a month out of reach
-    const months = [today, ...runs.map(r => r.date), ...races.map(r => r.date), ...all.map(m => m.date), ...added.map(i => i.date)].map(monthOf).sort()
+    const months = [today, ...runs.map(r => r.date), ...races.map(r => r.date), ...all.map(m => m.date), ...everyInvite.map(i => i.date)].map(monthOf).sort()
     return [months[0], months[months.length - 1]]
-  }, [runs, races, all, added, today])
+  }, [runs, races, all, everyInvite, today])
 
   /** The races of a day or month: mine always, the others from today on. Those friends added me to have their own card. */
   const items = useCallback((at: (date: string) => boolean) => {
@@ -84,13 +86,17 @@ export default function Calendar() {
   useEffect(() => {
     if (!fresh || !freshDate) return
     const m = monthOf(freshDate), turns = m !== ym
+    setGroup(null)   // it must not be filtered away
     const first = setTimeout(() => { if (turns) to(m); else setPicked(null) }, SHEET_OUT)
     const then = setTimeout(() => { setLanded({ id: fresh, date: freshDate }); useRaceStore.setState({ fresh: null }) }, SHEET_OUT + (turns ? TURN_MS + 100 : 60))
     return () => { clearTimeout(first); clearTimeout(then); useRaceStore.setState({ fresh: null }) }   // also when the calendar is left meanwhile
   }, [fresh, freshDate])
-  const open = (i: Item) => router.push(`/race/${i.race?.id ?? i.key}`)
+  const open = (i: Item) => {
+    const km = group && i.race?.distances.find(d => groupOf(d.km) === group)?.km
+    router.push({ pathname: '/race/[id]', params: { id: i.race?.id ?? i.key, ...(km ? { km: String(km) } : {}) } })   // opens on the distance looked for
+  }
   const onPick = useCallback((d: string) => { setLanded(null); setPicked(p => (p === d ? null : d)) }, [])
-  const head = top(ym, shown), monthName = MONTHS[Number(ym.slice(5)) - 1]
+  const head = top(ym, { ...shown, mine: all }), monthName = MONTHS[Number(ym.slice(5)) - 1]
   const [big, line] = head.kind === 'km' ? [fmtDistance(head.km, unit), `${head.runs} ${head.runs === 1 ? 'run' : 'runs'} in ${monthName}`]
     : head.kind === 'left' ? [inWords(head.left).split(' ')[0], `${inWords(head.left).split(' ')[1]} to ${head.name}`]
     : [String(head.n), `${head.n === 1 ? 'race' : 'races'} in ${monthName}`]
@@ -98,6 +104,9 @@ export default function Calendar() {
   const inView = (d: string) => (picked ? d === picked : monthOf(d) === ym)
   const asked = added.filter(i => inView(i.date)), list = items(inView), ran = runs.filter(r => inView(r.date))
   const results = filter === 'mine' && !picked ? own.filter(m => m.row.run_id && runs.some(r => r.id === m.row.run_id)).reverse() : NONE
+
+  const label = group && groupName(group, unit)
+  const after = group && !picked ? [...own, ...others.filter(r => !r.cancelled)].map(r => r.date).filter(d => d >= today && monthOf(d) > ym).sort()[0] : undefined
 
   return (
     <>
@@ -114,6 +123,13 @@ export default function Calendar() {
         <WallCalendar ym={ym} min={min} max={max} onMonth={to} cells={cells} look={look} say={say} weekStart={weekStart} today={today} picked={picked} pop={landed?.date ?? null} onPick={onPick} />
 
         <Segmented options={[{ key: 'all', label: 'All races' }, ...(here ? [{ key: 'here' as const, label: here }] : []), { key: 'mine', label: 'Mine' }]} value={filter} onChange={setFilter} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bleed} contentContainerStyle={s.pills}>
+          {[null, ...GROUPS].map(g => (
+            <TouchableOpacity key={g ?? 'all'} style={[s.pill, g === group && s.pillOn]} hitSlop={4} onPress={() => { setGroup(g); setLanded(null) }} accessibilityRole="button" accessibilityState={{ selected: g === group }}>
+              <Text style={[s.pillText, g === group && { color: palette.onRunning }]}>{g ? groupName(g, unit) : 'Any distance'}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
         <View style={s.title}>
           <Text style={font.section} accessibilityRole="header">{picked ? fmtDateFull(picked) : `Races and runs in ${monthName}`}</Text>
@@ -122,11 +138,12 @@ export default function Calendar() {
         {asked.map(i => <InviteCard key={i.entry} item={i} />)}
         {list.map((i, n) => (
           <Animated.View key={i.race?.id ?? i.key} layout={MOVE} entering={i.key === landed?.id ? arrive : undefined}>
-            {picked ? <DayCard item={i} onPress={() => open(i)} /> : <RaceRow item={i} first={n === 0} last={n === list.length - 1} onPress={() => open(i)} />}
+            {picked ? <DayCard item={i} onPress={() => open(i)} /> : <RaceRow item={i} first={n === 0} last={n === list.length - 1} only={group} onPress={() => open(i)} />}
           </Animated.View>
         ))}
         {ran.map(r => <Animated.View key={r.id} layout={MOVE}><RunCard run={r} unit={unit} /></Animated.View>)}
-        {asked.length + list.length + ran.length === 0 && <Text style={font.support}>{picked ? 'Nothing on this day.' : filter === 'mine' ? 'None of your races or runs are in this month.' : 'No races or runs this month.'}</Text>}
+        {asked.length + list.length + ran.length === 0 && <Text style={font.support}>{label ? `No race for "${label}" ${picked ? 'on this day' : 'this month'}.` : picked ? 'Nothing on this day.' : filter === 'mine' ? 'None of your races or runs are in this month.' : 'No races or runs this month.'}</Text>}
+        {after && list.length + asked.length === 0 && <TouchableOpacity hitSlop={12} onPress={() => to(monthOf(after))} accessibilityRole="button"><Text style={font.link}>Next one: {fmtDateFull(after)}</Text></TouchableOpacity>}
 
         {results.length > 0 && <Text style={[font.section, { marginTop: 12 }]} accessibilityRole="header">Results</Text>}
         {results.map((m, n) => <RaceRow key={m.row.id} item={itemOf(m.race, m)} first={n === 0} last={n === results.length - 1} full onPress={() => open(itemOf(m.race, m))} />)}
@@ -139,5 +156,10 @@ const s = StyleSheet.create({
   top:    { alignItems: 'center', gap: 2, paddingTop: 8 },
   big:    { ...font.hero, fontSize: 44 },
   middle: { textAlign: 'center' },
+  bleed:  { marginHorizontal: -16 },
+  pills:  { gap: 8, paddingHorizontal: 16 },
+  pill:   { backgroundColor: palette.fill, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8 },
+  pillOn: { backgroundColor: palette.runningStrong },
+  pillText: { ...font.support, fontWeight: '600', color: palette.ink },
   title:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 4 },
 })

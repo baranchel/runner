@@ -125,6 +125,17 @@ export function skyOf(start: string | null): Sky {
 /** "Marathon" · "Half marathon" · "10 km". */
 export const distName = (km: number, u: DistUnit): string =>
   Math.abs(km - 42.195) < 0.05 ? 'Marathon' : Math.abs(km - 21.0975) < 0.05 ? 'Half marathon' : fmtDistance(km, u)
+// The distance filter of the calendar. A race belongs to every group it has a distance of.
+export const GROUPS = ['5', '10', 'half', 'marathon', 'ultra', 'other'] as const
+export type Group = typeof GROUPS[number]
+export const groupOf = (km: number): Group =>
+  Math.abs(km - 5) <= 0.15 ? '5' : Math.abs(km - 10) <= 0.15 ? '10' : Math.abs(km - 21.0975) <= 0.15 ? 'half' : Math.abs(km - 42.195) <= 0.25 ? 'marathon' : km > 42.195 ? 'ultra' : 'other'
+export const groupName = (g: Group, u: DistUnit): string =>
+  ({ 5: distName(5, u), 10: distName(10, u), half: 'Half marathon', marathon: 'Marathon', ultra: 'Ultra', other: 'Other' })[g]
+/** km = the distance of a race by hand. null = no filter. */
+export const inGroup = (g: Group | null, race: Race | null, km: number | null): boolean =>
+  !g || (race ? race.distances.some(d => groupOf(d.km) === g) : km != null && groupOf(km) === g)
+
 /** "83 days" · "5 hours" · "12 minutes". */
 export const inWords = (l: Left): string => {
   const [n, w] = l.days ? [l.days, 'day'] : l.h ? [l.h, 'hour'] : [Math.max(1, l.m), 'minute']

@@ -3,7 +3,7 @@ import { ActionSheetIOS, Alert, Linking, StyleSheet, Text, TouchableOpacity, Vie
 import { useRouter } from 'expo-router'
 import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg'
 import { left, moment } from '../races/countdown'
-import { creditOf, distName, guessRun, inWords, skyOf, type Mine, type Race } from '../races/races'
+import { creditOf, distName, groupOf, guessRun, inWords, skyOf, type Group, type Mine, type Race } from '../races/races'
 import { useUnits } from '../store/useProfileStore'
 import { useRaceStore } from '../store/useRaceStore'
 import { useRunStore } from '../store/useRunStore'
@@ -32,10 +32,11 @@ function Tag({ mine }: { mine: Mine }) {
 /** What is not as usual with this race. */
 export const note = ({ race }: Item) => (race?.cancelled ? 'Cancelled' : race && !race.confirmed ? 'Date not confirmed yet' : null)
 
-/** first / last: the line between the circles starts and ends there. full = the list goes over years, so the whole date is written. */
-export function RaceRow({ item, first, last, full, onPress }: { item: Item; first: boolean; last: boolean; full?: boolean; onPress: () => void }) {
+/** first / last: the line between the circles starts and ends there. full = the list goes over years, so the whole date is written. only = the filter: just those distances, with their start. */
+export function RaceRow({ item, first, last, full, only, onPress }: { item: Item; first: boolean; last: boolean; full?: boolean; only?: Group | null; onPress: () => void }) {
   const { dist } = useUnits(), extra = note(item), row = item.mine?.row
   const signed = row?.status === 'signed', ink = signed ? palette.onRunning : item.mine ? palette.runningStrong : palette.ink
+  const some = only && item.race?.distances.filter(d => groupOf(d.km) === only).map(d => [distName(d.km, dist), d.start].filter(Boolean).join(' at ')).join(' · ')
   const run = useRunStore(x => (row?.run_id ? x.runs.find(r => r.id === row.run_id) : undefined))
   return (
     <TouchableOpacity style={s.line} activeOpacity={0.7} onPress={onPress} accessibilityRole="button">
@@ -50,7 +51,8 @@ export function RaceRow({ item, first, last, full, onPress }: { item: Item; firs
       <View style={s.fill}>
         <Text style={font.bodyStrong} numberOfLines={2}>{item.name}</Text>
         {(full || !!placeOf(item)) && <Text style={font.support}>{[full && fmtDateFull(item.date), placeOf(item)].filter(Boolean).join(' · ')}</Text>}
-        {item.mine ? <Tag mine={item.mine} /> : kms(item).length > 0 && <Text style={[font.caption, listDigits]} numberOfLines={1}>{kms(item).map(k => distName(k, dist)).join(' · ')}</Text>}
+        {some ? <Text style={[font.caption, listDigits]}>{some}</Text> : null}
+        {item.mine ? <Tag mine={item.mine} /> : !only && kms(item).length > 0 && <Text style={[font.caption, listDigits]} numberOfLines={1}>{kms(item).map(k => distName(k, dist)).join(' · ')}</Text>}
         {run && <Text style={font.bodyStrong}>{fmtMMSS(run.timeSec)}{row?.target_sec ? <Text style={font.caption}>  Target {fmtMMSS(row.target_sec)}</Text> : null}</Text>}
         {extra && <Text style={font.caption}>{extra}</Text>}
       </View>

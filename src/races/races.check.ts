@@ -1,6 +1,6 @@
 // Run: node src/races/races.check.ts
 import assert from 'node:assert/strict'
-import { addMonths, codeOf, coming, creditOf, distName, guessRun, invited, inWords, mine, month, skyOf, parseSite, parseTarget, runnersOf, runnerText, top, type Cell, type Invite, type MyRaceRow, type Race, type Runner, type Shown } from './races.ts'
+import { addMonths, codeOf, coming, creditOf, distName, groupOf, GROUPS, guessRun, inGroup, invited, inWords, mine, month, skyOf, parseSite, parseTarget, runnersOf, runnerText, top, type Cell, type Invite, type MyRaceRow, type Race, type Runner, type Shown } from './races.ts'
 
 const today = '2026-12-25', now = new Date(2026, 11, 25, 12).getTime(), onDay = (d: string) => new Date(`${d}T12:00`).getTime()
 const race = (id: string, date: string, code: string, more: Partial<Race> = {}): Race => ({
@@ -71,6 +71,13 @@ const dec = month('2026-12', { ...base, runs }, 0)
 assert.deepEqual(at(dec, '2026-12-08').tile, { kind: 'run', km: 10, typeId: 'long' }, "the day's distance, the longest run's type")
 assert.equal(at(dec, '2026-12-04').tile, null, 'past races of others are not shown')
 assert.equal(at(dec, '2026-12-09').tile, null, 'a run without distance has no tile')
+
+// The distance filter
+assert.deepEqual([4.92, 10, 21.0975, 42, 42.195, 50, 15, 1.7].map(groupOf), ['5', '10', 'half', 'marathon', 'marathon', 'ultra', 'other', 'other'])
+const both = race('both', '2027-03-19', 'B')
+assert.deepEqual(GROUPS.filter(g => inGroup(g, both, null)), ['10', 'marathon'], 'in each of its groups')
+assert.ok(inGroup(null, { ...both, distances: [] }, null) && !inGroup('10', { ...both, distances: [] }, null), 'a race without distances only without a filter')
+assert.ok(inGroup('5', null, 5) && !inGroup('5', null, null), 'by hand: its own distance')
 
 // The number on top
 assert.deepEqual(top('2026-12', { ...base, runs, mine: m }), { kind: 'km', km: 10, runs: 3 })
