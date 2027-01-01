@@ -5,7 +5,7 @@ import { fmtDistance, fmtDuration, fmtPace } from '../utils/format.ts'
 import { isoDate } from '../utils/profile.ts'
 import type { DistUnit } from '../utils/units.ts'
 
-export type Switch = 'run' | 'request' | 'accepted' | 'kudos' | 'friendRuns' | 'raceInvite' | 'coachRequest' | 'coachTarget' | 'coachAccepted' | 'recap'
+export type Switch = 'run' | 'request' | 'accepted' | 'kudos' | 'comments' | 'friendRuns' | 'raceInvite' | 'coachRequest' | 'coachTarget' | 'coachAccepted' | 'recap'
 export type TraineeMode = 'each' | 'daily' | 'off'
 /** profiles.notify: only what differs from the default. dailyAt = 'HH:MM' in quarter hours. */
 export type Notify = Partial<Record<Switch, boolean>> & { trainees?: TraineeMode; dailyAt?: string }
@@ -101,6 +101,7 @@ export function routeOf(data: unknown): Route {
     case 'target': return '/targets'
     case 'review': return { pathname: '/people', params: { side: 'trainees' } }
     case 'kudos': if (run) return `/run/${run}`; break
+    case 'comment': if (run) return `/comments/me/${run}`; break   // only the owner of the run gets one
     case 'friendRun': if (person && run) return `/friend-run/${person}/${run}`; break
     case 'traineeRun': if (person && run) return `/trainee/${person}/run/${run}`; break
     case 'person': if (person && who) return { pathname: '/person/[id]', params: { id: person, ...who } }; break

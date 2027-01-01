@@ -1,6 +1,8 @@
 // RA-48 friends in memory only: never SQLite, so a friend's run can't reach the user's own totals, badges or targets.
 import { create } from 'zustand'
 import { FEED_PAGE, friendFeed, friendsHome, kudosSeen, setKudos, setShares } from '../api/friends'
+import { commentsSeen } from '../api/comments'
+import type { Learned } from '../comments/comments'
 import { feedKey, mergeFeed, withKudos, type FeedItem, type Home, type Share } from '../friends/friends'
 import { uploadRoutes } from '../routes/uploadRoutes'
 
@@ -21,10 +23,18 @@ type State = {
   /** Shows at once, goes back if the server refuses. false = it went back; null = ignored, one is on its way for this run. */
   giveKudos: (x: Pick<FeedItem, 'owner' | 'id'>, on: boolean) => Promise<boolean | null>
   openedKudos: () => void
+  commented: Record<string, Learned>  // RA-52: numbers learned on a comments page, by feedKey, also for trainees' runs
+  openComments: (x: Pick<FeedItem, 'owner' | 'id'>, was: number, shown: number) => void
+  /** The comments page tells how many there are now; only for a run it was opened from. */
+  countComments: (x: Pick<FeedItem, 'owner' | 'id'>, n: number) => void
+  /** The server sent these runs' numbers: what was learned before the question (`known`) is older. */
+  freshCounts: (known: Record<string, Learned>, runs: readonly Pick<FeedItem, 'owner' | 'id'>[]) => void
+  /** run null = on all my runs. */
+  openedComments: (until: string, run: string | null) => void
   reset: () => void
 }
 
-const EMPTY = { home: null, feed: null, more: false, failed: false, homeFailed: false, given: {} }
+const EMPTY = { home: null, feed: null, more: false, failed: false, homeFailed: false, given: {}, commented: {} }
 let epoch = 0     // bumped by reset (logout): an answer that was on its way must not show for the next user
 let request = 0   // bumped by each fresh feed load: an older answer is dropped
 let homeRequest = 0  // the same for home
@@ -42,9 +52,10 @@ export const useFriendsStore = create<State>((set, get) => ({
   },
 
   loadFeed: async () => {
-    const e = epoch, r = ++request
+    const e = epoch, r = ++request, known = get().commented
     const res = await friendFeed()
     if (e !== epoch || r !== request) return
+    if (res) get().freshCounts(known, res.data)
     set(res ? { feed: res.data, more: res.data.length === FEED_PAGE, failed: false } : { failed: true })
   },
 
@@ -99,6 +110,21 @@ export const useFriendsStore = create<State>((set, get) => ({
     if (!newest) return
     set(s => (s.home ? { home: { ...s.home, kudos: [] } } : {}))
     kudosSeen(newest.createdAt)
+  },
+
+  openComments: (x, was, shown) => set(s => ({ commented: { ...s.commented, [feedKey(x)]: { was, n: shown } } })),
+  countComments: (x, n) => set(s => { const key = feedKey(x), now = s.commented[key]; return now ? { commented: { ...s.commented, [key]: { ...now, n } } } : {} }),
+
+  freshCounts: (known, runs) => {
+    const old = new Set(runs.map(feedKey).filter(k => known[k]))
+    if (old.size) set(s => ({ commented: Object.fromEntries(Object.entries(s.commented).filter(([k, x]) => !old.has(k) || x !== known[k])) }))
+  },
+
+  openedComments: (until, run) => {
+    // left are those of other runs; a newer one on this run comes back with the next load
+    set(s => (s.home ? { home: { ...s.home, comments: s.home.comments?.filter(c => run != null && c.runId !== run) } } : {}))
+    // a home answer on its way still has them: ask again, only once it is saved (else the bell would ask for ever)
+    commentsSeen(until, run).then(res => { if (res) get().loadHome() })
   },
 
   reset: () => { epoch++; set(EMPTY) },

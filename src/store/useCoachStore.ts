@@ -8,6 +8,7 @@ import { askRoutesAgain, dropRoutes } from '../coach/traineeRoutes'
 import { getMeta, setMeta } from '../db/queries'
 import { coachChange, standing, wasReached, type Goal } from '../targets/targets'
 import { isoDate } from '../utils/profile'
+import { useFriendsStore } from './useFriendsStore'
 import { unitsNow } from './useProfileStore'
 
 type State = {
@@ -53,9 +54,10 @@ export const useCoachStore = create<State>((set, get) => ({
   },
 
   loadTrainee: async id => {
-    const e = epoch, taps = kudosTaps
+    const e = epoch, taps = kudosTaps, known = useFriendsStore.getState().commented
     const res = await traineeData(id)
     if (!res || e !== epoch) return false
+    if (res.data) useFriendsStore.getState().freshCounts(known, res.data.runs.map(r => ({ owner: id, id: r.id })))
     const next = res.data ? fromServer(res.data, new Date()) : 'gone'
     set(s => {
       const now = s.trainees[id]

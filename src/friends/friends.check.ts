@@ -72,6 +72,7 @@ eq(kudosByRun([kudo(a, 'r2'), kudo(b, 'r1'), kudo(c, 'r2')]).map(x => [x.runId, 
 const home = { friends: [l(a, ['route'])], received: [], sent: [l(d, [])], kudos: [] }
 eq([waiting(null, 0), waiting(null, 1), waiting(home, 0), waiting({ ...home, received: [l(b, [])] }, 0), waiting({ ...home, kudos: [kudo(a, 'r')] }, 0), waiting({ ...home, friends: links }, 0)],
   [false, true, false, true, true, true], 'what lights the bell; a sent request does not')
+eq(waiting({ ...home, comments: [kudo(a, 'r')] }, 0), true, 'a new comment lights the dot')
 // maps
 const askHome = { friends: [l(a, ['hr']), l(b, null, true), l(c, ['route'], false, true), l(d, null)], received: [], sent: [l(p('e', 'Eli'), []), l(p('f', 'Fay'), null)], kudos: [] }
 eq(mapLinks(askHome).map(x => [x.link.person.id, x.waiting]), [['a', false], ['c', false], ['e', true]], 'no coach, nobody without a choice; my own requests too')

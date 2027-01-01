@@ -57,6 +57,7 @@ export interface NewKudos { person: Person; runId: string; createdAt: string }
 export interface Home {
   friends: Link[]; received: Link[]; sent: Link[]
   kudos: NewKudos[]   // not opened yet, newest first
+  comments?: NewKudos[]   // RA-52: new ones on my runs, newest first; missing from a server without the comments migration
   askMaps?: boolean   // the question about maps is still open; missing from a server without the friends-maps migration
 }
 
@@ -64,6 +65,7 @@ export interface FeedItem {
   id: string; owner: string; date: string; startedAt: string
   distanceKm: number; timeSec: number
   person: Person; kudos: number; mine: boolean  // mine = I gave kudos
+  comments?: number  // RA-52: missing from a server without the migration
   typeName?: string | null; typeHue?: number | null  // only when they share the type
   route?: Pt[] | null  // only when they share it; null = no route. Read it with asLine()
   indoor?: boolean | null  // RA-77: comes with the route share, because the treadmill takes the map's place
@@ -99,9 +101,9 @@ export const mapLinks = (home: Home): { link: Link; waiting: boolean }[] => [
   ...home.friends.filter(l => l.shares != null && !l.coachesMe).map(link => ({ link, waiting: false })),
   ...home.sent.filter(l => l.shares != null && !l.coachesMe).map(link => ({ link, waiting: true })),
 ]
-/** Something is under the bell (and a dot on the People tab): requests, a choice to make, the maps question, new kudos, targets from a coach. */
+/** Something is under the bell (and a dot on the People tab): requests, a choice to make, the maps question, new kudos and comments, targets from a coach. */
 export const waiting = (home: Home | null, coachRequests: number, newTargets = 0): boolean =>
-  coachRequests + newTargets > 0 || (!!home && (!!home.askMaps || home.received.length + home.kudos.length + toChoose(home.friends).length > 0))
+  coachRequests + newTargets > 0 || (!!home && (!!home.askMaps || home.received.length + home.kudos.length + (home.comments?.length ?? 0) + toChoose(home.friends).length > 0))
 /** "Basics" = date, distance, time, pace. */
 export const sharedSummary = (on: readonly Share[]): string => (on.length ? `Basics + ${on.length} more` : 'Basics only')
 /** What the sharing page shows for a friend. */
@@ -113,7 +115,7 @@ export function removeFriendText(l: Pick<Link, 'person' | 'coachesMe' | 'coached
   if (l.coachesMe && l.coachedByMe) return 'You still coach each other and see each other’s runs.'
   if (l.coachesMe) return `You won't see ${first}'s runs any more. ${first} still sees yours as your coach.`
   if (l.coachedByMe) return `${first} won't see your runs any more. You still see theirs as their coach.`
-  return "You won't see each other's runs any more, and kudos between you are deleted."
+  return "You won't see each other's runs any more, and kudos and comments between you are deleted."
 }
 
 // ─── Feed ────────────────────────────────────────────────────────────────────

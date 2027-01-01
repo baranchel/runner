@@ -1,16 +1,26 @@
 // Kudos and comments under someone else's run: feed, person page, friend's run, trainee's run. The thumbs-up is how kudos are given.
 import { useState } from 'react'
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useRouter } from 'expo-router'
 import Animated from 'react-native-reanimated'
-import type { FeedItem } from '../friends/friends'
+import { shownCount } from '../comments/comments'
+import { feedKey, type FeedItem } from '../friends/friends'
+import { useFriendsStore } from '../store/useFriendsStore'
 import { font, palette } from '../utils/tokens'
 import { Icon } from './Icon'
 import { Sparks, thumbIn } from './Pop'
 
-export function Reactions({ item, onKudos }: { item: Pick<FeedItem, 'kudos' | 'mine'>; onKudos: () => void }) {
+export function Reactions({ item, onKudos }: { item: Pick<FeedItem, 'owner' | 'id' | 'kudos' | 'mine' | 'comments'>; onKudos: () => void }) {
   const color = item.mine ? palette.runningStrong : palette.inkSecondary
   const [given, setGiven] = useState(0)   // RA-78: each time I give kudos here plays once; taking them back plays nothing
   const press = () => { if (!item.mine) setGiven(n => n + 1); onKudos() }
+  const router = useRouter()
+  const learned = useFriendsStore(s => s.commented[feedKey(item)])
+  const comments = shownCount(item.comments, learned)
+  const talk = () => {
+    useFriendsStore.getState().openComments(item, item.comments ?? 0, comments)
+    router.push(`/comments/${item.owner}/${item.id}`)
+  }
   return (
     <View style={s.row}>
       <TouchableOpacity style={s.btn} activeOpacity={0.6} onPress={press} accessibilityRole="button"
@@ -21,9 +31,9 @@ export function Reactions({ item, onKudos }: { item: Pick<FeedItem, 'kudos' | 'm
         </View>
         {item.kudos > 0 && <Text style={[font.support, { fontWeight: '600', color }]}>{item.kudos}</Text>}
       </TouchableOpacity>
-      {/* RA-52: only the button for now (Bar, 2026-12-19). Hide it before the App Store release if comments aren't built by then. */}
-      <TouchableOpacity style={s.btn} activeOpacity={0.6} onPress={() => Alert.alert('Comments are coming later')} accessibilityRole="button" accessibilityLabel="Comment">
+      <TouchableOpacity style={s.btn} activeOpacity={0.6} onPress={talk} accessibilityRole="button" accessibilityLabel={`Comments, ${comments}`}>
         <Icon name="bubble.left" size={20} color={palette.inkSecondary} />
+        {comments > 0 && <Text style={[font.support, { fontWeight: '600', color: palette.inkSecondary }]}>{comments}</Text>}
       </TouchableOpacity>
     </View>
   )
