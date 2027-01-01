@@ -1,9 +1,10 @@
-// Asks once who may see maps: nothing is shown or uploaded before Done (spec 2026-12-19-friends-maps). Opens from the bell.
+// Asks once who may see maps: nothing is shown or uploaded before Save (spec 2026-12-19-friends-maps). Opens from the bell.
 import { useCallback, useState } from 'react'
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router'
 import { answerMaps } from '../../src/api/routes'
-import { PersonRow } from '../../src/components/Person'
+import { PeopleBones, PersonRow } from '../../src/components/Person'
+import { Bone, Skeleton } from '../../src/components/Skeleton'
 import { Chevron, Group } from '../../src/components/ui'
 import { reloadPeople } from '../../src/friends/endLinks'
 import { mapLinks, type Person } from '../../src/friends/friends'
@@ -24,12 +25,19 @@ export default function Maps() {
   const [changed, setChanged] = useState<Record<string, boolean>>({})
   const [busy, setBusy] = useState(false)
   useFocusEffect(useCallback(() => { reloadPeople() }, []))   // also after removing a coach from here
-  // Done tells the server which coaches were on the page, so both lists must be here first
+  // Save tells the server which coaches were on the page, so both lists must be here first
   if (!home || !coaches) return failed ? (
     <TouchableOpacity onPress={reloadPeople} activeOpacity={0.7} accessibilityRole="button">
       <Text style={s.failed}>Couldn't load this page. Check your connection, then tap to try again.</Text>
     </TouchableOpacity>
-  ) : <ActivityIndicator style={s.wait} color={palette.inkSecondary} />
+  ) : (
+    <ScrollView style={shape.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
+      <Skeleton style={s.bones}>
+        <View><Bone text={font.body} /><Bone text={font.body} /><Bone text={font.body} w="40%" /></View>
+        <PeopleBones n={3} title row={s.row} />
+      </Skeleton>
+    </ScrollView>
+  )
   const links = mapLinks(home)
   const on = (id: string, now: boolean) => changed[id] ?? now
 
@@ -74,7 +82,7 @@ export default function Maps() {
         </Group>
       )}
       <TouchableOpacity style={[buttons.primary, s.cta, busy && { opacity: 0.5 }]} onPress={done} disabled={busy} activeOpacity={0.82} accessibilityRole="button">
-        <Text style={buttons.primaryText}>Done</Text>
+        <Text style={buttons.primaryText}>Save</Text>
       </TouchableOpacity>
     </ScrollView>
   )
@@ -85,6 +93,6 @@ const s = StyleSheet.create({
   coach:   { padding: 16, gap: 10 },
   row:     { paddingVertical: 10, paddingHorizontal: 16, minHeight: 52 },
   cta:     { paddingVertical: 15 },
-  wait:    { marginTop: 160 },
+  bones:   { gap: 20 },
   failed:  { ...font.support, textAlign: 'center', marginTop: 160, paddingHorizontal: 32 },
 })

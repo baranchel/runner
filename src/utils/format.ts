@@ -1,5 +1,6 @@
 import { cmToFtIn, cToF, kgToLb, type HeightUnit, type TempUnit, type WeightUnit } from './units.ts'
 
+/** In words, for VoiceOver, messages and the year recap. On screen: fmtMMSS. */
 export function fmtDuration(sec: number): string {
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
@@ -43,14 +44,14 @@ export function parseMMSS(str: string): number | null {
   return nums.reduce((acc, n) => acc * 60 + n, 0)
 }
 
-// mm:ss, or hh:mm:ss when ≥ 1 hour — for split times and segment durations
+/** A time, the same everywhere: 1500 → "25:00", 4568 → "1:16:08". Totals too (Bar, 2027-01-01): 54 540 → "15:09:00". */
 export function fmtMMSS(sec: number): string {
   sec = Math.round(sec)  // round first, or 239.6 s would show as "3:60"
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
   const s = Math.round(sec % 60)
   if (h > 0) {
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
   return `${m}:${String(s).padStart(2, '0')}`
 }

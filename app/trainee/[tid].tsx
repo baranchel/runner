@@ -1,12 +1,13 @@
 // RA-49: one trainee for their coach: last 30 days, this week, 8 weeks, their runs. Memory only (useCoachStore).
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { isNewRun, monthYear, newestAt, summary } from '../../src/coach/coach'
 import { PersonNotify } from '../../src/components/PersonNotify'
 import { PersonTop, RemoveButton, usePersonScroll } from '../../src/components/Person'
-import { RunCard } from '../../src/components/RunCard'
+import { RunCard, RunCardBones } from '../../src/components/RunCard'
+import { Bone, Skeleton } from '../../src/components/Skeleton'
 import { TraineeTargets } from '../../src/components/TraineeTargets'
 import { Gone, RunSourceProvider, useTraineeSource } from '../../src/run/RunSource'
 import { useCoachStore } from '../../src/store/useCoachStore'
@@ -137,12 +138,25 @@ export default function TraineePage() {
         <Animated.ScrollView onScroll={onScroll} style={s.safe} contentContainerStyle={s.list} contentInsetAdjustmentBehavior="automatic"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}>
           {header}
-          {!failed && <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />}
+          {!failed && <TraineeBones />}
         </Animated.ScrollView>
       )}
     </>
   )
 }
+
+/** The numbers, targets and runs while they load (RA-87). */
+const TraineeBones = () => (
+  <Skeleton style={s.bones}>
+    <View style={s.card}><Bone text={font.support} w={100} /><Bone text={font.number} w={130} /><Bone text={font.support} w={190} /></View>
+    <View style={s.card}><Bone text={font.support} w={80} /><Bone text={font.stat} w={150} /></View>
+    <View style={s.card}><Bone text={font.support} w={100} /><Bone h={BAR_H} style={{ marginTop: 4 }} /></View>
+    <Bone text={font.section} w={80} style={s.title2} />
+    <Bone text={font.caption} w={170} />
+    <Bone text={font.section} w={60} style={s.title2} />
+    {[0, 1, 2].map(i => <RunCardBones key={i} />)}
+  </Skeleton>
+)
 
 const s = StyleSheet.create({
   safe:     shape.screen,
@@ -150,6 +164,8 @@ const s = StyleSheet.create({
   head:     { gap: 12, marginBottom: 12 },
   card:     { ...shape.card, gap: 6 },
   friend:   { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  bones:    { gap: 12 },
+  title2:   { marginTop: 12 },   // as Section
   title:    { fontWeight: '600' },
   bars:     { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: BAR_H, marginTop: 4 },
   barCol:   { flex: 1, height: BAR_H, justifyContent: 'flex-end' },

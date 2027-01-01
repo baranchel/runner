@@ -53,7 +53,7 @@ export default function ForgotPassword() {
 }
 
 const s = StyleSheet.create({
-  screen: { ...shape.screen, justifyContent: 'center', paddingHorizontal: 32, gap: 14 },
+  screen: { ...shape.screen, justifyContent: 'center', paddingHorizontal: 32, gap: 12 },
   title:  font.section,
   body:   font.support,
   input:  shape.field,

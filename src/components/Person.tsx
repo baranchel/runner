@@ -5,28 +5,59 @@ import { useHeaderHeight } from 'expo-router/react-navigation'
 import Animated, { Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { photoUrl } from '../api/photos'
 import { initials } from '../friends/friends'
-import { buttons, font, palette } from '../utils/tokens'
+import { font, palette } from '../utils/tokens'
+import { Bone } from './Skeleton'
+import { Group } from './ui'
 
 /** Initials, with the photo on top: without a photo, or one that can't load, the initials stay. */
-function Face({ name, photo, big }: { name: string; photo: string | null | undefined; big?: boolean }) {
+export function Face({ name, photo, size = 40 }: { name: string; photo: string | null | undefined; size?: number }) {
   return (
-    <View style={[s.avatar, big && s.big]}>
-      <Text style={[s.initials, big && s.bigInitials]}>{initials(name)}</Text>
+    <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+      <Text style={[s.initials, { fontSize: Math.round(size * 0.37) }]} maxFontSizeMultiplier={1.3}>{initials(name)}</Text>
       {!!photo && <Image source={photoUrl(photo)} style={s.photo} cachePolicy="disk" />}
     </View>
   )
 }
 
 /** Photo or initials circle · name · small line; children sit on the right. */
-export function PersonRow({ name, photo, sub, style, children }: { name: string; photo: string | null | undefined; sub?: ReactNode; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  return (
-    <View style={[s.row, style]}>
+export function PersonRow({ name, photo, sub, style, children, onPress }: { name: string; photo: string | null | undefined; sub?: ReactNode; style?: StyleProp<ViewStyle>; children?: ReactNode; onPress?: () => void }) {
+  const who = (
+    <>
       <Face name={name} photo={photo} />
       <View style={s.text}>
         <Text style={font.bodyStrong} numberOfLines={1}>{name}</Text>
         {sub ? <Text style={font.caption} numberOfLines={1}>{sub}</Text> : null}
       </View>
+    </>
+  )
+  return (
+    <View style={[s.row, style]}>
+      {onPress ? <TouchableOpacity style={s.who} activeOpacity={0.6} onPress={onPress} accessibilityRole="button" accessibilityHint="Opens their profile">{who}</TouchableOpacity> : who}
       {children}
+    </View>
+  )
+}
+
+/** PersonRow while it loads (RA-87). */
+export function PersonBones({ sub = true, style, children }: { sub?: boolean; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  return (
+    <View style={[s.row, style]}>
+      <Bone w={40} h={40} r={20} />
+      <View style={s.text}>
+        <Bone text={font.bodyStrong} w="55%" />
+        {sub && <Bone text={font.caption} w="40%" />}
+      </View>
+      {children}
+    </View>
+  )
+}
+
+/** A group of people while it loads; `title` = the small title above it. */
+export function PeopleBones({ n, title, inset, row }: { n: number; title?: boolean; inset?: number; row: StyleProp<ViewStyle> }) {
+  return (
+    <View>
+      {title && <Bone text={font.support} w={70} style={s.boneTitle} />}
+      <Group inset={inset}>{Array.from({ length: n }, (_, i) => <PersonBones key={i} style={row} />)}</Group>
     </View>
   )
 }
@@ -65,7 +96,7 @@ export function PersonTop({ name, photo, username, role, scrolled, onCircle, onN
     <View style={s.top}>
       <Animated.View style={[s.circle, circle]}>
         <Pressable onPress={onCircle} disabled={!onCircle || busy} accessible={!!onCircle} accessibilityRole="button" accessibilityLabel="Profile photo">
-          <Face name={name} photo={photo} big />
+          <Face name={name} photo={photo} size={BIG} />
           {busy && <ActivityIndicator style={StyleSheet.absoluteFill} color={palette.ink} />}
         </Pressable>
       </Animated.View>
@@ -82,26 +113,18 @@ export const RemoveButton = ({ label, onPress }: { label: string; onPress: () =>
   <TouchableOpacity onPress={onPress} activeOpacity={0.7} style={s.remove} accessibilityRole="button"><Text style={s.removeText}>{label}</Text></TouchableOpacity>
 )
 
-export function Small({ label, onPress, main }: { label: string; onPress: () => void; main?: boolean }) {
-  return (
-    <TouchableOpacity style={main ? buttons.primary : buttons.link} onPress={onPress} activeOpacity={0.8} hitSlop={8} accessibilityRole="button">
-      <Text style={main ? buttons.primaryText : buttons.linkText}>{label}</Text>
-    </TouchableOpacity>
-  )
-}
-
 export const COACH_SEES = 'A coach sees all your runs: maps with the start and end and where you were at each moment, charts, splits, heart rate, how hard it felt, notes, shoe. Never your Apple Health data. A coach can also set targets for you.'
 
 const s = StyleSheet.create({
   row:      { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar:   { width: 40, height: 40, borderRadius: 20, backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  who:      { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatar:   { backgroundColor: palette.runningTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photo:    { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  initials: { ...font.bodyStrong, fontSize: 15 },
+  initials: font.bodyStrong,
   text:     { flex: 1, gap: 2 },
+  boneTitle: { marginLeft: 16, marginBottom: 6 },   // as Group's title
   top:      { alignItems: 'center', gap: 4, paddingVertical: 8 },
-  big:      { width: BIG, height: BIG, borderRadius: BIG / 2 },
   circle:   { marginBottom: 6, transformOrigin: 'bottom' },
-  bigInitials: { fontSize: 30 },
   center:   { textAlign: 'center' },
   remove:   { alignItems: 'center', justifyContent: 'center', minHeight: 48 },
   removeText: { ...font.link, color: palette.danger },

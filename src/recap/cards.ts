@@ -94,7 +94,7 @@ const dot = (x: number, y: number, r: number, color: string): Line => bar(x, y, 
 const grouped = (n: number, digits: number) => n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 const total = (km: number, u: DistUnit) => `${grouped(distIn(km, u), 1)} ${u}`
 /** "2:12:55": as a headline an hour needs no leading zero. */
-const clock = (sec: number) => fmtMMSS(sec).replace(/^0(?=\d:)/, '')
+const clock = fmtMMSS
 const many = (n: number, one: string) => `${grouped(n, 0)} ${one}${n === 1 ? '' : 's'}`
 /** "116 runs, 777.5 km": where a recap is offered. */
 export const inShort = (y: { runs: number; km: number }, u: DistUnit) => `${many(y.runs, 'run')}, ${total(y.km, u)}`

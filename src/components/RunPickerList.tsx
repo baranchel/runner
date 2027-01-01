@@ -1,11 +1,11 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { ActionSheetIOS, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Icon } from './Icon'
 import { ROW_LIST, RunCard } from './RunCard'
 import { useRunStore } from '../store/useRunStore'
 import { useRunTypeStore, useTypeMap } from '../store/useRunTypeStore'
 import type { Run } from '../types'
-import { fmtDistance, fmtDuration } from '../utils/format'
+import { fmtDistance, fmtMMSS } from '../utils/format'
 import { buttons, font, palette, runTypeColor, zoneColor } from '../utils/tokens'
 import { useSourceStarts } from '../run/RunSource'
 import { useUnits } from '../store/useProfileStore'
@@ -84,8 +84,10 @@ export function buildSections(runs: Run[], keep: ((r: Run) => boolean) | null, s
   return sections
 }
 
-function fmtStats(stats: SectionStats, u: DistUnit): string {
-  return `${stats.runCount} runs · ${fmtDistance(stats.totalDistanceKm, u)} · ${fmtDuration(stats.totalTimeSec)}`
+/** Runs, distance and time of a month, in three equal columns: the units say what each one is. */
+function Stats({ stats, u }: { stats: SectionStats; u: DistUnit }) {
+  const list = [`${stats.runCount} ${stats.runCount === 1 ? 'run' : 'runs'}`, fmtDistance(stats.totalDistanceKm, u), fmtMMSS(stats.totalTimeSec)]
+  return <View style={s.stats}>{list.map((x, i) => <Text key={i} style={[font.caption, s.stat]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{x}</Text>)}</View>
 }
 
 export type Badge = { name: string; color: string }
@@ -103,25 +105,24 @@ export function MonthHeader({ section, badge }: { section: RunSection; badge: Ba
   const top = zsec ? topZones(zsec) : []
   return (
     <View style={s.monthHeader}>
-      <View style={s.rowBetween}>
-        <Text style={[font.section, s.monthTitle]}>{section.title}</Text>
-        <Text style={[font.caption, s.monthStats]}>{fmtStats(section.allStats, dist)}</Text>
-      </View>
+      <Text style={font.section}>{section.title}</Text>
+      <Stats stats={section.allStats} u={dist} />
       {section.filteredStats && badge && (
-        <View style={s.filteredRow}>
-          <View style={[s.dot, { backgroundColor: badge.color }]} />
-          <Text style={[font.caption, { color: palette.ink, fontWeight: '600' }]}>{badge.name}</Text>
-          <Text style={[font.caption, s.monthStats]}>{fmtStats(section.filteredStats, dist)}</Text>
-        </View>
+        <>
+          <View style={s.filteredRow}>
+            <View style={[s.dot, { backgroundColor: badge.color }]} />
+            <Text style={[font.caption, { color: palette.ink, fontWeight: '600' }]}>{badge.name}</Text>
+          </View>
+          <Stats stats={section.filteredStats} u={dist} />
+        </>
       )}
       {top.length > 0 && (
         <View style={s.filteredRow}>
-          {top.map((z, k) => (
-            <Fragment key={z.zone}>
-              {k > 0 && <Text style={font.caption}>·</Text>}
+          {top.map(z => (
+            <View key={z.zone} style={s.zone}>
               <View style={[s.dot, { backgroundColor: zoneColor(z.zone - 1) }]} />
               <Text style={font.caption}>Z{z.zone} {z.pct}%</Text>
-            </Fragment>
+            </View>
           ))}
         </View>
       )}
@@ -214,9 +215,9 @@ const s = StyleSheet.create({
 
   listContent: { paddingHorizontal: 16, paddingBottom: 32 },
   monthHeader: { backgroundColor: palette.page, paddingTop: 16, paddingBottom: 8, gap: 4 },
-  rowBetween:  { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  monthTitle:  { flexShrink: 0 },
-  monthStats:  { flexShrink: 1 },
+  stats:       { flexDirection: 'row', gap: 12 },
+  stat:        { flex: 1 },
+  zone:        { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 6 },
   filteredRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   dot:         { width: 8, height: 8, borderRadius: 4 },
 

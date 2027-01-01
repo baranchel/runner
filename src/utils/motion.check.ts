@@ -1,6 +1,6 @@
 // Run: node src/utils/motion.check.ts
 import assert from 'node:assert/strict'
-import { confetti, stacked, nextToMake, STEP_AT, STEP_H, stepHeight, tilt, rollAt } from './motion.ts'
+import { confetti, sparks, stacked, SWING, nextToMake, STEP_AT, STEP_H, stepHeight, tilt, rollAt } from './motion.ts'
 
 // podium: gold is the tallest and the last to rise
 assert.ok(STEP_H[1] > STEP_H[2] && STEP_H[2] > STEP_H[3], 'heights follow the places')
@@ -16,6 +16,19 @@ assert.equal(bits.length, 22)
 assert.deepEqual(bits, confetti(22))
 assert.ok(bits.some(b => b.x < -50) && bits.some(b => b.x > 50) && bits.some(b => b.y < -30) && bits.some(b => b.y > 60), 'flies to all sides')
 assert.ok(bits.every(b => Math.hypot(b.x, b.y) < 200))
+
+// the medal: each swing is to the other side and smaller, and it ends hanging straight
+assert.equal(SWING.at(-1)![0], 100)
+assert.equal(SWING.at(-1)![1], 0)
+SWING.slice(2, -1).forEach(([at, turn], i) => {
+  const [was, before] = SWING[i + 1]
+  assert.ok(at > was && Math.sign(turn) === -Math.sign(before) && Math.abs(turn) < Math.abs(before))
+})
+assert.ok(SWING.every(([, turn]) => Math.abs(turn) <= 12), 'the cut ribbon stays near the top')
+
+// kudos: sparks fly up and to both sides
+const fan = sparks(7)
+assert.ok(fan.length === 7 && fan.every(p => p.y < 0) && fan.some(p => p.x < -20) && fan.some(p => p.x > 20))
 
 // share cards
 assert.deepEqual(tilt(0), { turn: 0, down: 0, scale: 1 }, 'the middle card is straight')

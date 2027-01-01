@@ -1,13 +1,13 @@
 // RA-48: a friend's run, read-only. Shows only what the server sent: a field that isn't shared isn't there.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { friendRun } from '../../../src/api/friends'
 import { HrRangeBarsChart } from '../../../src/components/Chart'
 import { EffortLine } from '../../../src/components/FeelCard'
 import { MapCard } from '../../../src/components/MapCard'
 import { PersonRow } from '../../../src/components/Person'
-import { RunHeader } from '../../../src/components/RunHeader'
+import { RunHeader, RunScreenBones } from '../../../src/components/RunHeader'
 import { Reactions } from '../../../src/components/Reactions'
 import { SegmentsTable } from '../../../src/components/SegmentsTable'
 import { SplitsTable } from '../../../src/components/SplitsTable'
@@ -52,8 +52,7 @@ export default function FriendRunScreen() {
     <>
       {/* like the own run screen: scrubbing the HR chart must not swipe back (the native back button stays) */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
-        {state === 'loading' && <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />}
+      {state === 'loading' && !run ? <RunScreenBones named /> : <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
         {state === 'gone' && <Text style={s.message}>This run isn't available any more.</Text>}
         {state === 'failed' && (
           <TouchableOpacity onPress={load} activeOpacity={0.7}>
@@ -61,7 +60,7 @@ export default function FriendRunScreen() {
           </TouchableOpacity>
         )}
         {run && <Details run={run} dist={dist} onKudos={kudos} />}
-      </ScrollView>
+      </ScrollView>}
     </>
   )
 }
@@ -151,7 +150,7 @@ const s = StyleSheet.create({
   content:  { ...shape.content, paddingTop: 12 },
   message:  { ...font.support, textAlign: 'center', marginTop: 40 },
   title:    font.number,
-  typeRow:  { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  typeRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
   typeDot:  { width: 8, height: 8, borderRadius: 4 },
   type:     { ...font.support, color: palette.ink },
   grid:     { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

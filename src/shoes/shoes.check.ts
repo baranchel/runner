@@ -73,9 +73,12 @@ eq(shoeProblem({ model: '  ' }), 'model is empty', 'blank model')
 eq(shoeProblem({ alert_level: 90 }), null, 'unrelated patch')
 
 // names, logos
-eq(displayName(shoe), 'Pegasus', 'model when no name')
-eq(displayName({ ...shoe, color: 'orange' }), 'Pegasus · Orange', 'model + colour')
-eq(displayName({ ...shoe, name: '  Race pair ', color: 'orange' }), 'Race pair', 'own name wins, trimmed')
+const orange = { ...shoe, color: 'orange' as const }, blue = { ...shoe, model: ' pegasus', color: 'blue' as const }
+eq(displayName(shoe, [shoe]), 'Pegasus', 'model when no name')
+eq(displayName(orange, [orange, { ...orange, brand: 'Other' }]), 'Pegasus', 'one pair of this brand and model: no colour')
+eq(displayName(orange, [orange, blue]), 'Pegasus · Orange', 'two pairs: the colour tells them apart')
+eq(displayName(shoe, [shoe, blue]), 'Pegasus', 'two pairs, no colour chosen')
+eq(displayName({ ...orange, name: '  Race pair ' }, [orange, blue]), 'Race pair', 'own name wins, trimmed')
 eq(logoFile('New Balance'), 'new-balance.png', 'logo file spaces')
 eq(logoFile('Inov-8'), 'inov-8.png', 'logo file dash')
 eq(logoFile('On'), 'on.png', 'logo file short')

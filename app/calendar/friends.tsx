@@ -1,15 +1,16 @@
 // RA-68: add friends to a race of mine. Who has it already or hasn't answered shows how it stands; who isn't running can be asked again.
 // Without that answer from the server everyone can be picked: it leaves out who is in already.
 import { useCallback, useState } from 'react'
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
-import { PersonRow } from '../../src/components/Person'
+import { PeopleBones, PersonRow } from '../../src/components/Person'
+import { Skeleton } from '../../src/components/Skeleton'
 import { Check, Group } from '../../src/components/ui'
 import { runnersOf, runnerText } from '../../src/races/races'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useMine, useRaceStore, useRunners } from '../../src/store/useRaceStore'
-import { font, palette, shape } from '../../src/utils/tokens'
+import { font, shape } from '../../src/utils/tokens'
 
 const WRONG = {
   gone: ['Not saved yet', "This race isn't on the server yet. Try again in a moment."],
@@ -45,7 +46,7 @@ export default function AddFriends() {
       <Stack.Toolbar placement="right"><Stack.Toolbar.Button variant="done" disabled={busy || !picked.length} onPress={save}>Add</Stack.Toolbar.Button></Stack.Toolbar>
       {!friends ? (failed
         ? <TouchableOpacity onPress={load} accessibilityRole="button"><Text style={s.empty}>Couldn't load your friends. Check your connection, then tap to try again.</Text></TouchableOpacity>
-        : <ActivityIndicator style={s.wait} color={palette.inkSecondary} />
+        : <Skeleton><PeopleBones n={4} inset={66} row={s.row} /></Skeleton>
       ) : friends.length === 0 ? <Text style={s.empty}>You have no friends in Soleprint yet. Add them in the People tab.</Text> : (
         <Group inset={66} note="They get this race on their Home and choose whether they're in. You see each other's distance, never the target time.">
           {friends.map(({ person: p }) => {
@@ -66,6 +67,5 @@ export default function AddFriends() {
 const s = StyleSheet.create({
   content: { ...shape.content, paddingTop: 12 },
   row:     { paddingHorizontal: 16, paddingVertical: 10 },
-  wait:    { marginTop: 40 },
   empty:   { ...font.support, textAlign: 'center', marginTop: 40 },
 })

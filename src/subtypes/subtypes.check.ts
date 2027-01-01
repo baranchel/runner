@@ -1,7 +1,7 @@
 // Run: node src/subtypes/subtypes.check.ts
 import type { Run, Segment, SubType } from '../types/index.ts'
 import { presetGroup, hasTwins, reuse, workoutKey,
-  NONE, PRESETS, amount, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm,
+  NONE, PRESETS, amount, blockLabels, compress, defaultFor, detect, effectiveAll, fartlekIds, fromGoals, inUse, isFartlek, key, label, plain, repsSub, roundKm, workoutRows, fitsTile,
   labelRows, singleSub, stepsFromSegments, subProblem, tabFor, targetVsActual, withPlanned,
 } from './subtypes.ts'
 
@@ -47,6 +47,17 @@ eq(blockLabels({ blocks: [...repsSub(4, { km: 0.4 }, 60).blocks, ...singleSub({ 
 eq([labelRows({ blocks: [...repsSub(4, { km: 0.4 }, 60).blocks, ...singleSub({ km: 2 }).blocks] }), labelRows(null), labelRows({ blocks: [] })],
   ['4 × 400 m / 1 min\n2 km', null, null], 'a row per block')
 eq(blockLabels(NONE), [], 'none has no block labels')
+// the run screen's workout: every way a session can look
+const rowsOf = (x: Parameters<typeof workoutRows>[0]) => workoutRows(x).map(w => [w.work, w.rest])
+eq(rowsOf(repsSub(5, { km: 0.8 }, 90)), [['5 × 800 m', '1:30 min']], 'reps and rest apart')
+eq(rowsOf(singleSub({ sec: 3600 })), [['60 min', null]], 'one long step')
+eq(rowsOf({ blocks: [{ reps: 1, steps: [f(0.4), r(90), f(0.8), r(90), f(1.2), r(90), f(0.8), r(90), f(0.4)] }] }), [['400–800–1200–800–400 m', '1:30 min']], 'pyramid')
+eq(rowsOf({ blocks: [{ reps: 2, steps: [f(0.4), f(0.8), f(1.2)] }] }), [['2 × 400–800–1200 m', null]], 'ladder in sets')
+eq(rowsOf(fartlek), [['5 × (2 min fast, 1 min steady, 1 min easy)', null]], 'fartlek in words')
+eq(rowsOf({ blocks: [...repsSub(4, { km: 0.4 }, 60).blocks, { reps: 1, steps: [r(180)] }, ...singleSub({ km: 2 }).blocks] }), [['4 × 400 m', '1 min'], ['3 min rest', null], ['2 km', null]], 'blocks with a rest between')
+eq([rowsOf(NONE), rowsOf(null)], [[], []], 'nothing')
+eq([repsSub(10, { km: 0.4 }, 60), singleSub({ km: 21.1 }), repsSub(12, { km: 0.4 }, 60)].map(x => fitsTile(workoutRows(x))), [true, true, true], 'short ones fit a tile')
+eq([fartlek, { blocks: [...repsSub(4, { km: 0.4 }, 60).blocks, ...singleSub({ km: 2 }).blocks] }].map(x => fitsTile(workoutRows(x))), [false, false], 'long ones get the whole width')
 eq(label(NONE), null, 'none has no label')
 eq(label(null), null, 'null has no label')
 

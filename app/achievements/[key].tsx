@@ -106,7 +106,7 @@ const s = StyleSheet.create({
   window:   { alignSelf: 'stretch', overflow: 'hidden', borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },   // the step comes up behind its lower edge
   step:     { position: 'absolute', top: HOP, left: 0, right: 0, backgroundColor: palette.card, borderTopLeftRadius: 14, borderTopRightRadius: 14, alignItems: 'center', paddingTop: 8, paddingHorizontal: 6 },
   place:    { fontWeight: '700' },
-  about:    { alignSelf: 'stretch', alignItems: 'center', gap: 1 },
+  about:    { alignSelf: 'stretch', alignItems: 'center', gap: 2 },
   amount:   { fontWeight: '600', color: palette.ink },
   center:   { textAlign: 'center' },
   now:      { ...shape.card, gap: 10 },

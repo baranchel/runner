@@ -1,8 +1,7 @@
 // Run: node src/friends/friends.check.ts
 import {
   asRun, byDay, cleanUsername, dayTitle, DEFAULT_SHARES, inFeed, initials, justFriends, kudosByRun, linkMode, mapLinks, mergeFeed, names, removeFriendText, sharedSummary, sharesText, toChoose, toggleShare,
-  validUsername, waiting, willSee, withKudos, type FeedItem, type Link, type Person,
-} from './friends.ts'
+  validUsername, waiting, willSee, withKudos, type FeedItem, type Link, type Person, linkText, matchParts } from './friends.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
   const a = JSON.stringify(actual), e = JSON.stringify(expected)
@@ -43,7 +42,7 @@ eq(ids(inFeed(links)), ['a', 'b', 'd'], 'feed: everyone but my trainee')
 eq(ids(justFriends(links, [b])), ['a', 'd'], 'friends list: no coach, no trainee')
 eq(ids(justFriends(links, [])), ['a', 'b', 'd'], 'the coach list did not load: the coach is still somewhere')
 eq([l(a, ['route']), l(a, null, false, true), l(a, null)].map(willSee),
-  ['You will see: date, distance, time, pace, map.', 'You already see all their runs as their coach.', 'Dana chooses what you see after you approve.'], 'request text')
+  ['You will see: date, distance, time, pace, map.', 'You already see all their runs as their coach.', 'Dana chooses what you see after you accept.'], 'request text')
 eq(ids(toChoose(links)), ['d'], 'only the former coach waits for my choice')
 eq(ids(toChoose([l(a, null, false, true), l(b, null, true, true)])), ['a'], 'I still coach them, they stopped coaching me')
 eq(links.map(linkMode), ['edit', 'coach', 'edit', 'choose'], 'sharing page; an empty choice is a choice')
@@ -84,4 +83,9 @@ eq([sharedSummary([]), sharedSummary(['route', 'hr'])], ['Basics only', 'Basics 
 const bare = asRun({ ...item('a', '1') })
 eq([bare.avgHr, bare.splits, bare.segments, bare.notes, bare.name], [null, [], null, null, ''], 'only the basics')
 
+eq(matchParts('dana_runs', 'run'), ['dana_', 'run', 's'], 'search: the match in the middle')
+eq([matchParts('runner', 'run'), matchParts('noa', 'x'), matchParts('noa', '')], [['', 'run', 'ner'], ['noa', '', ''], ['noa', '', '']], 'search: start, none, nothing typed')
+const how = (relation: 'none' | 'sent' | 'received' | 'friend', coaching: 'none' | 'sent' | 'coach' = 'none', coachesMe = false) => linkText({ relation, coaching, coachesMe })
+eq([how('none'), how('friend'), how('sent'), how('received'), how('friend', 'coach'), how('none', 'sent'), how('friend', 'none', true)],
+  [null, 'Friends', 'Requested', 'Wants to be your friend', 'Your trainee', 'Coach request sent', 'Your coach'], 'search: how we are connected')
 console.log('friends checks passed')

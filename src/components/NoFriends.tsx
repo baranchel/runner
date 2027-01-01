@@ -15,4 +15,4 @@ export function NoFriends() {
   )
 }
 
-const s = StyleSheet.create({ empty: { alignItems: 'center', gap: 14, marginTop: 40 } })
+const s = StyleSheet.create({ empty: { alignItems: 'center', gap: 12, marginTop: 40 } })

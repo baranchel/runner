@@ -1,6 +1,6 @@
 // Shared list and section parts (spec §4): iOS inset groups, section titles, check circles.
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
 import { font, listDigits, palette, shape } from '../utils/tokens'
 import { Icon, type IconName } from './Icon'
 
@@ -13,6 +13,29 @@ export function Section({ title, link, onLink }: { title: string; link?: string;
     </View>
   )
 }
+
+/** What is wrong with a field, right under it. The field itself gets `wrongField`. The form scrolls to it and says it to VoiceOver at every Save. */
+export const FieldError = ({ text }: { text: string }) => <Text style={s.fieldError}>{text}</Text>
+export const wrongField = { borderWidth: 1.5, borderColor: palette.danger } as const
+
+/** Facts side by side, each under its name, instead of one line with dots between them. */
+/** One fact: its name, the value, and a small line below if it has one. null = an empty column, so that the others stay in line. */
+export type Fact = readonly [name: string, value: string, below?: ReactNode] | null
+export function Facts({ list }: { list: readonly Fact[] }) {
+  const big = useWindowDimensions().fontScale > 1.3
+  return (
+  <View style={[s.facts, big && s.factsBig]}>
+    {list.map((x, i) => (x ? <FactCell key={x[0]} fact={x} big={big} /> : !big && <View key={i} style={s.fact} />))}
+  </View>
+  )
+}
+const FactCell = ({ fact: [name, value, below], big }: { fact: NonNullable<Fact>; big: boolean }) => (
+  <View style={big ? s.factBig : s.fact}>
+    <Text style={font.caption} numberOfLines={1}>{name}</Text>
+    <Text style={font.bodyStrong} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{value}</Text>
+    {below}
+  </View>
+)
 
 /** White inset group: optional small title above, rows split by a line inset to the text, optional note below. */
 export function Group({ title, note, inset = 16, children }: { title?: string; note?: string; inset?: number; children: ReactNode }) {
@@ -64,6 +87,11 @@ export const Check = ({ on }: { on: boolean }) => (
 
 const s = StyleSheet.create({
   section:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 12 },
+  fieldError: { ...font.caption, color: palette.danger, marginHorizontal: 4, marginTop: 6 },
+  facts:      { flexDirection: 'row', gap: 12 },
+  factsBig:   { flexDirection: 'column', gap: 8 },   // large text: under each other, nothing is cut
+  fact:       { flex: 1, gap: 2 },
+  factBig:    { gap: 2 },
   group:      { backgroundColor: palette.card, borderRadius: 14, overflow: 'hidden' },
   groupTitle: { ...font.support, marginLeft: 16, marginBottom: 6 },
   groupNote:  { ...font.caption, marginHorizontal: 16, marginTop: 6 },

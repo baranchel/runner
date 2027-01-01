@@ -1,4 +1,5 @@
 import type { Run, MonthStats, PeriodStats } from '../types'
+import type { WeekStart } from './units'
 
 /**
  * Aggregate runs for a given month, optionally capped at a day-of-month.
@@ -61,6 +62,18 @@ const runDay = (r: Run) => { const [y, m, d] = r.date.split('-').map(Number); re
 export function inLast30Days(runs: Run[], today: Date): Run[] {
   const t = dayStart(today)
   return runs.filter(r => { const d = runDay(r); return d >= t - 29 * DAY && d <= t })
+}
+
+/** The last 30 days as calendar weeks, oldest first: first day shown and km. The first and last can be short. */
+export function weeksIn30Days(runs: Run[], today: Date, ws: WeekStart): { from: Date; km: number }[] {
+  const first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29), out: { from: Date; km: number }[] = []
+  const list = inLast30Days(runs, today)
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i)
+    if (i === 0 || d.getDay() === ws) out.push({ from: d, km: 0 })
+    for (const r of list) if (runDay(r) === d.getTime()) out[out.length - 1].km += r.distanceKm
+  }
+  return out
 }
 
 export function getPeriodStats(

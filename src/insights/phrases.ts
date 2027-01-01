@@ -7,7 +7,7 @@ import type { Direction, Finding, InsightKey } from './rules.ts'
 
 type ByDir = Partial<Record<Direction, string[]>>
 export interface Entry {
-  label: string        // eyebrow: `${label} · ${values.period}`
+  label: string        // eyebrow: `${label}, ${values.period}`
   subject?: string[]   // headline = subject + change + time …
   change?: ByDir
   time?: ByDir
@@ -29,7 +29,7 @@ const same = (xs: string[]): ByDir => ({ up: xs, down: xs, steady: xs })
 export const PHRASES: Record<InsightKey, Entry> = {
   // ─── running ───────────────────────────────────────────────────────────────
   efficiency: {   // down = pace number down = quicker
-    label: 'EFFICIENCY',
+    label: 'Efficiency',
     subject: ['Your easy pace', 'Pace on your Z2 runs', 'Your pace at Z2 heart rate', 'Your Z2 pace'],
     change: {
       down: ['is {delta} quicker', 'is {delta} faster', 'comes in {delta} quicker'],
@@ -52,7 +52,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     },
   },
   z2Share: {
-    label: 'Z2 SHARE',
+    label: 'Zone 2 share',
     subject: ['Z2 running', 'Your time in Z2', 'Running in Z2'],
     change: {
       up: ['made up {to} of your running', 'rose to {to}', 'climbed to {to}', 'reached {to}'],
@@ -77,7 +77,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     guideline: 'Many endurance training plans keep about 80% of running easy.',
   },
   load: {
-    label: 'LOAD',
+    label: 'Load',
     subject: ["This week's training load", 'Your load for the last 7 days', 'Your 7-day load'],
     change: {
       up: ['is {pct} above', 'runs {pct} over', 'sits {pct} higher than'],
@@ -96,7 +96,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     },
   },
   longest: {
-    label: 'LONGEST RUN',
+    label: 'Longest run',
     subject: ['Your longest run in 30 days', 'Your longest recent run', 'Your longest run of the last 30 days'],
     change: { record: ['was {km}', 'came to {km}', 'reached {km}'], steady: ['was {km}', 'came to {km}'] },
     time: {
@@ -110,7 +110,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     meaning: { record: ['A new longest run often marks a step up in endurance.', 'Longer runs are a common way endurance builds over a season.'] },
   },
   streak: {
-    label: 'CONSISTENCY',
+    label: 'Consistency',
     whole: {
       streak: ['{target} every week for {weeks} weeks', '{weeks} weeks in a row with {target}', '{weeks} straight weeks of {target}',
         "You've run {weeks} weeks in a row with {target}", 'Week {weeks} in a row with {target}'],
@@ -119,7 +119,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     meaning: { streak: ['Regular weeks are how fitness usually builds.', 'Consistency over weeks tends to matter more than any single run.'] },
   },
   hrMax: {
-    label: 'HIGHEST HR',
+    label: 'Highest HR',
     subject: ['Your highest heart rate this month', 'Your top heart rate in {month}', "This month's highest heart rate"],
     change: same(['is {now}', 'reached {now}', 'hit {now}']),
     time: {
@@ -134,7 +134,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
   },
   // ─── health ────────────────────────────────────────────────────────────────
   restingHr: {
-    label: 'RESTING HR',
+    label: 'Resting HR',
     subject: ['Your resting HR', 'Resting heart rate', 'Your heart rate at rest'],
     change: {
       up: ['is {delta} above your normal', 'is up {delta}', 'averaged {now}, up from {normal}'],
@@ -173,7 +173,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     },
   },
   sleep: {
-    label: 'SLEEP',
+    label: 'Sleep',
     subject: ['Your sleep', 'Sleep', 'Your time asleep'],
     change: {
       down: ['averaged {now} h a night, {delta} less than usual', 'came to {now} h a night, {delta} under your normal', 'was {delta} shorter than usual, at {now} h a night'],
@@ -194,7 +194,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     guideline: 'Adults are generally advised to get 7 or more hours of sleep a night.',
   },
   steps: {
-    label: 'STEPS',
+    label: 'Steps',
     subject: ['Your daily steps', 'Your average steps', 'Your step count'],
     change: {
       up: ['averaged {now}, up {pct}', 'rose {pct} to {now} a day', 'climbed to {now} a day'],
@@ -217,7 +217,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     },
   },
   vo2max: {
-    label: 'VO2MAX',
+    label: 'VO2max',
     subject: ['Your VO2max', 'Cardio fitness (VO2max)', 'Your VO2max estimate'],
     change: {
       up: ['rose from {from} to {to}', 'went up {delta} to {to}', 'climbed to {to}'],
@@ -231,7 +231,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     },
   },
   stepsRunDays: {
-    label: 'STEPS ON RUNNING DAYS',
+    label: 'Steps on running days',
     whole: {
       up: ['You take {delta} more steps on days you run', '{delta} more steps on running days than on other days', 'Running days: {run} steps. Other days: {rest} steps'],
       down: ['You take {delta} fewer steps on days you run', '{delta} fewer steps on running days than on other days', 'Running days: {run} steps. Other days: {rest} steps'],
@@ -243,7 +243,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     },
   },
   sleepBeforeSlow: {   // a link in the data, never a cause
-    label: 'SLEEP BEFORE SLOW RUNS',
+    label: 'Sleep before slow runs',
     whole: {
       down: ['On nights before slower runs you slept {delta} less', 'Slower runs came after nights {delta} shorter than usual', 'Nights before your slower runs: {slow} h. Before the others: {other} h'],
       up: ['On nights before slower runs you slept {delta} more', 'Slower runs came after nights {delta} longer than usual', 'Nights before your slower runs: {slow} h. Before the others: {other} h'],
@@ -253,7 +253,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
   },
   // ─── merged cards (rank.ts) ────────────────────────────────────────────────
   restingHrSleep: {
-    label: 'RESTING HR + SLEEP',
+    label: 'Resting HR and sleep',
     whole: {
       up: ['Resting HR is up {a.delta} on a week you slept {b.delta} less a night', 'A week of {b.now} h nights, and resting HR {a.delta} above your normal',
         'Shorter nights and a higher resting HR this week: {b.delta} less sleep, {a.delta} more'],
@@ -261,7 +261,7 @@ export const PHRASES: Record<InsightKey, Entry> = {
     meaning: { up: ['The two often move together after short nights.', 'Sleep and resting HR tend to move together.'] },
   },
   loadHrv: {
-    label: 'LOAD + HRV',
+    label: 'Load and HRV',
     whole: {
       up: ['Load is {a.pct} above your average on a week HRV is {b.pct} below normal', 'A heavier week ({a.pct} more load) and HRV {b.pct} under your normal',
         'More load, lower HRV: {a.pct} up, {b.pct} down this week'],
@@ -301,7 +301,7 @@ export function word(f: Finding, date: string, used: Set<string> = new Set(), fo
   used.add(opening(headline))
   const ms = e.meaning?.[f.direction] ?? []
   return {
-    eyebrow: `${e.label} · ${f.values.period ?? ''}`,
+    eyebrow: [e.label, f.values.period].filter(Boolean).join(', '),
     headline,
     meaning: ms.length ? fill(ms[hash(seed + 'm') % ms.length], f.values) : undefined,
     guideline: e.guideline,

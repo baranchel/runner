@@ -24,6 +24,7 @@ import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
 import type { Run } from '../../../src/types'
 import { fmtDate } from '../../../src/utils/format'
 import { buttons, font, palette } from '../../../src/utils/tokens'
+import { useRemembered } from '../../../src/utils/useRemembered'
 
 const VIEWS = [{ key: 'runs', label: 'Runs' }, { key: 'progress', label: 'Progress' }] as const
 
@@ -39,11 +40,11 @@ function FloatingBar({ children }: ViewProps) {
 export default function Runs() {
   const runs = useRunStore(s => s.runs)
   const units = useUnits()
-  const [view, setView] = useState<'runs' | 'progress'>('runs')  // the tab keeps its side while the app is open
+  const [view, setView] = useRemembered('runs', 'runs', ['runs', 'progress'] as const)
   const eff = useEffectiveSubTypes()
   const types = useRunTypeStore(s => s.types)
   const typeMap = useTypeMap()
-  const q = useRunSearch({ runs, types, typeMap, eff })  // RA-35 search + RA-17 filters
+  const q = useRunSearch({ runs, types, typeMap, eff, remember: true })  // RA-35 search + RA-17 filters
   const { sections, active } = q
   const [sheet, setSheet] = useState(false)
 
@@ -240,7 +241,7 @@ export default function Runs() {
                     style={s.barBtn} hitSlop={4}
                     onPress={() => router.push({ pathname: '/compare/result', params: { a: pair[0].id, b: pair[1].id } })}
                   >
-                    <Text style={s.barBtnText}>Compare ›</Text>
+                    <Text style={s.barBtnText}>Compare</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={exitSelection} hitSlop={14} accessibilityLabel="Stop comparing">
                     <Icon name="xmark" size={15} color={palette.inkSecondary} weight="semibold" />
@@ -261,7 +262,7 @@ export default function Runs() {
                         exitSelection()
                       })}
                   >
-                    <Text style={s.barBtnText}>Set type ▾</Text>
+                    <Text style={s.barBtnText}>Set type</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={exitSelection} hitSlop={14} accessibilityLabel="Stop selecting">
                     <Icon name="xmark" size={15} color={palette.inkSecondary} weight="semibold" />

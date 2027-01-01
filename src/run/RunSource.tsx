@@ -1,9 +1,10 @@
 // RA-49: where the run screens (app/run/[id].tsx with its Splits / Zones / Segments, and RunCard) get their runs from.
 // The user's own by default; a trainee's inside <RunSourceProvider>, read-only. Nothing is copied into the run store.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import type { TraineeShoe } from '../coach/coach'
+import { RunScreenBones } from '../components/RunHeader'
 import { useTraineeRoute } from '../coach/traineeRoutes'
 import { theirPicture } from '../routes/picture'
 import type { Pt } from '../routes/route'
@@ -79,7 +80,7 @@ export function TraineeRuns({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (missing) useCoachStore.getState().loadTrainee(tid).then(ok => setState(ok ? 'done' : 'failed'))
   }, [missing, tid])
-  if (missing && state === 'loading') return <View style={s.gone}><ActivityIndicator color={palette.inkSecondary} /></View>
+  if (missing && state === 'loading') return <RunScreenBones />
   if (missing && state === 'failed') return <Gone text="Couldn't load this run. Check your connection and try again." />
   if (!source || missing) return <Gone text={gone ? "This person isn't your trainee any more." : "This run isn't available any more."} />
   return <RunSourceProvider value={source}>{children}</RunSourceProvider>

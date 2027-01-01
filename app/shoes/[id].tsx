@@ -37,7 +37,7 @@ export default function ShoePage() {
       <View style={s.grid}>
         {stat('Total distance', `${Math.round(distIn(st.distanceKm, units.dist))} ${units.dist}`)}
         {stat('Runs', String(st.runCount))}
-        {stat('Average pace', st.avgPaceSecPerKm ? fmtPace(st.avgPaceSecPerKm, units.dist) : '—')}
+        {stat('Avg pace', st.avgPaceSecPerKm ? fmtPace(st.avgPaceSecPerKm, units.dist) : '—')}
         {stat('Last used', st.lastUsed ? fmtDate(st.lastUsed) : '—')}
       </View>
       <Text style={s.note}>In use from {fmtDate(shoe.in_use_from)}{shoe.extra_km > 0 ? ` · includes ${Math.round(distIn(shoe.extra_km, units.dist))} ${units.dist} run without the app` : ''}</Text>

@@ -1,103 +1,90 @@
-// RA-48: find someone by exact username and ask to be friends, or to coach them (RA-49). Requests I got are under the bell.
-import { useCallback, useState } from 'react'
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+// RA-48 / RA-76: find people while typing a part of their username. A tap opens their profile.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { sendCoachRequest } from '../../src/api/coach'
-import { findUser, sendRequest } from '../../src/api/friends'
-import { PersonRow, Small } from '../../src/components/Person'
-import { reloadPeople } from '../../src/friends/endLinks'
-import { askOnce } from '../../src/notify/native'
-import { cleanUsername, validUsername, type Found } from '../../src/friends/friends'
+import { searchUsers } from '../../src/api/friends'
+import { Icon } from '../../src/components/Icon'
+import { Face, PeopleBones } from '../../src/components/Person'
+import { Skeleton } from '../../src/components/Skeleton'
+import { Group } from '../../src/components/ui'
+import { cleanUsername, linkText, matchParts, MIN_SEARCH, type Found } from '../../src/friends/friends'
 import { useProfileStore } from '../../src/store/useProfileStore'
-import { buttons, font, palette, shape } from '../../src/utils/tokens'
+import { font, palette, shape } from '../../src/utils/tokens'
 
-const NO_CONNECTION = 'Check your connection and try again.'
+const WAIT_MS = 200   // not a question to the server for every letter of a fast typist
 
-export default function AddPerson() {
+export default function FindPeople() {
   const router = useRouter()
   const me = useProfileStore(s => s.profile?.username)
   const [text, setText] = useState('')
-  const [found, setFound] = useState<Found | null>(null)
-  const [note, setNote] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [got, setGot] = useState<{ q: string; list: Found[] } | null>(null)
+  const [failed, setFailed] = useState(false)
+  const turn = useRef(0), now = useRef(text)   // turn: an answer to an older text is dropped
+  now.current = text
 
-  useFocusEffect(useCallback(() => { setFound(null); setNote(null) }, []))  // back from the sharing page: the result is out of date
-
-  const find = async () => {
-    if (busy || !validUsername(text)) return
-    setBusy(true); setFound(null); setNote(null)
-    const res = await findUser(text)
-    setBusy(false)
-    if (!res) setNote(`Couldn't search. ${NO_CONNECTION}`)
-    else if (!res.data) setNote(`Nobody has the username @${text}.`)
-    else if (res.data.relation === 'self') setNote("That's you.")
-    else {
-      setFound(res.data)  // someone who asked me: the card still offers Coach
-      if (res.data.relation === 'received') { setNote(`${res.data.name} already asked you. Their request is under the bell.`); reloadPeople() }
-    }
+  const search = async (q: string) => {
+    const t = ++turn.current
+    const res = await searchUsers(q)
+    if (t !== turn.current) return
+    setFailed(!res)
+    if (res) setGot({ q, list: res.data })
   }
+  const long = text.length >= MIN_SEARCH
+  useEffect(() => {
+    turn.current++
+    if (!long) { setGot(null); setFailed(false); return }
+    const t = setTimeout(() => search(text), WAIT_MS)
+    return () => clearTimeout(t)
+  }, [text])
+  // back from someone's page: a request may have been sent or answered there
+  useFocusEffect(useCallback(() => { if (now.current.length >= MIN_SEARCH) search(now.current) }, []))
 
-  // My coach sees everything anyway, so there is nothing to choose: one tap (null = no choice).
-  const addFriend = async (p: Found) => {
-    if (!p.coachesMe) return router.push({ pathname: '/friends/[id]', params: { id: p.id, mode: 'send', name: p.name, photo: p.photo ?? '', username: p.username ?? '' } })
-    if (busy) return
-    setBusy(true)
-    const res = await sendRequest(p.id, null)
-    setBusy(false)
-    if (!res) return Alert.alert("Couldn't send", NO_CONNECTION)
-    setFound({ ...p, relation: res.data })
-    reloadPeople()
-    askOnce()
-  }
+  // until the answer is there: those of the last one that still match, so the list doesn't blink
+  const list = long ? got?.list.filter(p => p.username?.includes(text)) ?? null : null
+  const waiting = long && !failed && got?.q !== text
 
-  // RA-49: ask to coach someone found by username; they approve or decline.
-  const askToCoach = (p: Found) => Alert.alert(`Coach ${p.name}?`, `Once ${p.name.split(' ')[0]} approves, you'll see all their runs. You share nothing.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Send request', onPress: async () => {
-      const res = await sendCoachRequest(p.id)
-      if (!res) return Alert.alert("Couldn't send", NO_CONNECTION)
-      setFound({ ...p, coaching: res.data })
-      reloadPeople()
-      askOnce()
-    } },
-  ])
+  // friends and trainees too: what isn't there yet (coaching a friend, befriending a trainee) is offered only on the profile
+  const open = (p: Found) => router.push({ pathname: '/friends/profile', params: { id: p.id, name: p.name, username: p.username ?? '', photo: p.photo ?? '' } })
 
   return (
-    <ScrollView style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+    <ScrollView style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
       contentInsetAdjustmentBehavior="automatic">
-      {me && <Text style={font.caption}>Your username is @{me}. Others need it to find you.</Text>}
       <View style={s.search}>
-        <TextInput style={s.input} value={text} onChangeText={t => { setText(cleanUsername(t)); setFound(null); setNote(null) }}
-          onSubmitEditing={find} placeholder="Exact username" placeholderTextColor={palette.inkTertiary}
-          autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
-        <TouchableOpacity style={[buttons.primary, !validUsername(text) && { opacity: 0.5 }]} onPress={find}
-          disabled={!validUsername(text) || busy} activeOpacity={0.82}>
-          <Text style={buttons.primaryText}>Find</Text>
-        </TouchableOpacity>
+        <Icon name="magnifyingglass" size={17} color={palette.inkSecondary} />
+        <TextInput style={s.input} value={text} onChangeText={t => setText(cleanUsername(t))} autoFocus placeholder="Username" placeholderTextColor={palette.inkTertiary}
+          autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="search" onSubmitEditing={() => { if (long) search(text) }} clearButtonMode="while-editing" accessibilityLabel="Username" />
       </View>
-      {note && <Text style={font.caption}>{note}</Text>}
-      {found && (
-        <View style={s.card}>
-          <PersonRow name={found.name} photo={found.photo} sub={found.username ? `@${found.username}` : null}>
-            {found.relation === 'none' && <Small label="Add friend" onPress={() => addFriend(found)} main />}
-            {found.relation === 'sent' && <Text style={font.caption}>Request sent</Text>}
-            {found.relation === 'friend' && <Text style={font.caption}>Already friends</Text>}
-          </PersonRow>
-          <View style={s.actions}>
-            {found.coaching === 'none' && <Small label="Coach" onPress={() => askToCoach(found)} />}
-            {found.coaching === 'sent' && <Text style={font.caption}>Coach request sent</Text>}
-            {found.coaching === 'coach' && <Text style={font.caption}>Your trainee</Text>}
-          </View>
-        </View>
+      {!long && <Text style={s.hint}>{me ? `Type a part of their username. Yours is @${me}.` : 'Type a part of their username.'}</Text>}
+      {failed && long && <Text style={font.caption}>Couldn't search. Check your connection and type again.</Text>}
+      {list && list.length > 0 && (
+        <Group inset={72}>
+          {list.map(p => {
+            const [before, match, after] = matchParts(p.username ?? '', text), state = linkText(p)
+            return (
+              <TouchableOpacity key={p.id} style={s.row} activeOpacity={0.6} onPress={() => open(p)} accessibilityRole="button" accessibilityLabel={[p.username, p.name, state].filter(Boolean).join(', ')}>
+                <Face name={p.name} photo={p.photo} size={44} />
+                <View style={s.who}>
+                  <Text style={font.bodyStrong} numberOfLines={1}>{before}<Text style={{ color: palette.runningStrong }}>{match}</Text>{after}</Text>
+                  <Text style={font.caption} numberOfLines={1}>{p.name}</Text>
+                </View>
+                {state && <Text style={[font.caption, s.state]} numberOfLines={2}>{state}</Text>}
+              </TouchableOpacity>
+            )
+          })}
+        </Group>
       )}
+      {waiting && !list?.length && <Skeleton><PeopleBones n={3} inset={72} row={s.row} /></Skeleton>}
+      {!waiting && !failed && list?.length === 0 && <Text style={s.hint}>Nobody has “{text}” in their username.</Text>}
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  content: { ...shape.content, paddingTop: 12, gap: 20 },
-  search:  { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  input:   { ...shape.field, flex: 1 },
-  card:    { ...shape.card, gap: 12 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  content: { ...shape.content, paddingTop: 12, gap: 16 },
+  search:  { ...shape.field, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0, paddingHorizontal: 12 },
+  input:   { ...font.body, flex: 1, minHeight: 46 },
+  hint:    { ...font.support, textAlign: 'center', marginTop: 24, paddingHorizontal: 20 },
+  row:     { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16, minHeight: 64 },
+  who:     { flex: 1, gap: 2 },
+  state:   { maxWidth: 120, textAlign: 'right' },
 })

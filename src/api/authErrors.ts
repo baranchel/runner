@@ -25,5 +25,5 @@ export function authErrorMessage(e: AuthErrorLike): string {
     case 'needs_dev_build':            return 'Google sign-in needs the dev build (not Expo Go)'
   }
   console.warn('Unhandled auth error', e)
-  return 'Something went wrong, try again'
+  return "This didn't go through, try again"
 }

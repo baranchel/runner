@@ -162,7 +162,8 @@ export const reuse = (sub: SubType): SubType => ({
     .map(b => ({ ...b, steps: b.steps.map(({ paceSec: _, ...s }) => s) })),
 })
 
-function blockLabel(b: SubBlock, u: DistUnit): string {
+/** One effort, equal rests between the work steps: "6 × 800 m" and its rest can be told apart. */
+function simpleParts(b: SubBlock, u: DistUnit): { work: string; rest: string | null } | null {
   const works = b.steps.filter(s => s.effort !== 'rest')
   const rests = b.steps.filter(s => s.effort === 'rest')
   const alternating = b.steps.every((s, i) => (s.effort !== 'rest') === (i % 2 === 0))
@@ -172,11 +173,15 @@ function blockLabel(b: SubBlock, u: DistUnit): string {
     && new Set(rests.map(s => amount(s, u))).size <= 1
     && (works.length === 1 || works.every(s => s.km != null))
     && (rests.length === 0 || alternating)
-  const n = b.reps > 1 ? `${b.reps} × ` : ''
-  if (simple) {
-    const w = works.length === 1 ? amount(works[0], u) : joinKm(works, u)
-    const body = rests.length ? `${w} / ${amount(rests[0], u)}` : w
-    return works.length > 1 && b.reps > 1 ? `${n}(${body})` : n + body
+  if (!simple) return null
+  return { work: works.length === 1 ? amount(works[0], u) : joinKm(works, u), rest: rests.length ? amount(rests[0], u) : null }
+}
+
+function blockLabel(b: SubBlock, u: DistUnit): string {
+  const n = b.reps > 1 ? `${b.reps} × ` : '', p = simpleParts(b, u)
+  if (p) {
+    const body = p.rest ? `${p.work} / ${p.rest}` : p.work
+    return b.steps.filter(s => s.effort !== 'rest').length > 1 && b.reps > 1 ? `${n}(${body})` : n + body
   }
   const body = b.steps.map(s => (s.effort === 'rest' ? amount(s, u) : [amount(s, u), INITIAL[s.effort]].filter(Boolean).join(' '))).join(' / ')
   return b.reps > 1 ? `${n}(${body})` : body
@@ -191,6 +196,17 @@ export const blockLabels = (sub: SubType | null, u: DistUnit = 'km'): string[] =
 
 /** The label with every block on its own row, for screens that have room (Bar, 2026-12-18); null like label(). */
 export const labelRows = (sub: SubType | null, u: DistUnit = 'km'): string | null => blockLabels(sub, u).join('\n') || null
+
+/** One row per block for the run screen: what was run, and the rest on its own. rest null = none, or it is written in `work`. */
+export interface WorkoutRow { work: string; rest: string | null }
+export const workoutRows = (sub: SubType | null, u: DistUnit = 'km'): WorkoutRow[] => (sub ? short(sub).blocks.map(b => {
+  const n = b.reps > 1 ? `${b.reps} × ` : '', p = simpleParts(b, u)
+  if (p) return { work: n + p.work, rest: p.rest }
+  const steps = b.steps.map(s => [amount(s, u), s.effort === 'work' ? '' : s.effort].filter(Boolean).join(' ')).join(', ')
+  return { work: n && b.steps.length > 1 ? `${n}(${steps})` : n + steps, rest: null }
+}) : [])
+/** It fits a third of the screen: one block with a short name ("10 × 400 m"). Everything else gets the whole width. */
+export const fitsTile = (rows: readonly WorkoutRow[]): boolean => rows.length === 1 && rows[0].work.length <= 10
 
 /** "Same sub-type" key (filters, Recent): the steps in running order, however they were entered (blocks, reps, one by one).
  *  Blocks at different paces are another sub-type than one block; the pace figures themselves don't count. */

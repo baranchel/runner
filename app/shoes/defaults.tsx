@@ -43,7 +43,7 @@ export default function ShoeDefaults() {
     next()
   }
   const toggle = (tid: string) => setTicked(t => { const n = new Set(t); n.has(tid) ? n.delete(tid) : n.add(tid); return n })
-  const nameOf = (sid: string | null) => { const x = shoes.find(s => s.id === sid); return x ? displayName(x) : null }
+  const nameOf = (sid: string | null) => { const x = shoes.find(s => s.id === sid); return x ? displayName(x, shoes) : null }
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
@@ -54,7 +54,7 @@ export default function ShoeDefaults() {
         <Stack.Toolbar.Button variant="done" onPress={done}>Done</Stack.Toolbar.Button>
       </Stack.Toolbar>
       <Text style={s.title}>Default for which runs?</Text>
-      <Text style={s.sub}>New runs of these types get {displayName(shoe)}. Past runs don't change.</Text>
+      <Text style={s.sub}>New runs of these types get {displayName(shoe, shoes)}. Past runs don't change.</Text>
       <Group inset={72}>
         {types.map(t => {
           const on = ticked.has(t.id)

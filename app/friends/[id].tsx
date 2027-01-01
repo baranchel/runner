@@ -86,7 +86,7 @@ export default function FriendSharing() {
 
         {(mode === 'send' || mode === 'approve' || mode === 'choose') && (
           <TouchableOpacity style={[buttons.primary, s.cta, busy && { opacity: 0.5 }]} onPress={submit} disabled={busy} activeOpacity={0.82}>
-            <Text style={buttons.primaryText}>{mode === 'send' ? 'Send request' : mode === 'approve' ? 'Approve' : 'Save'}</Text>
+            <Text style={buttons.primaryText}>{mode === 'send' ? 'Send request' : mode === 'approve' ? 'Accept' : 'Save'}</Text>
           </TouchableOpacity>
         )}
     </ScrollView>

@@ -90,7 +90,7 @@ function efficiency({ today, runs, starts, unit: u = 'km' }: Inputs): Finding | 
   const a = median(then.map(f => f.pace!))!, b = median(now.map(f => f.pace!))!
   return {
     key: 'efficiency', side: 'running', ...change(b - a, 5), boost: false,
-    values: { period: '3 MONTHS', from: fmtPace(a, u), to: fmtPace(b, u), delta: `${Math.round(Math.abs(b - a) / distIn(1, u))} sec/${u}`, then: monthName(addDays(today, -75)) },
+    values: { period: 'last 3 months', from: fmtPace(a, u), to: fmtPace(b, u), delta: `${Math.round(Math.abs(b - a) / distIn(1, u))} sec/${u}`, then: monthName(addDays(today, -75)) },
     evidence: `${fmtPace(a, u)} → ${fmtPace(b, u)}`,
     series: series(ok, today, 'month', 6, fs => { const m = median(fs.map(f => f.pace!)); return m == null ? null : m / distIn(1, u) }), seriesKind: 'line',
     runIds: now.map(f => f.id),
@@ -105,7 +105,7 @@ function z2Share({ today, runs, weekStart }: Inputs): Finding | null {
   const a = z2Pct(prev)!, b = z2Pct(now)!
   return {
     key: 'z2Share', side: 'running', ...change(b - a, 5), boost: false,
-    values: { period: '30 DAYS', from: `${Math.round(a)}%`, to: `${Math.round(b)}%`, delta: `${Math.abs(Math.round(b) - Math.round(a))} points` },
+    values: { period: 'last 30 days', from: `${Math.round(a)}%`, to: `${Math.round(b)}%`, delta: `${Math.abs(Math.round(b) - Math.round(a))} points` },
     evidence: `${Math.round(a)}% → ${Math.round(b)}%`,
     series: series(hr, today, 'week', 12, z2Pct, weekStart), seriesKind: 'line',
     runIds: now.map(f => f.id),
@@ -122,7 +122,7 @@ function load({ today, runs, weekStart }: Inputs): Finding | null {
   const p = pct(now, avg)
   return {
     key: 'load', side: 'running', ...change(p, 15), boost: false,
-    values: { period: '7 DAYS', now: fmtNum(now, 0), avg: fmtNum(avg, 0), pct: `${Math.round(Math.abs(p))}%` },
+    values: { period: 'last 7 days', now: fmtNum(now, 0), avg: fmtNum(avg, 0), pct: `${Math.round(Math.abs(p))}%` },
     evidence: `${fmtNum(avg, 0)} → ${fmtNum(now, 0)}`,
     series: series(hr, today, 'week', 12, fs => sum(fs.map(f => f.load!)), weekStart), seriesKind: 'bars',
     runIds: last.map(f => f.id),
@@ -139,7 +139,7 @@ function longest({ today, runs, unit: u = 'km' }: Inputs): Finding | null {
   const record = !prev || prev.date < addDays(best.date, -60)
   return {
     key: 'longest', side: 'running', direction: record ? 'record' : 'steady', score: record ? 2 : 0.5, boost: false,
-    values: { period: '30 DAYS', km: fmtDistance(best.km, u), day: fmtDate(best.date), since: prev ? sinceMonth(prev.date, today) : 'you started tracking' },
+    values: { period: 'last 30 days', km: fmtDistance(best.km, u), day: fmtDate(best.date), since: prev ? sinceMonth(prev.date, today) : 'you started tracking' },
     evidence: `${fmtDistance(best.km, u)} · ${fmtDate(best.date)}`,
     series: series(runs, today, 'month', 6, fs => (fs.length ? distIn(Math.max(...fs.map(f => f.km)), u) : null)), seriesKind: 'bars',
     runIds: [best.id],
@@ -161,7 +161,7 @@ function streak({ today, runs, weekStart }: Inputs): Finding | null {
   return {
     key: 'streak', side: 'running', direction: isStreak ? 'streak' : 'steady', score: isStreak ? 2 : 0.5, boost: false,
     values: {
-      period: isStreak ? `${n} WEEKS` : '8 WEEKS', weeks: String(n),
+      period: isStreak ? `last ${n} weeks` : 'last 8 weeks', weeks: String(n),
       target: target === 1 ? 'at least one run' : `${target} or more runs`,
       perWeek: target === 1 ? '1 run' : `${target} runs`,
     },
@@ -183,7 +183,7 @@ function hrMax({ today, runs }: Inputs): Finding | null {
   const prev = Math.max(...before), c = change(now - prev, 3)
   return {
     key: 'hrMax', side: 'running', direction: c.direction, score: c.score * 0.5, boost: false,   // weak signal: ranked low
-    values: { period: 'THIS MONTH', now: `${now} bpm`, prev: `${prev} bpm`, delta: `${Math.abs(now - prev)} bpm`, month: monthName(today) },
+    values: { period: 'this month', now: `${now} bpm`, prev: `${prev} bpm`, delta: `${Math.abs(now - prev)} bpm`, month: monthName(today) },
     evidence: `${prev} → ${now} bpm`,
     series: ser, seriesKind: 'line',
     runIds: hr.filter(f => f.date >= months[3] && Math.round(f.maxHr!) === now).map(f => f.id),
@@ -199,7 +199,7 @@ function restingHr({ today, health }: Inputs): Finding | null {
   const d = v.now - v.normal
   return {
     key: 'restingHr', side: 'health', ...change(d, 2), boost: d >= 5,
-    values: { period: '7 DAYS', now: `${Math.round(v.now)} bpm`, normal: `${Math.round(v.normal)} bpm`, delta: `${Math.round(Math.abs(d))} bpm` },
+    values: { period: 'last 7 days', now: `${Math.round(v.now)} bpm`, normal: `${Math.round(v.normal)} bpm`, delta: `${Math.round(Math.abs(d))} bpm` },
     evidence: `${Math.round(v.normal)} → ${Math.round(v.now)} bpm`, series: v.spark, seriesKind: 'line',
   }
 }
@@ -210,7 +210,7 @@ function hrv({ today, health }: Inputs): Finding | null {
   const p = pct(v.now, v.normal)
   return {
     key: 'hrv', side: 'health', ...change(p, 10), boost: p <= -15,
-    values: { period: '7 DAYS', now: `${Math.round(v.now)} ms`, normal: `${Math.round(v.normal)} ms`, pct: `${Math.round(Math.abs(p))}%` },
+    values: { period: 'last 7 days', now: `${Math.round(v.now)} ms`, normal: `${Math.round(v.normal)} ms`, pct: `${Math.round(Math.abs(p))}%` },
     evidence: `${Math.round(v.normal)} → ${Math.round(v.now)} ms`, series: v.spark, seriesKind: 'line',
   }
 }
@@ -221,7 +221,7 @@ function sleep({ today, health }: Inputs): Finding | null {
   const d = (v.now - v.normal) * 60
   return {
     key: 'sleep', side: 'health', ...change(d, 20), boost: false,
-    values: { period: '7 DAYS', now: fmtHMM(v.now * 3600), normal: fmtHMM(v.normal * 3600), delta: fmtMin(Math.abs(d)) },
+    values: { period: 'last 7 days', now: fmtHMM(v.now * 3600), normal: fmtHMM(v.normal * 3600), delta: fmtMin(Math.abs(d)) },
     evidence: `${fmtHMM(v.normal * 3600)} → ${fmtHMM(v.now * 3600)} h`, series: v.spark, seriesKind: 'bars',
   }
 }
@@ -251,7 +251,7 @@ function steps({ today, health, steps365 }: Inputs): Finding | null {
   return {
     key: 'steps', side: 'health', boost: false,
     ...(rec ? { direction: rec.high ? 'record' : 'recordLow', score: 2 } as const : change(c, 10)),
-    values: { period: '30 DAYS', now: fmtNum(b, 0), from: fmtNum(a, 0), pct: `${Math.round(Math.abs(c))}%`, since: rec?.since ?? '' },
+    values: { period: 'last 30 days', now: fmtNum(b, 0), from: fmtNum(a, 0), pct: `${Math.round(Math.abs(c))}%`, since: rec?.since ?? '' },
     evidence: `${fmtNum(a, 0)} → ${fmtNum(b, 0)} a day`, series: now, seriesKind: 'bars',
   }
 }
@@ -264,7 +264,7 @@ function vo2max({ today, health }: Inputs): Finding | null {
   const d = last.value - first.value
   return {
     key: 'vo2max', side: 'health', ...change(d, 0.5), boost: false,
-    values: { period: '3 MONTHS', from: fmtNum(first.value, 1), to: fmtNum(last.value, 1), delta: fmtNum(Math.abs(d), 1), since: sinceMonth(first.date, today) },
+    values: { period: 'last 3 months', from: fmtNum(first.value, 1), to: fmtNum(last.value, 1), delta: fmtNum(Math.abs(d), 1), since: sinceMonth(first.date, today) },
     evidence: `${fmtNum(first.value, 1)} → ${fmtNum(last.value, 1)} ml/kg·min`, series: p, seriesKind: 'line',
   }
 }
@@ -277,7 +277,7 @@ function stepsRunDays({ today, runs, health }: Inputs): Finding | null {
   const a = mean(on)!, b = mean(off)!, d = a - b
   return {
     key: 'stepsRunDays', side: 'health', ...change(d, 1000), boost: false,
-    values: { period: '30 DAYS', run: fmtNum(a, 0), rest: fmtNum(b, 0), delta: fmtNum(Math.abs(d), 0) },
+    values: { period: 'last 30 days', run: fmtNum(a, 0), rest: fmtNum(b, 0), delta: fmtNum(Math.abs(d), 0) },
     evidence: `${fmtNum(b, 0)} → ${fmtNum(a, 0)} steps`, series: p, seriesKind: 'bars',
   }
 }
@@ -296,7 +296,7 @@ function sleepBeforeSlow({ today, runs, health }: Inputs): Finding | null {
   const a = mean(slow.map(f => night.get(f.date)!))!, b = mean(other.map(f => night.get(f.date)!))!, d = (a - b) * 60
   return {
     key: 'sleepBeforeSlow', side: 'health', ...change(d, 30), boost: false,
-    values: { period: '3 MONTHS', slow: fmtHMM(a * 3600), other: fmtHMM(b * 3600), delta: fmtMin(Math.abs(d)) },
+    values: { period: 'last 3 months', slow: fmtHMM(a * 3600), other: fmtHMM(b * 3600), delta: fmtMin(Math.abs(d)) },
     evidence: `${fmtHMM(b * 3600)} → ${fmtHMM(a * 3600)} h`,
     series: inWindow(health.sleep?.points ?? [], today, 0, 30), seriesKind: 'bars',
   }

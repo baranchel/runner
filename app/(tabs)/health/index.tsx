@@ -1,11 +1,12 @@
 // Health tab (was the RA-29 Insights tab): Apple Health metrics as grouped trend cards, one colour per group.
 // The Insights side is the RA-45 feed.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { AppState, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import { InsightsFeed } from '../../../src/components/InsightsFeed'
 import { Segmented } from '../../../src/components/Segmented'
 import { Side } from '../../../src/components/Side'
+import { Bone, Skeleton } from '../../../src/components/Skeleton'
 import { Section } from '../../../src/components/ui'
 import { Sparkline } from '../../../src/components/Chart'
 import { groupIcons } from '../../../src/components/groupIcons'
@@ -18,13 +19,14 @@ import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
 import { fmtHMM } from '../../../src/utils/format'
 import { isoDate } from '../../../src/utils/profile'
 import { buttons, font, groupColors, groupLabelColors, palette, shape, sleepColors } from '../../../src/utils/tokens'
+import { useRemembered } from '../../../src/utils/useRemembered'
 
 const VIEWS = [{ key: 'health', label: 'Health' }, { key: 'insights', label: 'Insights' }] as const
 const WIDE = new Set(['hrEvents', 'vo2max', 'sleep', 'otherWorkouts'])
 
 export default function Health() {
   const router = useRouter()
-  const [view, setView] = useState<'health' | 'insights'>('health')  // the tab keeps its side while the app is open
+  const [view, setView] = useRemembered('health', 'health', ['health', 'insights'] as const)
   const data = useInsightsStore(s => s.data)
   const loading = useInsightsStore(s => s.loading)
   const loadedAt = useInsightsStore(s => s.loadedAt)
@@ -62,7 +64,7 @@ export default function Health() {
         >
           <Text style={s.sub}>From Apple Health · last 30 days</Text>
 
-          {loadedAt === 0 && <ActivityIndicator color={palette.inkSecondary} style={{ marginVertical: 60 }} />}
+          {loadedAt === 0 && <HealthBones />}
 
           {noHealth && (
             <View style={s.empty}>
@@ -136,10 +138,30 @@ function Card({ m: m0, d: d0, now, ws, onPress }: { m: Metric; d: MetricData; no
   )
 }
 
+/** Two groups of cards while Apple Health is read (RA-87). */
+const HealthBones = () => (
+  <Skeleton style={s.group}>
+    {[0, 1].map(g => (
+      <View key={g} style={s.group}>
+        <Bone text={font.section} w={110} style={{ marginTop: 12 }} />
+        <View style={s.grid}>
+          {[0, 1, 2, 3].map(i => (
+            <View key={i} style={s.card}>
+              <Bone text={font.caption} w="65%" />
+              <Bone text={font.number} w="55%" style={{ marginTop: 6 }} />
+              <Bone h={30} style={{ marginTop: 'auto' }} />
+            </View>
+          ))}
+        </View>
+      </View>
+    ))}
+  </Skeleton>
+)
+
 const s = StyleSheet.create({
   safe:    shape.screen,
   content: { ...shape.content, paddingTop: 12 },
-  empty:   { alignItems: 'center', gap: 14, paddingVertical: 60 },
+  empty:   { alignItems: 'center', gap: 12, paddingVertical: 60 },
   emptyText: { ...font.support, textAlign: 'center' },
   group:   { gap: 12 },
   grid:    { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' },

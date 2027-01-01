@@ -65,15 +65,19 @@ const MIN_SIZE = 400 / 40_075_017 * WORLD   // a run on a track still shows some
 /** The piece of map that fits the route into width × height with `pad` points around it, and the line in those points.
  *  `top` / `bottom` = points of the picture that something covers: the route stays between them.
  *  `at` = where a place lies in the picture; `perPt` = WORLD units in one point. */
-export function frame(pts: readonly Pt[], width: number, height: number, pad: number, top = 0, bottom = 0): { rect: Rect; d: string; ends: [Pt, Pt]; at(p: Pt): Pt; perPt: number } {
+export function frame(pts: readonly Pt[], width: number, height: number, pad: number, top = 0, bottom = 0): { rect: Rect; d: string; length: number; ends: [Pt, Pt]; at(p: Pt): Pt; perPt: number } {
   const b = bounds(pts)
   const free = height - top - bottom
   const perPt = Math.max((b.x1 - b.x0) / (width - 2 * pad), (b.y1 - b.y0) / (free - 2 * pad), MIN_SIZE / Math.min(width, free))
   const left = (b.x0 + b.x1) / 2 - width / 2 * perPt, y0 = (b.y0 + b.y1) / 2 - (top + free / 2) * perPt
   const at = ([x, y]: Pt): Pt => [(x - left) / perPt, (y - y0) / perPt]
+  const line = pts.map(p => at(p).map(n => Number(n.toFixed(1))))
+  let length = 0   // of the line as it is drawn, in points
+  for (let i = 1; i < line.length; i++) length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])
   return {
+    length,
     rect: { x: left / WORLD, y: y0 / WORLD, w: width * perPt / WORLD, h: height * perPt / WORLD },
-    d: 'M' + pts.map(p => at(p).map(n => n.toFixed(1)).join(' ')).join('L'),
+    d: 'M' + line.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L'),
     ends: [at(pts[0]), at(pts[pts.length - 1])], at, perPt,
   }
 }

@@ -1,13 +1,14 @@
 // RA-88: a coach searches and filters one trainee's runs, like their own in the Runs tab. Read-only, nothing stored.
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
-import { ActivityIndicator, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View, type RefreshControlProps } from 'react-native'
+import { RefreshControl, ScrollView, SectionList, StyleSheet, Text, View, type RefreshControlProps } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useNews } from '../../../src/achievements/useAchievements'
 import type { TraineeSet } from '../../../src/coach/coach'
 import { FiltersSheet } from '../../../src/components/FiltersSheet'
-import { ROW_LIST, RunCard } from '../../../src/components/RunCard'
+import { ROW_LIST, RunCard, RunCardBones } from '../../../src/components/RunCard'
 import { MonthHeader, SORTS, type RunSection } from '../../../src/components/RunPickerList'
 import { RunSearchChips } from '../../../src/components/RunSearchChips'
+import { Bone, Skeleton } from '../../../src/components/Skeleton'
 import { Gone, RunSourceProvider, useTraineeSource } from '../../../src/run/RunSource'
 import { useRunSearch } from '../../../src/runs/useRunSearch'
 import { useCoachStore } from '../../../src/store/useCoachStore'
@@ -39,7 +40,12 @@ export default function TraineeRunsPage() {
           </RunSourceProvider>
         ) : (
           <ScrollView style={shape.screen} contentInsetAdjustmentBehavior="automatic" refreshControl={refresh}>
-            {note ?? <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />}
+            {note ?? (
+              <Skeleton style={s.bones}>
+                <View style={s.month}><Bone text={font.section} w={120} /><Bone text={font.caption} w={150} /></View>
+                {[0, 1, 2, 3, 4, 5].map(i => <RunCardBones key={i} />)}
+              </Skeleton>
+            )}
           </ScrollView>
         )}
     </>
@@ -117,6 +123,8 @@ function List({ set, first, refresh, note }: { set: TraineeSet; first: string; r
 
 const s = StyleSheet.create({
   list:  { paddingHorizontal: 16, paddingBottom: 32 },
+  bones: { paddingHorizontal: 16, gap: 10 },
+  month: { paddingTop: 16, gap: 4 },   // as MonthHeader
   note:  { ...font.caption, paddingHorizontal: 16, paddingVertical: 8 },
   empty: { ...font.support, textAlign: 'center', paddingTop: 60 },
 })

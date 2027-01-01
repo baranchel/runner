@@ -9,10 +9,12 @@ import { useUnits } from '../store/useProfileStore'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
 import { font, palette, runTypeColor, shape } from '../utils/tokens'
 import { WideMap } from './MapCard'
-import { PersonRow } from './Person'
+import { PersonBones, PersonRow } from './Person'
 import { Reactions } from './Reactions'
 import { RunPhoto } from './RunPhoto'
+import { Bone } from './Skeleton'
 import { Treadmill } from './Treadmill'
+import { Facts } from './ui'
 
 export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudos: () => void; named?: boolean }) {
   const router = useRouter()
@@ -35,17 +37,29 @@ export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudo
         {route && <WideMap picture={theirPicture(item.owner, item.id)} route={route} color={item.typeHue != null ? runTypeColor(item.typeHue) : palette.running} height={140} radius={10} />}
         {!route && item.indoor && <Treadmill height={100} />}
       </>}
-      <TouchableOpacity style={s.numbers} activeOpacity={0.7} onPress={open} accessibilityRole="button" accessibilityHint="Opens the run">
-        <Text style={font.number}>{fmtDistance(item.distanceKm, dist)}</Text>
-        <Text style={font.support}>{[fmtMMSS(item.timeSec), item.distanceKm > 0 && fmtPace(item.timeSec / item.distanceKm, dist)].filter(Boolean).join('  ·  ')}</Text>
+      <TouchableOpacity activeOpacity={0.7} onPress={open} accessibilityRole="button" accessibilityHint="Opens the run">
+        <Facts list={[['Distance', fmtDistance(item.distanceKm, dist)], ['Time', fmtMMSS(item.timeSec)], ...(item.distanceKm > 0 ? [['Pace', fmtPace(item.timeSec / item.distanceKm, dist)] as const] : [])]} />
       </TouchableOpacity>
       <Reactions item={item} onKudos={onKudos} />
     </TouchableOpacity>
   )
 }
 
+/** The card while it loads (RA-87), as a run with a map. */
+export function FriendRunBones({ named }: { named?: boolean }) {
+  return (
+    <View style={s.card}>
+      {named ? <PersonBones style={s.who} /> : <Bone text={font.caption} w={90} />}
+      <Bone h={140} r={10} />
+      <View style={s.facts}>{[0, 1, 2].map(i => <View key={i} style={s.fact}><Bone text={font.caption} w={50} /><Bone text={font.bodyStrong} w={72} /></View>)}</View>
+      <View style={s.who}><Bone w={64} h={20} /></View>
+    </View>
+  )
+}
+
 const s = StyleSheet.create({
   card:    { ...shape.card, gap: 10, paddingBottom: 4 },   // the buttons bring their own space below
   who:     { minHeight: 44, justifyContent: 'center' },
-  numbers: { gap: 2 },
+  facts:   { flexDirection: 'row', gap: 12 },   // as Facts
+  fact:    { flex: 1, gap: 2 },
 })

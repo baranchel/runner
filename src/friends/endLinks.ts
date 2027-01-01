@@ -15,7 +15,7 @@ type Then = {
   close?: () => void   // cancelled, failed or done: a swiped row slides back
 }
 const first = (p: Person) => p.name.split(' ')[0]
-const busy = new Set<string>()  // one at a time per person
+const busy = new Set<string>()  // one at a time per person and kind of link
 
 /** A friend moves between the lists when coaching starts or ends, so both are read again. */
 export function reloadPeople() {
@@ -24,11 +24,11 @@ export function reloadPeople() {
 }
 
 /** Decline, cancel and remove. false = it failed and the user was told, or the same person's last one is still on its way. */
-async function end(id: string, call: () => Promise<{ data: null } | null>): Promise<boolean> {
-  if (busy.has(id)) return false
-  busy.add(id)
+async function end(id: string, call: () => Promise<{ data: null } | null>, lock = id): Promise<boolean> {
+  if (busy.has(lock)) return false
+  busy.add(lock)
   const res = await call()
-  busy.delete(id)
+  busy.delete(lock)
   if (!res) { Alert.alert("Couldn't save", 'Check your connection and try again.'); return false }
   forgetPictures(id)
   reloadPeople()
@@ -54,6 +54,6 @@ export const askRemoveCoach = (p: Person, friends: boolean, then: Then = {}) =>
 export const askRemoveTrainee = (p: Person, friends: boolean, then: Then = {}) =>
   ask(p.id, `Remove ${p.name}?`, removeTraineeText(first(p), friends), () => removeCoaching(me(), p.id), then)
 
-export const cancelCoachRequest = (trainee: string) => end(trainee, () => removeCoaching(me(), trainee))
-export const declineCoach = (coach: string) => end(coach, () => removeCoaching(coach, me()))
+export const cancelCoachRequest = (trainee: string) => end(trainee, () => removeCoaching(me(), trainee), `coach-${trainee}`)
+export const declineCoach = (coach: string) => end(coach, () => removeCoaching(coach, me()), `coach-${coach}`)   // both requests of one person can be declined together
 export const dropFriendRequest = (other: string) => end(other, () => removeFriend(other))

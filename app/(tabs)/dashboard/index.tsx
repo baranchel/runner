@@ -1,13 +1,19 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { Stack, useFocusEffect, useRouter } from 'expo-router'
+import { Answers, Big } from '../../../src/components/Answers'
+import { Bell } from '../../../src/components/Bell'
+import { MeButton } from '../../../src/components/MeButton'
+import { EffortGrid } from '../../../src/components/EffortGrid'
+import { EffortLine } from '../../../src/components/FeelCard'
 import { Icon, type IconName } from '../../../src/components/Icon'
-import { Section } from '../../../src/components/ui'
+import { Facts, Section } from '../../../src/components/ui'
 import { RaceCountdown } from '../../../src/components/Countdown'
 import { RaceInvites } from '../../../src/components/RaceInvite'
 import { RollingNumber, useArrivals } from '../../../src/components/Rolling'
 import { RunCard } from '../../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
+import { Segmented } from '../../../src/components/Segmented'
 import { TargetHero, TargetRow } from '../../../src/components/TargetCard'
 import { getMeta, setMeta } from '../../../src/db/queries'
 import { askOnce, recapDone } from '../../../src/notify/native'
@@ -24,11 +30,12 @@ import { isActive } from '../../../src/targets/targets'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
 import { blockLabels, label, labelRows, subProblem } from '../../../src/subtypes/subtypes'
 import type { Run } from '../../../src/types'
-import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../../../src/utils/format'
+import { fmtDate, fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { tapFeel } from '../../../src/utils/haptics'
-import { getPeriodStats, inLast30Days } from '../../../src/utils/stats'
+import { getPeriodStats, inLast30Days, weeksIn30Days } from '../../../src/utils/stats'
 import { daysIntoWeek, type DistUnit, type WeekStart } from '../../../src/utils/units'
 import { buttons, font, listDigits, palette, runColors, runTypeColor, shape, zoneColor } from '../../../src/utils/tokens'
+import { useRemembered } from '../../../src/utils/useRemembered'
 import { sumZoneTimes, zonePcts } from '../../../src/utils/zones'
 
 // ─── Module-level constants ───────────────────────────────────────────────────
@@ -68,59 +75,78 @@ function getWeek(runs: Run[], today: Date, ws: WeekStart) {
 const DAY_LETTERS = (ws: WeekStart) => (ws === 0 ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
 const TRACK_H = 64
 
-function WeekCard() {
-  const runs = useRunStore(s => s.runs)
-  const units = useUnits()
-  const { weekStart } = units
-  const roll = useArrivals()
-  const w = getWeek(runs, TODAY, weekStart)
-  const max = Math.max(...w.dayKm)
-  const [num, unit] = splitDist(w.dist, units.dist)
+const PERIODS = [{ key: 'week', label: 'Week' }, { key: 'month', label: '30 days' }] as const
 
+/** Distance now and before: one card, the switch changes all of it. */
+function SummaryCard() {
+  const [zoneType, setZoneType] = useState<string | null>(null)  // null = All types; here, so that the switch keeps it; resets on app restart
+  const [period, setPeriod] = useRemembered('home', 'week', ['week', 'month'] as const)
   return (
     <View style={shape.card}>
-      <Text style={s.cardTitle}>This week</Text>
-      <Text style={font.caption}>{fmtDate(w.days[0])} – {fmtDate(w.days[6])}</Text>
+      <View style={s.period}><Segmented options={PERIODS} value={period} onChange={setPeriod} /></View>
+      {period === 'week' ? <Week /> : <ThirtyDays zoneType={zoneType} setZoneType={setZoneType} />}
+    </View>
+  )
+}
 
+/** Title, dates, the big distance and how it compares. */
+function SummaryHead({ title, from, to, km, pct, than }: { title: string; from: string; to: string; km: number; pct: number | null; than: string }) {
+  const { dist } = useUnits(), roll = useArrivals()
+  const [num, unit] = splitDist(km, dist)
+  return (
+    <>
+      <Text style={s.cardTitle}>{title}</Text>
+      <Text style={font.caption}>{fmtDate(from)} – {fmtDate(to)}</Text>
       <View style={s.heroRow}>
         <View style={s.heroNum}>
           <RollingNumber text={num} roll={roll} style={font.number} />
           <Text style={font.support}>{unit}</Text>
         </View>
-        {w.pct != null && (
-          <View style={s.growth} accessible accessibilityLabel={`${w.pct >= 0 ? 'Up' : 'Down'} ${Math.abs(w.pct)}% vs. last week`}>
+        {pct != null && (
+          <View style={s.growth} accessible accessibilityLabel={`${pct >= 0 ? 'Up' : 'Down'} ${Math.abs(pct)}% vs. ${than}`}>
             <View style={s.growthRow}>
-              <Icon name={w.pct >= 0 ? 'arrow.up' : 'arrow.down'} size={13} color={palette.ink} weight="semibold" />
-              <Text style={font.bodyStrong}>{Math.abs(w.pct)}%</Text>
+              <Icon name={pct >= 0 ? 'arrow.up' : 'arrow.down'} size={13} color={palette.ink} weight="semibold" />
+              <Text style={font.bodyStrong}>{Math.abs(pct)}%</Text>
             </View>
-            <Text style={font.caption}>vs. last week</Text>
+            <Text style={[font.caption, s.than]}>vs. {than}</Text>
           </View>
         )}
       </View>
+    </>
+  )
+}
 
-      <View style={s.bars}>
-        {w.dayKm.map((km, i) => {
-          const isMax = km > 0 && km === max
-          return (
-            <View key={i} style={s.barCol}>
-              <View style={s.track}>
-                {km > 0 && (
-                  <View style={[s.bar, { height: TRACK_H * km / max }, isMax && { backgroundColor: palette.running }]} />
-                )}
-              </View>
-              <Text style={[font.chart, isMax && { color: palette.ink }]}>{DAY_LETTERS(weekStart)[i]}</Text>
+/** The days of a week or the weeks of 30 days; the longest is solid. */
+function KmBars({ list, width }: { list: { label: string; km: number }[]; width: number }) {
+  const max = Math.max(...list.map(x => x.km))
+  return (
+    <View style={s.bars}>
+      {list.map((x, i) => {
+        const isMax = x.km > 0 && x.km === max
+        return (
+          <View key={i} style={s.barCol}>
+            <View style={[s.track, { width }]}>
+              {x.km > 0 && <View style={[s.bar, { width, height: TRACK_H * x.km / max }, isMax && { backgroundColor: palette.running }]} />}
             </View>
-          )
-        })}
-      </View>
-
-      <View style={[shape.divider, s.weekDivider]} />
-      <View style={s.weekFooter}>
-        <Text style={[font.caption, s.strong]}>{w.runCount} runs</Text>
-        <Text style={font.caption}>{fmtDuration(w.time)}</Text>
-        <Text style={font.caption}>{w.pace > 0 ? fmtPace(w.pace, units.dist) : '—'} avg. pace</Text>
-      </View>
+            <Text style={[font.chart, isMax && { color: palette.ink }]} maxFontSizeMultiplier={1.3}>{x.label}</Text>
+          </View>
+        )
+      })}
     </View>
+  )
+}
+
+function Week() {
+  const runs = useRunStore(s => s.runs)
+  const { weekStart, dist } = useUnits()
+  const w = getWeek(runs, TODAY, weekStart)
+  return (
+    <>
+      <SummaryHead title="This week" from={w.days[0]} to={w.days[6]} km={w.dist} pct={w.pct} than="last week" />
+      <KmBars width={28} list={w.dayKm.map((km, i) => ({ km, label: DAY_LETTERS(weekStart)[i] }))} />
+      <View style={[shape.divider, s.divider]} />
+      <Facts list={[['Runs', String(w.runCount)], ['Time', fmtMMSS(w.time)], ['Avg pace', w.pace > 0 ? fmtPace(w.pace, dist) : '—']]} />
+    </>
   )
 }
 
@@ -141,11 +167,6 @@ function deltaDir(current: number, previous: number, lowerIsBetter = false, useA
   return (lowerIsBetter ? pct < 0 : pct > 0) ? 'up' : 'down'
 }
 
-function fmtDelta(current: number, previous: number, formatter: (n: number) => string): string {
-  const diff = current - previous
-  return `${diff >= 0 ? '+' : '−'}${formatter(Math.abs(diff))}`
-}
-
 function fmtPaceDelta(currentSec: number, previousSec: number, unit: 'km' | 'mi'): string {
   const factor = unit === 'mi' ? 1.60934 : 1
   const absDiff = Math.abs(currentSec - previousSec) * factor
@@ -156,70 +177,38 @@ function fmtPaceDelta(currentSec: number, previousSec: number, unit: 'km' | 'mi'
 
 const ARROW: Record<DeltaDir, IconName> = { up: 'arrow.up', down: 'arrow.down', flat: 'arrow.right' }
 
-interface Stat { label: string; value: string; dir: DeltaDir; delta: string }
-
-function StatCell({ label, value, dir, delta }: Stat) {
+/** The arrow and by how much. For pace, up = faster. */
+function Delta({ dir, by, say }: { dir: DeltaDir; by: string; say: string }) {
   return (
-    <View style={s.cell}>
-      <Text style={font.caption}>{label}</Text>
-      <Text style={[font.bodyStrong, { marginTop: 2 }]}>{value}</Text>
-      <View style={s.deltaRow}>
-        <Icon name={ARROW[dir]} size={11} color={palette.ink} weight="semibold" />
-        {dir !== 'flat' && <Text style={font.caption}>{delta}</Text>}
-      </View>
+    <View style={s.deltaRow} accessible accessibilityLabel={dir === 'flat' ? 'About the same' : `${by} ${say}`}>
+      <Icon name={ARROW[dir]} size={11} color={palette.ink} weight="semibold" />
+      {dir !== 'flat' && <Text style={[font.caption, s.flex]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{by}</Text>}
     </View>
   )
 }
 
-function ThirtyDayCard() {
+function ThirtyDays({ zoneType, setZoneType }: { zoneType: string | null; setZoneType: (t: string | null) => void }) {
   const runs = useRunStore(s => s.runs)
-  const [zoneType, setZoneType] = useState<string | null>(null)  // null = All types; resets on app restart
   const starts = useZoneStarts()
-  const roll = useArrivals()
-  const { dist: du } = useUnits()
+  const { dist: du, weekStart } = useUnits()
   const zoneRuns = inLast30Days(runs, TODAY).filter(r => !zoneType || matchesType(r, zoneType))
   const zoneSec = sumZoneTimes(zoneRuns.map(r => r.hrHist), starts)
   const { current: c, previous: p } = getPeriodStats(runs, TODAY)
   const hasPrev = p.runCount > 0
-  const d = (dir: DeltaDir, delta: string) => hasPrev ? { dir, delta } : { dir: 'flat' as DeltaDir, delta: '' }
-
-  const paceDir = deltaDir(c.avgPaceSecPerKm, p.avgPaceSecPerKm, true)
-  const stats: Stat[] = [
-    { label: 'Total time', value: fmtDuration(c.totalTimeSec),
-      ...d(deltaDir(c.totalTimeSec, p.totalTimeSec), fmtDelta(c.totalTimeSec, p.totalTimeSec, fmtDuration)) },
-    { label: 'Runs', value: String(c.runCount),
-      ...d(deltaDir(c.runCount, p.runCount, false, true), fmtDelta(c.runCount, p.runCount, n => String(Math.round(n)))) },
-    { label: 'Avg pace', value: c.avgPaceSecPerKm > 0 ? fmtPace(c.avgPaceSecPerKm, du) : '—',
-      ...d(paceDir, `${paceDir === 'up' ? 'Faster' : 'Slower'} ${fmtPaceDelta(c.avgPaceSecPerKm, p.avgPaceSecPerKm, du)}`) },
-    { label: 'Avg distance', value: fmtDistance(c.avgDistanceKm, du),
-      ...d(deltaDir(c.avgDistanceKm, p.avgDistanceKm), fmtDelta(c.avgDistanceKm, p.avgDistanceKm, n => fmtDistance(n, du))) },
-    { label: 'Avg time', value: fmtDuration(c.avgTimeSec),
-      ...d(deltaDir(c.avgTimeSec, p.avgTimeSec), fmtDelta(c.avgTimeSec, p.avgTimeSec, fmtDuration)) },
-  ]
-
-  const distPct = hasPrev && p.totalDistanceKm > 0
-    ? Math.round((c.totalDistanceKm - p.totalDistanceKm) / p.totalDistanceKm * 100)
-    : null
+  const delta = (dir: DeltaDir, by: string, up = 'more', down = 'less') => (hasPrev ? <Delta dir={dir} by={by} say={dir === 'up' ? up : down} /> : undefined)
+  const pct = hasPrev && p.totalDistanceKm > 0 ? Math.round((c.totalDistanceKm - p.totalDistanceKm) / p.totalDistanceKm * 100) : null
 
   return (
-    <View style={shape.card}>
-      <Text style={s.cardTitle}>Last 30 days</Text>
-      <View style={s.hero}>
-        <View style={s.heroLeft}>
-          <RollingNumber text={fmtDistance(c.totalDistanceKm, du)} roll={roll} style={font.number} />
-          {hasPrev && <Text style={font.caption}>vs. {fmtDistance(p.totalDistanceKm, du)} prev 30 days</Text>}
-        </View>
-        {distPct != null && (
-          <View style={s.heroRight}>
-            <Text style={font.stat}>{distPct >= 0 ? '+' : '−'}{Math.abs(distPct)}%</Text>
-            <Text style={font.caption}>{distPct >= 0 ? 'more' : 'less'} distance</Text>
-          </View>
-        )}
-      </View>
+    <>
+      <SummaryHead title="Last 30 days" from={iso(addDays(TODAY, -29))} to={iso(TODAY)} km={c.totalDistanceKm} pct={pct} than="30 days before" />
+      <KmBars width={40} list={weeksIn30Days(runs, TODAY, weekStart).map(w => ({ km: w.km, label: fmtDate(iso(w.from)) }))} />
       <View style={[shape.divider, s.divider]} />
-      <View style={s.grid}>
-        {stats.map(st => <StatCell key={st.label} {...st} />)}
-      </View>
+      <Facts list={[
+        ['Runs', String(c.runCount), delta(deltaDir(c.runCount, p.runCount, false, true), String(Math.abs(c.runCount - p.runCount)))],
+        ['Time', fmtMMSS(c.totalTimeSec), delta(deltaDir(c.totalTimeSec, p.totalTimeSec), fmtMMSS(Math.abs(c.totalTimeSec - p.totalTimeSec)))],
+        ['Avg pace', c.avgPaceSecPerKm > 0 ? fmtPace(c.avgPaceSecPerKm, du) : '—',
+          delta(deltaDir(c.avgPaceSecPerKm, p.avgPaceSecPerKm, true), fmtPaceDelta(c.avgPaceSecPerKm, p.avgPaceSecPerKm, du), 'faster', 'slower')],
+      ]} />
       <View style={[shape.divider, s.divider]} />
       <View style={s.zonesHead}>
         <Text style={s.cardTitle}>Time in zones</Text>
@@ -243,7 +232,7 @@ function ThirtyDayCard() {
       ) : (
         <Text style={font.caption}>No heart-rate data in the last 30 days</Text>
       )}
-    </View>
+    </>
   )
 }
 
@@ -278,7 +267,7 @@ function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
       {more.length > 0 && (
         <TouchableOpacity style={s.targets} activeOpacity={0.8} onPress={open}>
           {more.slice(0, 2).map(t => <TargetRow key={t.target.id} s={t} unit={dist} />)}
-          <Text style={[font.link, s.targetsAll]}>All {more.length + 1} targets ›</Text>
+          <Text style={[font.link, s.targetsAll]}>All {more.length + 1} targets</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -289,27 +278,42 @@ function TargetCards({ router }: { router: ReturnType<typeof useRouter> }) {
 // Runs that started after signup wait here until the user answers (a type or Unclassified).
 // RA-15: the card suggests a type when guessType() has a good guess; else it asks as before.
 
-function NewRunHead({ count }: { count?: number }) {
+/** done: how many of the two questions (type, effort) are answered. */
+function NewRunHead({ count, done }: { count?: number; done: 0 | 1 | 2 }) {
   return (
-    <View style={s.newRunHead}>
-      <Icon name="figure.run" size={17} color={palette.running} weight="semibold" />
-      <Text style={s.newRunTitle}>New run</Text>
-      {count != null && count > 1 && <Text style={font.caption}>1 of {count}</Text>}
-    </View>
+    <>
+      <View style={s.newRunSteps} accessible accessibilityLabel={`${done} of 2 questions answered`}>
+        {[0, 1].map(i => <View key={i} style={[s.newRunStep, i < done && { backgroundColor: palette.running }]} />)}
+      </View>
+      <View style={s.newRunHead}>
+        <Icon name="figure.run" size={17} color={palette.running} weight="semibold" />
+        <Text style={s.newRunTitle}>New run</Text>
+        {count != null && count > 1 && <Text style={font.caption}>1 of {count}</Text>}
+      </View>
+    </>
   )
 }
+const RATED_MS = 4000   // how long the saved effort stands on the card
 
 function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const runs = useRunStore(s => s.runs)
   const types = useRunTypeStore(s => s.types)
   const setType = useRunStore(s => s.setType)
   const setSubType = useRunStore(s => s.setSubType)
+  const setFeel = useRunStore(s => s.setFeel)
   const eff = useEffectiveSubTypes()
   const { dist: du } = useUnits()
   // RA-42 step 2: the run whose type was just chosen. Screen state only: leaving keeps the detected sub-type.
   const [confirmId, setConfirmId] = useState<string | null>(null)
   // RA-79 last step: the run to rate. Screen state only: gone after an answer or a restart; the run screen still offers it.
   const [feelId, setFeelId] = useState<string | null>(null)
+  // The run just rated: its effort stands here for a moment, with a way to change it or add a note.
+  const [ratedId, setRatedId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!ratedId) return
+    const t = setTimeout(() => setRatedId(null), RATED_MS)
+    return () => clearTimeout(t)
+  }, [ratedId])
   const waiting = runs.filter(r => r.needsType)  // store is newest first
   const run: Run | undefined = waiting[waiting.length - 1]  // oldest first
   // Recomputed, never stored. Hook stays above the early returns.
@@ -320,7 +324,7 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   // a quick double tap must not type that run unseen.
   const lastChoice = useRef(0)
   // RA-59: a run got its type and its questions are over → a good moment to ask about notifications (at most once per phone)
-  const answered = lastChoice.current > 0 && !confirmId && !feelId
+  const answered = lastChoice.current > 0 && !confirmId && !feelId && !ratedId
   useFocusEffect(useCallback(() => {
     if (!answered) return
     const t = setTimeout(askOnce, 1000)
@@ -337,18 +341,16 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   if (confirmRun && label(sub, du) && sub && !subProblem(sub)) {
     return (
       <View style={s.newRun}>
-        <NewRunHead />
+        <NewRunHead done={0} />
         <Text style={font.bodyStrong} numberOfLines={1}>{confirmRun.name}</Text>
         <Text style={font.caption}>Sub-type</Text>
         <Text style={[font.bodyStrong, listDigits, s.blocks]}>{labelRows(sub, du)}</Text>
         <View style={s.newRunActions}>
-          <View style={s.newRunGroup}>
-            <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { lastChoice.current = Date.now(); setSubType(confirmRun.id, sub); setConfirmId(null) }}>
-              <Text style={buttons.primaryText}>Confirm</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { setConfirmId(null); router.push(`/run/${confirmRun.id}/sub-type`) }}>
-              <Text style={buttons.linkText}>Edit</Text>
-            </TouchableOpacity>
+          <View style={s.newRunWide}>
+            <Answers>
+              <Big look="quiet" label="Edit blocks" onPress={() => { setConfirmId(null); router.push(`/run/${confirmRun.id}/sub-type`) }} />
+              <Big look="main" label="Confirm blocks" onPress={() => { lastChoice.current = Date.now(); setSubType(confirmRun.id, sub); setConfirmId(null) }} />
+            </Answers>
           </View>
           <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { lastChoice.current = Date.now(); setConfirmId(null) }}>
             <Text style={buttons.linkText}>Skip</Text>
@@ -360,17 +362,31 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   // already rated meanwhile (on the run screen) → nothing to ask
   const feelRun = feelId ? runs.find(r => r.id === feelId && r.rpe == null) : undefined
   if (feelRun) {
+    // the numbers lie where Confirm was: a quick double tap must not rate the run
+    const rate = (rpe: number) => { if (tooSoon()) return; setFeel(feelRun.id, { rpe }); tapFeel(); setFeelId(null); setRatedId(feelRun.id) }
     return (
       <View style={s.newRun}>
-        <NewRunHead />
-        <Text style={font.bodyStrong} numberOfLines={1}>{feelRun.name}</Text>
-        <Text style={font.support}>How hard was it?</Text>
+        <NewRunHead done={1} />
+        <Text style={font.support} numberOfLines={1}>{feelRun.name}</Text>
+        <Text style={font.section}>How hard was it?</Text>
+        <EffortGrid onPick={rate} />
         <View style={s.newRunActions}>
-          <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => { if (tooSoon()) return; setFeelId(null); router.push(`/run/${feelRun.id}/feel`) }}>
-            <Text style={buttons.primaryText}>Rate</Text>
-          </TouchableOpacity>
           <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { if (!tooSoon()) setFeelId(null) }}>
             <Text style={buttons.linkText}>Skip</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    )
+  }
+  const rated = ratedId ? runs.find(r => r.id === ratedId) : undefined
+  if (rated?.rpe != null) {
+    return (
+      <View style={s.newRun}>
+        <NewRunHead done={2} />
+        <View style={s.newRunRated}><EffortLine rpe={rated.rpe} /></View>
+        <View style={s.newRunActions}>
+          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { setRatedId(null); router.push(`/run/${rated.id}/feel`) }}>
+            <Text style={buttons.linkText}>Change or add a note</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -404,9 +420,9 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
   const lines = blockLabels(blocks, du)
   return (
     <TouchableOpacity style={s.newRun} activeOpacity={0.8} onPress={() => router.push(`/run/${run.id}`)}>
-      <NewRunHead count={waiting.length} />
+      <NewRunHead count={waiting.length} done={0} />
       <Text style={font.bodyStrong} numberOfLines={1}>{run.name}</Text>
-      <Text style={font.support}>{fmtDate(run.date)} · {fmtDistance(run.distanceKm, du)} · {fmtDuration(run.timeSec)}</Text>
+      <Facts list={[['Date', fmtDate(run.date)], ['Distance', fmtDistance(run.distanceKm, du)], ['Time', fmtMMSS(run.timeSec)]]} />
       <Text style={font.caption}>{suggested ? 'Suggested type' : 'Needs a type'}</Text>
       {suggested && suggestion && (
         <>
@@ -419,28 +435,24 @@ function NewRunCard({ router }: { router: ReturnType<typeof useRouter> }) {
         </>
       )}
       <View style={s.newRunActions}>
-        {suggested ? (
-          <View style={s.newRunGroup}>
-            <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => confirm(suggested.id)}>
-              <Text style={buttons.primaryText}>Confirm</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => pickRunType(run.name, suggested.id, choose)}>
-              <Text style={buttons.linkText}>Change</Text>
-            </TouchableOpacity>
-            {blocks && (
-              <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => editBlocks(suggested.id)}>
-                <Text style={buttons.linkText}>Edit blocks</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        ) : (
-          <TouchableOpacity style={buttons.primary} hitSlop={4} onPress={() => pickRunType(run.name, undefined, choose)}>
-            <Text style={buttons.primaryText}>Choose type ▾</Text>
+        <View style={s.newRunWide}>
+          <Answers>
+            {suggested ? (
+              <>
+                <Big look="quiet" label="Other type" onPress={() => pickRunType(run.name, suggested.id, choose)} />
+                <Big look="main" label="Confirm type" onPress={() => confirm(suggested.id)} />
+              </>
+            ) : <Big look="main" label="Choose type" onPress={() => pickRunType(run.name, undefined, choose)} />}
+          </Answers>
+        </View>
+        {suggested && (
+          <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => editBlocks(suggested.id)}>
+            <Text style={buttons.linkText}>{blocks ? 'Edit blocks' : 'Add blocks'}</Text>
           </TouchableOpacity>
         )}
         {waiting.length > 1 && (
           <TouchableOpacity style={buttons.link} hitSlop={8} onPress={() => { if (!tooSoon()) router.navigate({ pathname: '/runs', params: { bulk: '1' } }) }}>
-            <Text style={buttons.linkText}>Set all {waiting.length} ›</Text>
+            <Text style={buttons.linkText}>Set all {waiting.length}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -468,7 +480,7 @@ function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
             <View style={s.shoeAlertRow}>
               <Icon name="exclamationmark.triangle.fill" size={17} color={runColors.warn} />
               <Text style={[font.bodyStrong, s.flex]} numberOfLines={1}>
-                {displayName(shoe)} {l === 100 ? 'has reached its limit' : `is at ${pct}%`}
+                {displayName(shoe, shoes)} {l === 100 ? 'has reached its limit' : `is at ${pct}%`}
               </Text>
               <TouchableOpacity hitSlop={16} accessibilityLabel="Dismiss" accessibilityRole="button" onPress={() => update(shoe.id, { card_dismissed: l })}>
                 <Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" />
@@ -477,7 +489,7 @@ function ShoeAlertCards({ router }: { router: ReturnType<typeof useRouter> }) {
             <Text style={font.support}>
               {shoeKmText(dist, shoe.limit_km, du)} · Time to get a new pair.{' '}
               <Text style={font.link} onPress={() =>
-                Alert.alert(`Retire ${displayName(shoe)}?`, 'It keeps its runs and moves to the Retired list.', [
+                Alert.alert(`Retire ${displayName(shoe, shoes)}?`, 'It keeps its runs and moves to the Retired list.', [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Retire', style: 'destructive', onPress: () => retire(shoe.id) },
                 ])}>Retire</Text>
@@ -522,7 +534,10 @@ function RecapInvite({ router }: { router: ReturnType<typeof useRouter> }) {
 export default function Dashboard() {
   const router = useRouter()
   return (
-    // the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view
+    <>
+    <Stack.Toolbar placement="left"><Stack.Toolbar.View><Bell /></Stack.Toolbar.View></Stack.Toolbar>
+    <Stack.Toolbar placement="right"><Stack.Toolbar.View hidesSharedBackground><MeButton /></Stack.Toolbar.View></Stack.Toolbar>
+    {/* the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view */}
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={shape.screen} contentContainerStyle={s.content}>
       <NewRunCard router={router} />
       <RaceInvites />
@@ -530,10 +545,10 @@ export default function Dashboard() {
       <ShoeAlertCards router={router} />
       <RecapInvite router={router} />
       <TargetCards router={router} />
-      <ThirtyDayCard />
-      <WeekCard />
+      <SummaryCard />
       <RecentRuns router={router} />
     </ScrollView>
+    </>
   )
 }
 
@@ -547,7 +562,7 @@ const s = StyleSheet.create({
   divider:  { marginVertical: 14 },
 
   // Targets (RA-23)
-  targets:        { ...shape.card, gap: 14 },
+  targets:        { ...shape.card, gap: 12 },
   targetsAll:     { textAlign: 'right' },
   // Shoe alert (RA-8)
   shoeAlert:      { ...shape.card, gap: 4 },
@@ -561,12 +576,17 @@ const s = StyleSheet.create({
   block:          { ...font.support, color: palette.ink },
   blocks:         { marginTop: 2 },
   newRunActions:  { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 8 },
-  newRunGroup:    { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  newRunWide:     { width: '100%' },
+  newRunSteps:    { flexDirection: 'row', gap: 6, marginBottom: 6 },
+  newRunStep:     { flex: 1, height: 4, borderRadius: 2, backgroundColor: palette.fill },
+  newRunRated:    { marginTop: 6 },
 
-  // Week card
+  // Distance card
+  period:     { marginBottom: 16 },
   heroRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, marginTop: 8 },
   heroNum:    { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 },
-  growth:     { alignItems: 'flex-end' },
+  growth:     { alignItems: 'flex-end', flexShrink: 1 },
+  than:       { textAlign: 'right' },
   growthRow:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
 
   bars:      { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, paddingHorizontal: 4 },
@@ -574,15 +594,8 @@ const s = StyleSheet.create({
   track:     { width: 28, height: TRACK_H, borderRadius: 7, backgroundColor: palette.fillSoft, justifyContent: 'flex-end', overflow: 'hidden' },
   bar:       { width: 28, borderRadius: 7, backgroundColor: palette.runningPale },
 
-  weekDivider: { marginTop: 14 },
-  weekFooter:  { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, marginTop: 12 },
 
   // 30-day card
-  hero:        { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginTop: 8 },
-  heroLeft:    { flexShrink: 1 },
-  heroRight:   { alignItems: 'flex-end' },
-  grid:        { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
-  cell:        { width: '50%', paddingRight: 8 },
   deltaRow:    { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   zonesHead:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10 },
   typePick:    { flexDirection: 'row', alignItems: 'center', gap: 6 },

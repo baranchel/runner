@@ -153,9 +153,9 @@ const s = StyleSheet.create({
   wordmark:  { ...font.number, fontWeight: '800', letterSpacing: 4 },
   tagline:   font.caption,
 
-  form:      { gap: 14 },
+  form:      { gap: 12 },
   formTitle: { ...font.section, marginBottom: 2 },
-  fieldGroup:{ gap: 5 },
+  fieldGroup:{ gap: 4 },
   fieldLabel:font.caption,
 
   input:     shape.field,

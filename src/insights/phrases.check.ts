@@ -17,7 +17,7 @@ const DIRS: Record<InsightKey, Direction[]> = {
 }
 const sample = (key: InsightKey, direction: Direction): Finding => ({
   key, side: 'health', direction, score: 1, boost: false,
-  values: Object.fromEntries(VALUE_KEYS[key].map(k => [k, k === 'period' ? '7 DAYS' : 'X'])),
+  values: Object.fromEntries(VALUE_KEYS[key].map(k => [k, k === 'period' ? 'last 7 days' : 'X'])),
   evidence: '', series: [], seriesKind: 'line',
 })
 const strings = (e: Entry): string[] => [
@@ -66,7 +66,7 @@ const eff = sample('efficiency', 'down')
 eq(word(eff, '2026-11-28'), word(eff, '2026-11-28'), 'same date → same text')
 const week = new Set(Array.from({ length: 10 }, (_, i) => word(eff, `2026-12-${String(i + 1).padStart(2, '0')}`).headline))
 if (week.size < 4) throw new Error(`only ${week.size} different headlines over 10 days`)
-eq(word(eff, '2026-11-28').eyebrow, 'EFFICIENCY · 7 DAYS', 'eyebrow = label · period')
+eq(word(eff, '2026-11-28').eyebrow, 'Efficiency, last 7 days', 'eyebrow = label, period')
 
 // ─── one feed: no two cards open the same way ────────────────────────────────
 const feed = (Object.keys(DIRS) as InsightKey[]).map(k => sample(k, DIRS[k][0]))

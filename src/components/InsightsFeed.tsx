@@ -2,7 +2,7 @@
 // The Health tab loads the Apple Health data for both sides.
 // White cards; the first one has the bigger headline. Eyebrow and sparkline in the insight's category colour.
 // Spec: docs/superpowers/specs/2026-11-28-smart-insights-design.md
-import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Sparkline } from './Chart'
 import type { Worded } from '../insights/phrases'
@@ -12,6 +12,7 @@ import { HEALTH_METRIC, insightHref, useFeed } from '../insights/useFeed'
 import { useInsightsStore } from '../store/useInsightsStore'
 import { METRICS } from '../insights/metrics'
 import { font, groupColors, groupLabelColors, palette, shape } from '../utils/tokens'
+import { Bone, Skeleton } from './Skeleton'
 import { Chevron } from './ui'
 
 export function InsightsFeed() {
@@ -45,10 +46,10 @@ export function InsightsFeed() {
 
       {noHealth && (
         <TouchableOpacity style={s.allow} onPress={() => Linking.openSettings()} activeOpacity={0.7}>
-          <Text style={s.allowText}>Allow Apple Health to see health insights ›</Text>
+          <Text style={s.allowText}>Allow Apple Health to see health insights</Text>
         </TouchableOpacity>
       )}
-      {loadedAt === 0 && <ActivityIndicator color={palette.inkSecondary} style={{ marginVertical: 30 }} />}
+      {loadedAt === 0 && <InsightBones n={feed.hero ? 2 : 4} first={!feed.hero} />}
     </ScrollView>
   )
 }
@@ -72,6 +73,21 @@ function InsightCard({ f, w, first, onPress }: { f: Finding; w: Worded; first: b
     </TouchableOpacity>
   )
 }
+
+/** Insights while they load (RA-87); `first` = with the one that has the bigger headline. */
+const InsightBones = ({ n, first }: { n: number; first: boolean }) => (
+  <Skeleton style={s.group}>
+    {Array.from({ length: n }, (_, i) => (
+      <View key={i} style={shape.card}>
+        <Bone text={font.caption} w="45%" />
+        <Bone text={first && i === 0 ? font.section : font.bodyStrong} w="85%" style={s.headline} />
+        <Bone text={font.support} style={s.meaning} />
+        <Bone text={font.support} w="60%" />
+        <View style={s.foot}><Bone text={font.caption} w={90} /><Bone h={24} style={s.spark} /></View>
+      </View>
+    ))}
+  </Skeleton>
+)
 
 const s = StyleSheet.create({
   safe:     shape.screen,

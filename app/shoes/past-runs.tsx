@@ -17,7 +17,7 @@ import { distIn, miToKm } from '../../src/utils/units'
 export default function PastRuns() {
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const shoe = useShoeStore(s => s.shoes.find(x => x.id === id))
+  const shoes = useShoeStore(s => s.shoes), shoe = shoes.find(x => x.id === id)
   const runs = useRunStore(s => s.runs)
   const units = useUnits()
   const typeMap = useRunTypeStore(s => s.typeMap)
@@ -53,7 +53,7 @@ export default function PastRuns() {
         <Stack.Toolbar.Button variant="done" onPress={done}>Done</Stack.Toolbar.Button>
       </Stack.Toolbar>
       <Text style={s.title}>Runs since {fmtDate(shoe.in_use_from)}</Text>
-      <Text style={s.sub}>These runs have no shoe. Assign them to {displayName(shoe)}?</Text>
+      <Text style={s.sub}>These runs have no shoe. Assign them to {displayName(shoe, shoes)}?</Text>
       <Group inset={50}>
         {candidates.map(r => (
           <Row key={r.id} onPress={() => toggle(r.id)} selected={ticked.has(r.id)} left={<Check on={ticked.has(r.id)} />}

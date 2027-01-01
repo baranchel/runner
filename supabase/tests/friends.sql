@@ -49,6 +49,14 @@ begin
   assert j ->> 'photo' like ann || '/%.jpg', 'search: a stranger sees the photo';
   assert public.find_user('ann_') is null, 'search: no partial match';
   assert public.find_user('bob_' || tag) ->> 'relation' = 'self', 'search: yourself';
+  j := public.search_users(' ' || upper(tag));
+  assert jsonb_array_length(j) = 2 and j -> 0 ->> 'username' = 'ann_' || tag and j -> 1 ->> 'username' = 'cat_' || tag, 'search by a part: everyone with it, not myself';
+  assert j -> 0 = public.find_user('ann_' || tag) and j -> 0 ->> 'name' = 'Ann A', 'search by a part: no more than the exact search shows';
+  select array_agg(k order by k) into keys from jsonb_object_keys(j -> 0) k;
+  assert keys = array['coachesMe', 'coaching', 'id', 'name', 'photo', 'relation', 'username'], 'search by a part: only these fields';
+  assert public.search_users('ann_' || substr(tag, 1, 4)) -> 0 ->> 'username' = 'ann_' || tag, 'search by the start';
+  assert public.search_users('a') = '[]' and public.search_users('') = '[]' and public.search_users(null) = '[]' and public.search_users('%') = '[]' and public.search_users('a%' || tag) = '[]', 'too short, or not letters of a username';
+  assert public.search_users('an__' || tag) = '[]', 'the underscore is a letter, not a wildcard';
   assert public.friend_feed() = '[]' and public.friend_run(ann, r1) is null and not public.set_kudos(ann, r1, true), 'stranger sees nothing';
   begin
     perform public.send_request(bob, '{}');
@@ -188,6 +196,10 @@ begin
   begin
     perform public.find_user('ann_' || tag);
     raise exception 'signed out can search';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.search_users('ann_' || tag);
+    raise exception 'signed out can search by a part';
   exception when insufficient_privilege then null; end;
   reset role;
 end $$;

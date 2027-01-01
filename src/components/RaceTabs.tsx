@@ -113,7 +113,7 @@ const s = StyleSheet.create({
   value:  { flex: 1, textAlign: 'right' },
   kit:    { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 12 },
   kitText:{ flex: 1, gap: 2 },
-  limit:  { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  limit:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
   none:   { ...font.support, paddingHorizontal: 4, paddingVertical: 8 },
   small:  { ...font.caption, paddingHorizontal: 4 },
   go:     { alignItems: 'flex-start', marginTop: 4 },

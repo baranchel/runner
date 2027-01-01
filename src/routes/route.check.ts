@@ -31,6 +31,8 @@ assert.ok(Math.abs(f.rect.w - f.rect.h) < 1e-15)
 const wide = frame(long, 343, 200, 24)
 assert.ok(Math.abs(wide.rect.w / wide.rect.h - 343 / 200) < 1e-9)
 const tiny = frame([[1e7, 1e7], [1e7 + 20, 1e7]], 84, 84, 10)
+assert.ok(Math.abs(tiny.length - (tiny.ends[1][0] - tiny.ends[0][0])) < 0.11, 'length of a straight line')
+{ const c = frame([[1e7, 2e7], [1e7 + 3e4, 2e7], [1e7 + 3e4, 2e7 + 4e4]], 400, 400, 20); assert.ok(Math.abs(c.length - 7e4 / c.perPt) < 0.3, 'length round a corner') }
 assert.ok(Math.abs(tiny.rect.w * 40_075_017 - 400) < 1, 'never closer than 400 m')
 
 // A two-hour run stays small

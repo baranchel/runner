@@ -1,9 +1,10 @@
 // Insights detail (RA-29): one metric over Month / 3 months / Year / All, read live from Apple Health.
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router'
 import { TrendChart } from '../../src/components/Chart'
 import { Segmented } from '../../src/components/Segmented'
+import { Bone, Skeleton } from '../../src/components/Skeleton'
 import { Group, Row } from '../../src/components/ui'
 import { readMetric } from '../../src/healthkit/insights'
 import { METRICS } from '../../src/insights/metrics'
@@ -15,7 +16,7 @@ import { useInsightsStore } from '../../src/store/useInsightsStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { fmtDate, fmtHMM } from '../../src/utils/format'
 import { isoDate } from '../../src/utils/profile'
-import { font, groupColors, palette, shape } from '../../src/utils/tokens'
+import { font, groupColors, shape } from '../../src/utils/tokens'
 
 export default function InsightDetail() {
   const { key } = useLocalSearchParams<{ key: string }>()
@@ -65,7 +66,14 @@ export default function InsightDetail() {
       </View>
 
       {!d ? (
-        <ActivityIndicator color={palette.inkSecondary} style={{ marginVertical: 60 }} />
+        (
+        <Skeleton style={s.bones}>
+          <View style={s.chartBox}><Bone h={190} r={10} /></View>
+          {metric.kind !== 'events' && (
+            <View style={s.stats}>{[0, 1, 2].map(i => <View key={i} style={s.stat}><Bone text={font.caption} w={30} /><Bone text={font.stat} w={56} /></View>)}</View>
+          )}
+        </Skeleton>
+      )
       ) : metric.kind === 'events' ? (
         d.events?.length ? (
           <Group>
@@ -109,6 +117,7 @@ export default function InsightDetail() {
 const s = StyleSheet.create({
   screen:   shape.screen,
   content:  { ...shape.content, paddingTop: 12 },
+  bones:    { gap: 12 },
   chartBox: { ...shape.card, paddingHorizontal: 10, paddingTop: 12, paddingBottom: 8 },
   none:     { ...font.support, textAlign: 'center', marginVertical: 40 },
   stats:    { flexDirection: 'row', gap: 12 },

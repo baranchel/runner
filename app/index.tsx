@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Redirect } from 'expo-router'
+import { GettingRuns } from '../src/components/RunnerEndless'
+import { getMeta } from '../src/db/queries'
 import { syncNow } from '../src/db/sync'
 import { healthSkipped, needsHealthPrompt } from '../src/healthkit/permissions'
 import { useAuthStore } from '../src/store/useAuthStore'
@@ -18,16 +20,17 @@ export default function Index() {
     if (!session) return
     needsHealthPrompt().then(n => setAskHealth(n && !healthSkipped()))
     // No complete local profile (new device, reinstall, or no username yet: RA-48) → wait for one sync, so a profile filled elsewhere skips the form.
-    // At most 5 s: a hanging connection would otherwise leave a blank screen until iOS times out (~60 s).
-    if (isComplete(useProfileStore.getState().profile)) setSynced(true)
-    else Promise.race([syncNow(), new Promise(r => setTimeout(r, 5000))]).finally(() => setSynced(true))
+    // At most 15 s (RA-74: the runner shows meanwhile): a hanging connection would otherwise take until iOS times out (~60 s).
+    // Everything was pulled once since login: nothing to wait for. After a first import the running sync is the upload of all its runs.
+    if (isComplete(useProfileStore.getState().profile) || getMeta('synced') === '1') setSynced(true)
+    else Promise.race([syncNow(), new Promise(r => setTimeout(r, 15_000))]).finally(() => setSynced(true))
   }, [session])
 
   if (loading) return null
   if (!session) return <Redirect href="/login" />
   if (askHealth === null) return null
   if (askHealth) return <Redirect href="/health-access" />
-  if (!synced) return null
+  if (!synced) return <GettingRuns />
   if (!isComplete(profile)) return <Redirect href="/personal-info" />
   return <Redirect href={profile!.zone_method == null ? '/hr-zones' : '/(tabs)/dashboard'} />
 }

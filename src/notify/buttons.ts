@@ -18,7 +18,7 @@ import { idIn, routeOf, type Route } from './notify'
 import { confirmType } from './remind'
 
 type Go = (to: Route) => void
-const offline = () => Alert.alert("That didn't work", 'Check your connection and try again.')
+const offline = () => Alert.alert("Your answer wasn't sent", 'Check your connection and try again.')
 const gone = (text: string) => Alert.alert('Not there any more', text)
 /** iOS drops a question that opens while a page is still sliding in. */
 const settled = () => new Promise(r => setTimeout(r, 1200))
@@ -46,7 +46,7 @@ async function race(entry: string, yes: boolean, open: () => void) {
   if (!find()) await syncNow()    // a race that is new on the list
   const item = find()
   if (!item) return gone('This invitation was answered or removed, the race is over, or it is already in your calendar.')
-  if (!yes) return answerInvite(item, false, null)
+  if (!yes) { await answerInvite(item, false, null); return }
   open()
   await settled()
   askDistance(item, unitsNow().dist, km => answerInvite(item, true, km))
