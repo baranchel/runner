@@ -9,9 +9,10 @@ import { useUnits } from '../store/useProfileStore'
 import { fmtDistance, fmtMMSS, fmtPace } from '../utils/format'
 import { font, palette, runTypeColor, shape } from '../utils/tokens'
 import { WideMap } from './MapCard'
-import { PersonRow } from './Person'
+import { PersonBones, PersonRow } from './Person'
 import { Reactions } from './Reactions'
 import { RunPhoto } from './RunPhoto'
+import { Bone } from './Skeleton'
 import { Treadmill } from './Treadmill'
 
 export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudos: () => void; named?: boolean }) {
@@ -41,6 +42,18 @@ export function FriendRunCard({ item, onKudos, named }: { item: FeedItem; onKudo
       </TouchableOpacity>
       <Reactions item={item} onKudos={onKudos} />
     </TouchableOpacity>
+  )
+}
+
+/** The card while it loads (RA-87), as a run with a map. */
+export function FriendRunBones({ named }: { named?: boolean }) {
+  return (
+    <View style={s.card}>
+      {named ? <PersonBones style={s.who} /> : <Bone text={font.caption} w={90} />}
+      <Bone h={140} r={10} />
+      <View style={s.numbers}><Bone text={font.number} w={130} /><Bone text={font.support} w={170} /></View>
+      <View style={s.who}><Bone w={64} h={20} /></View>
+    </View>
   )
 }
 

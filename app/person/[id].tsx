@@ -1,11 +1,11 @@
 // One page per person, for coaches and friends: who they are to me, what they see, their runs, and ending it.
 // A trainee has their own page (app/trainee/[tid].tsx). Memory only, like the feed.
 import { useCallback, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { FEED_PAGE, friendFeed } from '../../src/api/friends'
-import { FeedDay, FeedGap, feedStyles } from '../../src/components/FriendsFeed'
+import { FeedBones, FeedDay, FeedGap, feedStyles } from '../../src/components/FriendsFeed'
 import { FriendRunCard } from '../../src/components/FriendRunCard'
 import { PersonNotify } from '../../src/components/PersonNotify'
 import { PersonTop, RemoveButton, usePersonScroll } from '../../src/components/Person'
@@ -91,7 +91,7 @@ export default function PersonPage() {
       renderItem={({ item }) => <FriendRunCard item={item} onKudos={() => kudos(item)} />}
       ListEmptyComponent={!showRuns ? undefined
         : runs ? <Text style={font.support}>No runs from {first} to show yet.</Text>
-        : failed ? undefined : <ActivityIndicator style={{ marginTop: 24 }} color={palette.inkSecondary} />}
+        : failed ? undefined : <FeedBones />}
       ListFooterComponent={
         <View style={s.foot}>
           {showRuns && !all && (runs?.length ?? 0) > LATEST && (

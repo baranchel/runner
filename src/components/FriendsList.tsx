@@ -1,6 +1,6 @@
 // The Friends side as a list of people: my coach, friends, requests I sent. Tap = their page, swipe left = remove.
 import { useCallback, useState } from 'react'
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { lastRunText } from '../coach/coach'
 import { askRemoveCoach, askRemoveFriend, dropFriendRequest, reloadPeople } from '../friends/endLinks'
@@ -9,7 +9,8 @@ import { useCoachStore } from '../store/useCoachStore'
 import { useFriendsStore } from '../store/useFriendsStore'
 import { buttons, font, palette } from '../utils/tokens'
 import { NoFriends } from './NoFriends'
-import { PersonRow } from './Person'
+import { PeopleBones, PersonRow } from './Person'
+import { Skeleton } from './Skeleton'
 import { SwipeToRemove } from './SwipeToRemove'
 import { Chevron, Group } from './ui'
 import { ViewSwitch } from './ViewSwitch'
@@ -34,7 +35,7 @@ export function FriendsList({ onSwitch }: { onSwitch: () => void }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={palette.inkSecondary} />}>
       <View style={{ marginBottom: -12 }}><ViewSwitch list onPress={onSwitch} /></View>
       {failed && <Text style={font.caption}>Couldn't load your friends. Check your connection and pull down to try again.</Text>}
-      {!home && !homeFailed && <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />}
+      {!home && !homeFailed && <Skeleton><PeopleBones n={4} title row={s.item} /></Skeleton>}
       {home && !coaches.length && !friends.length && !sent.length && <NoFriends />}
 
       {coaches.length > 0 && (

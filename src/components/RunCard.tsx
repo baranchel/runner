@@ -11,6 +11,7 @@ import { font, listDigits, palette, runTypeColor, shape } from '../utils/tokens'
 import { Badge, placeColor } from './Badge'
 import { RouteMap } from './RouteMap'
 import { RunPhoto } from './RunPhoto'
+import { Bone } from './Skeleton'
 import { Treadmill } from './Treadmill'
 import { Check } from './ui'
 
@@ -83,6 +84,18 @@ export const RunCard = memo(function RunCard({ run, unit, checked, onPress, disa
     </TouchableOpacity>
   )
 })
+
+/** The row while it loads (RA-87). */
+export const RunCardBones = () => (
+  <View style={s.card}>
+    <Bone w={MAP} h={MAP} r={10} />
+    <View style={s.body}>
+      <View style={s.row}><Bone w={84} h={22} r={8} /><Bone text={font.caption} w={50} style={s.date} /></View>
+      <Bone text={font.bodyStrong} w="70%" />
+      <View style={[s.row, s.last]}><Bone text={font.support} w="85%" /></View>
+    </View>
+  </View>
+)
 
 const s = StyleSheet.create({
   card:   { ...shape.card, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12 },

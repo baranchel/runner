@@ -1,14 +1,15 @@
 // RA-48: the Friends side of the People tab, friends' runs by day. Data from useFriendsStore (memory only).
 // What waits for the user is under the bell (app/friends/waiting.tsx).
 import { useCallback, useState } from 'react'
-import { ActivityIndicator, Alert, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native'
+import { Alert, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import { FEED_PAGE } from '../api/friends'
 import { byDay, feedKey, inFeed, type FeedItem } from '../friends/friends'
 import { useFriendsStore } from '../store/useFriendsStore'
 import { font, palette } from '../utils/tokens'
-import { FriendRunCard } from './FriendRunCard'
+import { FriendRunBones, FriendRunCard } from './FriendRunCard'
 import { NoFriends } from './NoFriends'
+import { Bone, Skeleton } from './Skeleton'
 import { ViewSwitch } from './ViewSwitch'
 
 export function FriendsFeed({ onSwitch }: { onSwitch: () => void }) {
@@ -52,7 +53,7 @@ export function FriendsFeed({ onSwitch }: { onSwitch: () => void }) {
       ListEmptyComponent={
         noFriends ? <NoFriends />
           : feed != null ? <Text style={feedStyles.empty}>No runs from your friends yet.</Text>
-          : failed ? undefined : <ActivityIndicator style={{ marginTop: 40 }} color={palette.inkSecondary} />
+          : failed ? undefined : <FeedBones named />
       }
     />
   )
@@ -61,8 +62,16 @@ export function FriendsFeed({ onSwitch }: { onSwitch: () => void }) {
 // shared with the person page, which lists one friend's runs the same way
 export const FeedGap = () => <View style={{ height: 12 }} />
 export const FeedDay = ({ title }: { title: string }) => <Text style={feedStyles.day} accessibilityRole="header">{title}</Text>
+/** A day with two runs, while they load (RA-87). */
+export const FeedBones = ({ named }: { named?: boolean }) => (
+  <Skeleton>
+    <Bone text={font.section} w={90} style={feedStyles.dayGap} />
+    <FriendRunBones named={named} /><FeedGap /><FriendRunBones named={named} />
+  </Skeleton>
+)
 export const feedStyles = StyleSheet.create({
   list:  { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32 },
   day:   { ...font.section, marginTop: 16, marginBottom: 8 },
+  dayGap: { marginTop: 16, marginBottom: 8 },
   empty: { ...font.support, textAlign: 'center', marginTop: 40 },
 })

@@ -11,7 +11,8 @@ import { useUnits } from '../store/useProfileStore'
 import { fmtDistance } from '../utils/format'
 import { buttons, font, palette, shape } from '../utils/tokens'
 import { SentRequests } from './FriendsList'
-import { PersonRow } from './Person'
+import { PersonBones, PersonRow } from './Person'
+import { Bone, Skeleton } from './Skeleton'
 import { SwipeToRemove } from './SwipeToRemove'
 
 export function TraineesList() {
@@ -63,7 +64,16 @@ export function TraineesList() {
       )}
       ListFooterComponent={home?.sent.length ? <View style={s.sent}><SentRequests people={home.sent} onCancel={cancelCoachRequest} /></View> : undefined}
       ListEmptyComponent={
-        none ? (
+        !home ? (failed ? undefined : (
+          <Skeleton style={s.bones}>
+            <View style={s.input}><Bone text={font.body} w={130} /></View>
+            {[0, 1, 2].map(i => (
+              <View key={i} style={s.card}>
+                <PersonBones><View style={s.right}><Bone text={font.bodyStrong} w={64} /><Bone text={font.caption} w={90} /></View></PersonBones>
+              </View>
+            ))}
+          </Skeleton>
+        )) : none ? (
           <View style={s.invite}>
             <Text style={font.section}>Coach a runner</Text>
             <Text style={[font.support, { textAlign: 'center' }]}>Find them by username and send a coach request. Once they approve, you see all their runs here.</Text>
@@ -71,7 +81,7 @@ export function TraineesList() {
               <Text style={buttons.primaryText}>Find a runner</Text>
             </TouchableOpacity>
           </View>
-        ) : home && text ? <Text style={[font.support, s.empty]}>No trainee matches “{text}”.</Text> : undefined
+        ) : text ? <Text style={[font.support, s.empty]}>No trainee matches “{text}”.</Text> : undefined
       }
     />
   )
@@ -80,6 +90,7 @@ export function TraineesList() {
 const s = StyleSheet.create({
   list:  { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
   head:  { gap: 12, marginBottom: 12 },
+  bones: { gap: 12, marginTop: -12 },   // starts where the search field will be
   input: shape.field,
   card:  shape.card,
   right: { alignItems: 'flex-end', gap: 2 },
