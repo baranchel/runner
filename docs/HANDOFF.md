@@ -14,6 +14,35 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ## Next session: start here (updated 2026-12-27)
 
+### 2026-12-31: profile picture (RA-71), `feature/avatars`
+
+- Photo or initials; ready-made avatars dropped for now (RA-71's text still lists them). Spec and plan `2026-12-31-profile-picture`. Built from `feature/photo-native` (merge that first, with a merge commit).
+- **Setup:** the migration `2026-12-31-profile-photo.sql` is in Supabase and the seven SQL tests passed there (run by Claude, 2026-12-31). Left: build 1.7.0 on the phones, then `eas update`.
+- An independent review found no security hole and eight other points (dropped connections, logout during a save, notification links, crop), all fixed.
+- tsc, all 43 self-checks and the iOS bundle pass. Nothing seen on a phone yet.
+- **Release (RA-33):** report and block; the privacy policy mentions photos.
+- **Next:** run photo (RA-70) on `feature/run-photo`; it needs no new build.
+
+### To test on the phone, all together (Bar, 2026-12-31)
+
+Run reminder and notification buttons (RA-59):
+- [ ] The reminder comes one hour after a run loaded.
+- [ ] Its text after adding only the type asks just for the effort.
+- [ ] No reminder after adding both type and effort.
+- [ ] Several runs together.
+- [ ] Each button with the app closed: Confirm type, Open app to rate, Accept (friend, coach), I'm in / No thanks (race), Give kudos (friend's or trainee's run).
+
+Build 1.7.0:
+- [ ] It installs and opens on both phones.
+
+Profile picture (RA-71, once it is built and sent by `eas update`), two accounts:
+- [ ] Add from the library (square crop); add with the camera.
+- [ ] Change it; remove it (initials come back).
+- [ ] Refuse the camera: the alert opens Settings.
+- [ ] Aeroplane mode: an error, and the old photo stays.
+- [ ] The other account sees it in username search, the friends list, the feed, the person page, the trainee page and a race.
+- [ ] Delete a test account with a photo: its folder in the `avatars` bucket is empty.
+
 ### START HERE: where the last session stopped (2026-12-27)
 
 - **2026-12-31, `feature/photo-native` (build 1.7.0, the native part of RA-71 and RA-70):** adds `expo-image-picker` (library + camera), `expo-image-manipulator`, `expo-image`, `expo-constants`; `newArchEnabled` and the background-loading clean-up are gone. The features come after, on `feature/avatars` then `feature/run-photo`, sent by `eas update`. Code that imports these packages only reaches 1.7.0.

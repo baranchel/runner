@@ -53,8 +53,8 @@ export default function Maps() {
             const first = c.name.split(' ')[0]
             return (
               <TouchableOpacity key={c.id} style={s.coach} activeOpacity={0.6} accessibilityRole="button" accessibilityHint={`Opens ${first}'s page`}
-                onPress={() => router.push({ pathname: '/person/[id]', params: { id: c.id, name: c.name, username: c.username ?? '' } })}>
-                <PersonRow name={c.name} sub={at(c)}><Chevron /></PersonRow>
+                onPress={() => router.push({ pathname: '/person/[id]', params: { id: c.id, name: c.name, photo: c.photo ?? '', username: c.username ?? '' } })}>
+                <PersonRow name={c.name} photo={c.photo} sub={at(c)}><Chevron /></PersonRow>
                 <Text style={font.support}>
                   {first} coaches you and sees all your runs. From now on that includes the map, with where you were at each moment. If you don't want that, remove {first} as your coach.
                 </Text>
@@ -66,7 +66,7 @@ export default function Maps() {
       {links.length > 0 && (
         <Group title="Friends">
           {links.map(({ link: l, waiting }) => (
-            <PersonRow key={l.person.id} style={s.row} name={l.person.name} sub={waiting ? 'Request sent' : at(l.person)}>
+            <PersonRow key={l.person.id} style={s.row} name={l.person.name} photo={l.person.photo} sub={waiting ? 'Request sent' : at(l.person)}>
               <Switch value={on(l.person.id, l.shares!.includes('route'))} onValueChange={v => setChanged(c => ({ ...c, [l.person.id]: v }))} disabled={busy}
                 accessibilityLabel={`${l.person.name} sees maps`} trackColor={{ true: palette.running, false: palette.fill }} ios_backgroundColor={palette.fill} />
             </PersonRow>

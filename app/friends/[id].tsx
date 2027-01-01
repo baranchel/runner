@@ -16,7 +16,7 @@ const failed = () => Alert.alert("Couldn't save", 'Check your connection and try
 
 export default function FriendSharing() {
   const router = useRouter()
-  const { id, mode, name, username } = useLocalSearchParams<{ id: string; mode: 'send' | 'approve' | 'edit' | 'choose' | 'coach'; name: string; username: string }>()
+  const { id, mode, name, username, photo } = useLocalSearchParams<{ id: string; mode: 'send' | 'approve' | 'edit' | 'choose' | 'coach'; name: string; username: string; photo: string }>()
   const navigation = useNavigation()
   const { home, refresh, saveShares } = useFriendsStore()
   const friend = home?.friends.find(l => l.person.id === id)
@@ -62,7 +62,7 @@ export default function FriendSharing() {
 
   return (
     <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
-        <PersonRow name={name} sub={username ? `@${username}` : null} />
+        <PersonRow name={name} photo={photo} sub={username ? `@${username}` : null} />
         <Section title={`What ${first} sees`} />
         {mode === 'coach' ? (
           <Text style={font.support}>{first} is your coach and sees all your runs. If that ends, you choose what {first} sees as a friend.</Text>

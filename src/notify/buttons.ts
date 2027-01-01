@@ -62,7 +62,7 @@ async function friend(who: string, go: Go) {
     if (await approve(l.person, () => approveRequest(who, null))) Alert.alert(`You and ${l.person.name.split(' ')[0]} are now friends`)
     return
   }
-  go({ pathname: '/friends/[id]', params: { id: who, mode: 'approve', name: l.person.name, username: l.person.username ?? '' } })
+  go({ pathname: '/friends/[id]', params: { id: who, mode: 'approve', name: l.person.name, username: l.person.username ?? '', photo: l.person.photo ?? '' } })
 }
 
 async function coach(who: string, go: Go) {

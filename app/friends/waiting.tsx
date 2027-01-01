@@ -54,7 +54,7 @@ export default function Waiting() {
   const pull = async () => { setRefreshing(true); await Promise.all([reloadPeople(), syncNow()]); setRefreshing(false) }
 
   const open = (p: Person, mode: 'approve' | 'choose') =>
-    router.push({ pathname: '/friends/[id]', params: { id: p.id, mode, name: p.name, username: p.username ?? '' } })
+    router.push({ pathname: '/friends/[id]', params: { id: p.id, mode, name: p.name, photo: p.photo ?? '', username: p.username ?? '' } })
   const approve = async (p: Person, call: () => Promise<{ data: boolean } | null>) => {
     if (busy) return
     setBusy(true)
@@ -79,7 +79,7 @@ export default function Waiting() {
         <Group title="Requests">
           {coachRequests.map(p => (
             <View key={`coach-${p.id}`} style={s.item}>
-              <PersonRow name={p.name} sub={at(p)} />
+              <PersonRow name={p.name} photo={p.photo} sub={at(p)} />
               <Text style={font.caption}>{first(p)} wants to coach you. {COACH_SEES}</Text>
               <View style={s.actions}>
                 <Small label="Approve" onPress={() => approve(p, () => approveCoach(p.id))} main />
@@ -89,7 +89,7 @@ export default function Waiting() {
           ))}
           {requests.map(l => (
             <View key={l.person.id} style={s.item}>
-              <PersonRow name={l.person.name} sub={['Friend request', at(l.person)].filter(Boolean).join(' · ')} />
+              <PersonRow name={l.person.name} photo={l.person.photo} sub={['Friend request', at(l.person)].filter(Boolean).join(' · ')} />
               <Text style={font.caption}>{willSee(l)}</Text>
               <View style={s.actions}>
                 <Small label="Approve" onPress={() => approveFriend(l)} main />

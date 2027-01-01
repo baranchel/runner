@@ -29,7 +29,7 @@ export const sharesText = (on: readonly Share[]) =>
 
 // ─── What the server sends (supabase/schema.sql → Friends) ───────────────────
 
-export interface Person { id: string; username: string | null; name: string }
+export interface Person { id: string; username: string | null; name: string; photo?: string | null }
 export type Relation = 'none' | 'sent' | 'received' | 'friend' | 'self'
 export interface Found extends Person { relation: Relation; coaching: 'none' | 'sent' | 'coach'; coachesMe: boolean }  // coaching: whether I coach them (RA-49)
 /** friends + sent: what I share; received: what they will share. null = not chosen: the other side sees nothing

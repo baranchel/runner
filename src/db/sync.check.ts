@@ -89,6 +89,7 @@ eq(src('./queries.ts').includes('INSERT OR IGNORE INTO ${tbl}'), true, 'local in
 eq(src('./queries.ts').includes('splits_mi'), true, 'splits_mi is a synced runs column')
 eq(src('./queries.ts').includes("'bests'"), true, 'bests is a synced runs column')
 eq(src('./queries.ts').includes("'badges_seen'"), true, 'badges_seen is a synced profile column')
+eq(src('./queries.ts').includes("'photo', 'updated_at'"), true, 'photo is a synced profile column')
 eq(src('./queries.ts').includes('JSON.parse(r.badges_seen'), true, 'badges_seen is parsed on load')
 eq(src('../healthkit/importRuns.ts').includes('badges_seen'), false, 'the import never writes badges_seen itself')
 eq(/\brpe\b/.test(src('../healthkit/importRuns.ts')), false, 'the import never writes the effort')

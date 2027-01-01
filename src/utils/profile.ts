@@ -30,6 +30,7 @@ export interface ProfileRow {
   badges_seen?: Record<string, number> | null  // RA-37: badge values already celebrated (src/achievements/news.ts)
   runs_from?: string | null  // 'YYYY-MM-DD': runs before this day aren't imported or shown; null = all runs
   username?: string | null     // RA-48: unique, claimed on the server first (claimUsername)
+  photo?: string | null        // RA-71: file in the avatars bucket; set on the server first (src/api/photos.ts)
   zone_starts?: number[] | null  // RA-48: useZoneStarts() as last saved; the server adds up a shared run's zones with it
   notify?: Notify | null  // RA-59: only what differs from the default (src/notify/notify.ts)
   updated_at?: string | null

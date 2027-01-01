@@ -1,11 +1,14 @@
-// More tab: the user's big initials and name on top, then grouped settings rows.
+// More tab: the user's photo or initials and name on top, then grouped settings rows.
 import { useCallback, useState } from 'react'
-import { Alert, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActionSheetIOS, Alert, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { expo } from '../../../app.json'
 import { signOut, deleteAccount } from '../../../src/api/auth'
-import { clearAll, pendingCount } from '../../../src/db/queries'
+import { savePhoto } from '../../../src/api/photos'
+import { pickPhoto } from '../../../src/components/pickPhoto'
+import { useAuthStore } from '../../../src/store/useAuthStore'
+import { clearAll, pendingCount, setLocalPhoto } from '../../../src/db/queries'
 import { syncNow } from '../../../src/db/sync'
 import { needsHealthPrompt } from '../../../src/healthkit/permissions'
 import { clearMessages, forget, stay } from '../../../src/notify/native'
@@ -34,6 +37,38 @@ export default function More() {
   const [busy,       setBusy]       = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
 
+  const userId = useAuthStore(s => s.session?.user.id)
+  const [savingPhoto, setSavingPhoto] = useState(false)
+  const failed = () => Alert.alert("Couldn't save the photo", 'Check your internet and try again.')
+
+  const setPhoto = async (from: 'camera' | 'library' | null) => {
+    if (!userId || savingPhoto) return
+    setSavingPhoto(true)
+    try {
+      const uri = from ? await pickPhoto(from) : null
+      if (from && !uri) return  // cancelled
+      const saved = await savePhoto(userId, uri)
+      if (!saved) return failed()
+      if (useAuthStore.getState().session?.user.id !== userId) return  // logged out meanwhile: write nothing
+      setLocalPhoto(userId, saved.path)
+      useProfileStore.getState().load()
+    } catch (e) {
+      console.warn('[photo]', e)
+      failed()
+    } finally {
+      setSavingPhoto(false)
+    }
+  }
+
+  const photoMenu = () => {
+    const has = !!profile?.photo
+    const options = ['Take photo', 'Choose from library', ...(has ? ['Remove photo'] : []), 'Cancel']
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options, cancelButtonIndex: options.length - 1, destructiveButtonIndex: has ? 2 : undefined },
+      i => { if (i === 0) setPhoto('camera'); else if (i === 1) setPhoto('library'); else if (i === 2 && has) setPhoto(null) },
+    )
+  }
+
   const [canConnect, setCanConnect] = useState(false)
   // Tab stays mounted, so re-check on every focus (the user may have just connected).
   useFocusEffect(useCallback(() => { needsHealthPrompt().then(setCanConnect) }, []))
@@ -50,7 +85,7 @@ export default function More() {
 
   // Try to upload first; warn if changes would be lost.
   const logOut = async () => {
-    if (loggingOut) return
+    if (loggingOut || savingPhoto) return
     setError(null); setLoggingOut(true)
     await syncNow()
     setLoggingOut(false)
@@ -66,7 +101,7 @@ export default function More() {
   }
 
   const remove = async () => {
-    if (typed !== 'DELETE' || busy) return
+    if (typed !== 'DELETE' || busy || savingPhoto) return
     setBusy(true); setError(null)
     const err = await deleteAccount()
     setBusy(false)
@@ -82,10 +117,8 @@ export default function More() {
     <>
     <Stack.Screen options={{ title: under ? name || 'Your profile' : '' }} />
     <Animated.ScrollView onScroll={onScroll} contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
-      <TouchableOpacity activeOpacity={0.85} onPress={openInfo} accessibilityRole="button"
-        accessibilityLabel={[name || 'Your profile', profile?.username && `@${profile.username}`].filter(Boolean).join(', ')} accessibilityHint="Opens Personal info">
-        <PersonTop name={name} username={profile?.username ?? undefined} scrolled={scrolled} />
-      </TouchableOpacity>
+      <PersonTop name={name} photo={profile?.photo} username={profile?.username ?? undefined} scrolled={scrolled}
+        onCircle={photoMenu} onName={openInfo} busy={savingPhoto} />
 
       <Group>
         <Row label="Personal info" tile={{ name: 'person.fill', color: palette.inkSecondary }} chevron onPress={openInfo} />
@@ -126,7 +159,7 @@ export default function More() {
           <TextInput style={s.input} value={typed} onChangeText={setTyped}
             autoCapitalize="characters" autoCorrect={false} placeholder="DELETE" placeholderTextColor={palette.inkTertiary} />
           <TouchableOpacity style={[s.dangerBtn, typed !== 'DELETE' && { opacity: 0.5 }]}
-            onPress={remove} disabled={typed !== 'DELETE' || busy} activeOpacity={0.82}>
+            onPress={remove} disabled={typed !== 'DELETE' || busy || savingPhoto} activeOpacity={0.82}>
             <Text style={buttons.primaryText}>{busy ? 'Deleting…' : 'Delete my account'}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={buttons.link} onPress={() => { setConfirming(false); setTyped('') }} activeOpacity={0.7} hitSlop={8}>

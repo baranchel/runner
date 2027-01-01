@@ -20,7 +20,7 @@ const PersonList = Animated.createAnimatedComponent(SectionList<FeedItem, { titl
 const LATEST = 3  // runs shown until "Show all runs", so Remove stays in reach
 
 export default function PersonPage() {
-  const { id, name, username } = useLocalSearchParams<{ id: string; name: string; username: string }>()
+  const { id, name, username, photo: sent } = useLocalSearchParams<{ id: string; name: string; username: string; photo: string }>()
   const router = useRouter()
   const navigation = useNavigation()
   const first = name.split(' ')[0]
@@ -30,6 +30,8 @@ export default function PersonPage() {
   const friend = home?.friends.find(l => l.person.id === id)
   const isCoach = !!coachHome?.coaches.some(c => c.id === id) || !!friend?.coachesMe
   const isTrainee = !!coachHome?.trainees.some(t => t.id === id) || !!friend?.coachedByMe
+  const known = friend?.person ?? coachHome?.coaches.find(c => c.id === id) ?? coachHome?.trainees.find(t => t.id === id)
+  const photo = known ? known.photo ?? '' : sent
   const { runs, failed, load, more, kudos } = useRunsOf(id)
   const [refreshing, setRefreshing] = useState(false)
   const [all, setAll] = useState(false)
@@ -40,7 +42,7 @@ export default function PersonPage() {
   const pull = async () => { setRefreshing(true); await Promise.all([reloadPeople(), load(true)]); setRefreshing(false) }
 
   const person = { id, name, username: username || null }
-  const sharing = (mode: string) => ({ pathname: '/friends/[id]' as const, params: { id, mode, name, username } })
+  const sharing = (mode: string) => ({ pathname: '/friends/[id]' as const, params: { id, mode, name, username, photo } })
   const leave = () => { if (navigation.isFocused()) router.back() }
   const removeCoach = () => askRemoveCoach(person, !!friend, { done: () => { if (friend && navigation.isFocused()) router.push(sharing('choose')); else if (!friend) leave() } })
   const removeFriend = () => friend && askRemoveFriend(friend, { done: () => { if (!isCoach) leave() } })
@@ -50,7 +52,7 @@ export default function PersonPage() {
   const showRuns = !!friend && !isTrainee
   const header = (
     <View style={s.head}>
-      <PersonTop name={name} username={username} role={[isCoach && 'Your coach', friend && 'Your friend'].filter(Boolean).join(' · ')} scrolled={scrolled} />
+      <PersonTop name={name} photo={photo} username={username} role={[isCoach && 'Your coach', friend && 'Your friend'].filter(Boolean).join(' · ')} scrolled={scrolled} />
       {listFailed && <Text style={font.caption}>Couldn't load everything. Check your connection and pull down to try again.</Text>}
       {(isCoach || friend) && <Group title={`What ${first} sees`}>
         {isCoach
@@ -58,7 +60,7 @@ export default function PersonPage() {
           : friend && <Row label={friend.shares ? sharedSummary(friend.shares) : 'Nothing until you choose'} chevron onPress={() => router.push(sharing(linkMode(friend)))} />}
       </Group>}
       {isTrainee && (
-        <TouchableOpacity style={s.link} activeOpacity={0.7} accessibilityRole="button" onPress={() => router.push({ pathname: '/trainee/[tid]', params: { tid: id, name, username } })}>
+        <TouchableOpacity style={s.link} activeOpacity={0.7} accessibilityRole="button" onPress={() => router.push({ pathname: '/trainee/[tid]', params: { tid: id, name, username, photo } })}>
           <Text style={[font.body, { flex: 1 }]}>Also your trainee</Text>
           <Chevron />
         </TouchableOpacity>

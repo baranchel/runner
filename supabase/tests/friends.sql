@@ -25,12 +25,23 @@ begin
   insert into public.runs (id, user_id, name, date, started_at, distance_km, time_sec, source, splits)
     values (r0, ann, 'Old', '2025-06-01', '2025-06-01T06:00:00Z', 5, 1500, 'apple_health', '[]');
 
+  update public.profiles set photo = ann || '/' || gen_random_uuid() || '.jpg' where user_id = ann;
+  begin
+    update public.profiles set photo = ann || '/x.jpg' where user_id = bob;
+    raise exception 'photo from another folder accepted';
+  exception when check_violation then null; end;
+  begin
+    update public.profiles set photo = 'https://example.com/x.jpg' where user_id = bob;
+    raise exception 'web address accepted as photo';
+  exception when check_violation then null; end;
+
   set local role authenticated;
 
   -- Bob, a stranger: a short name and nothing else
   perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
   j := public.find_user('  ANN_' || tag);
   assert j ->> 'name' = 'Ann A' and j ->> 'relation' = 'none', 'search: short name, any case';
+  assert j ->> 'photo' like ann || '/%.jpg', 'search: a stranger sees the photo';
   assert public.find_user('ann_') is null, 'search: no partial match';
   assert public.find_user('bob_' || tag) ->> 'relation' = 'self', 'search: yourself';
   assert public.friend_feed() = '[]' and public.friend_run(ann, r1) is null and not public.set_kudos(ann, r1, true), 'stranger sees nothing';

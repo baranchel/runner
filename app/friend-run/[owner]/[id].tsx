@@ -85,7 +85,7 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
 
   return (
     <>
-      <PersonRow name={run.person.name} sub={fmtDateFull(run.date)} />
+      <PersonRow name={run.person.name} photo={run.person.photo} sub={fmtDateFull(run.date)} />
       {run.name !== undefined && (
         <View style={{ gap: 6 }}>
           <Text style={s.title}>{run.name}</Text>

@@ -39,7 +39,7 @@ export default function AddPerson() {
 
   // My coach sees everything anyway, so there is nothing to choose: one tap (null = no choice).
   const addFriend = async (p: Found) => {
-    if (!p.coachesMe) return router.push({ pathname: '/friends/[id]', params: { id: p.id, mode: 'send', name: p.name, username: p.username ?? '' } })
+    if (!p.coachesMe) return router.push({ pathname: '/friends/[id]', params: { id: p.id, mode: 'send', name: p.name, photo: p.photo ?? '', username: p.username ?? '' } })
     if (busy) return
     setBusy(true)
     const res = await sendRequest(p.id, null)
@@ -78,7 +78,7 @@ export default function AddPerson() {
       {note && <Text style={font.caption}>{note}</Text>}
       {found && (
         <View style={s.card}>
-          <PersonRow name={found.name} sub={found.username ? `@${found.username}` : null}>
+          <PersonRow name={found.name} photo={found.photo} sub={found.username ? `@${found.username}` : null}>
             {found.relation === 'none' && <Small label="Add friend" onPress={() => addFriend(found)} main />}
             {found.relation === 'sent' && <Text style={font.caption}>Request sent</Text>}
             {found.relation === 'friend' && <Text style={font.caption}>Already friends</Text>}
