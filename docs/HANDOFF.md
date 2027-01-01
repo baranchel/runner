@@ -12,9 +12,11 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar works on Windows (no Mac), tests in the installed preview build on his iPhone (JS changes via `eas update --branch preview --environment preview`), not `expo start` (Bar, 2026-12-16). Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2026-12-27)
+## Next session: start here (updated 2027-01-01)
 
-### 2026-12-31: profile picture (RA-71), `feature/avatars`
+**Next: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. Something to fix → new branch from `main`, e.g. `feature/notification-fixes`. All four branches of build 1.7.0 are merged, in this order: `photo-native`, `avatars`, `run-photo`, `race-cards`. Their migrations and the race data are already in Supabase; the last `eas update` holds everything.
+
+### 2026-12-31: profile picture (RA-71), `feature/avatars` (merged)
 
 - Photo or initials; ready-made avatars dropped for now (RA-71's text still lists them). Spec and plan `2026-12-31-profile-picture`. Built from `feature/photo-native` (merge that first, with a merge commit).
 - **Setup:** the migration `2026-12-31-profile-photo.sql` is in Supabase and the seven SQL tests passed there (run by Claude, 2026-12-31). Left: build 1.7.0 on the phones, then `eas update`.
@@ -23,7 +25,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - **Release (RA-33):** report and block; the privacy policy mentions photos.
 - **Next:** run photo (RA-70) on `feature/run-photo`; it needs no new build.
 
-### 2027-01-01: run photo (RA-70), `feature/run-photo`
+### 2027-01-01: run photo (RA-70), `feature/run-photo` (merged)
 
 - One photo per run and a new top of the run screen (photo, else map, with the numbers on it; map card at the end). The coach sees run photos without a new approval (Bar has the trainees' permission); friends only with the new share "Photos". Spec and plan `2027-01-01-run-photo`. Built on `feature/avatars` (merge order: `photo-native`, `avatars`, this).
 - **Setup:** the migration `2027-01-01-run-photo.sql` is in Supabase and the seven SQL tests passed there (run by Claude, 2027-01-01). Left: build 1.7.0 on the phones, then `eas update`.
@@ -32,7 +34,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - RA-70's Jira text still says a run without a photo looks as before; new text needs Bar's OK.
 - **Release (RA-33):** report and block; the privacy policy mentions photos.
 
-### 2027-01-01: race cards and adding a race, `feature/race-cards`
+### 2027-01-01: race cards, race page and race list, `feature/race-cards` (merged)
 
 - Bar's references: two posts by @heyyashd (card swipe; sheet that adds a stop to a list). Home: one photo card per race, swiped, with dots. Calendar: short add sheet, the new race springs in, rows with the day in a circle. Built on `feature/run-photo` (merge order: `photo-native`, `avatars`, `run-photo`, this). JS only, no migration.
 - Published to build 1.7.0 by `eas update`; looks right on Bar's phone (2027-01-01). The detailed list below is not ticked off one by one. tsc, all 43 self-checks and the iOS bundle pass.
@@ -41,7 +43,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - The races are in Supabase (written by Claude, 2027-01-01; table and `races.json` compared by checksum). Details and design published by `eas update` to 1.7.0. tsc, all 44 self-checks pass.
 - "Date not confirmed yet" = the organiser doesn't state the 2027 date. Not in the calendar because no 2027 date is published: Arad-Masada, Bible Marathon and eight abroad. Without distances: Karmiel, Rosh HaAyin, Eitan Run, Givatayim, Behobia, Dam tot Damloop and others.
 - Photos for the 29 places that had none: chosen by Bar on a page with free Wikimedia Commons photos, 900 × 563 in `assets/race-cities`, credits in `photos.json` and `races.json`. They are only in the app, not in the bucket: a phone without the update shows the code tile.
-- Home race cards now move like the iPhone's widget stack, sideways (Bar's recording): `stacked()`; the lean and the light are gone. Calendar: menu "Go to month" in the bar.
+- Home race cards now move like the iPhone's widget stack, sideways (Bar's recording): `stacked()`; the lean and the light are gone. Calendar: menu "Go to month" in the bar; the number on top counts to my next race from the month shown, this month's distance is the small line below.
 - Prices and registration get old: read them again before the release, and from time to time.
 
 ### To test on the phone, all together (Bar, 2026-12-31)
