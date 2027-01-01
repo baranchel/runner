@@ -9,14 +9,14 @@ import Animated, { FadeIn } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Part, useNow } from '../../src/components/Countdown'
 import { PersonRow } from '../../src/components/Person'
-import { Credit, itemOf, Link, note, placeOf, Primary, Result, Shade } from '../../src/components/RaceCard'
+import { Credit, DistancePick, itemOf, Link, note, placeOf, Result, Shade, StatusPair } from '../../src/components/RaceCard'
 import { Answer } from '../../src/components/RaceInvite'
 import { RacePicture } from '../../src/components/RacePicture'
 import { DistanceRow, InfoTab, RaceTabs, Rise, SignUpTab, type Tab } from '../../src/components/RaceTabs'
 import { names } from '../../src/friends/friends'
 import { dayOver, left, moment } from '../../src/races/countdown'
 import { detailsOf } from '../../src/races/details'
-import { distName, runnersOf, runnerText, skyOf, type Dist, type Sky } from '../../src/races/races'
+import { distName, runnersOf, runnerText, skyOf, type Dist, type Sky, type Status } from '../../src/races/races'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useInvited, useMine, useRaceStore, useRunners } from '../../src/store/useRaceStore'
 import { fmtDateFull, fmtMMSS } from '../../src/utils/format'
@@ -43,6 +43,7 @@ function Page({ item, first }: { item: ReturnType<typeof itemOf>; first: number 
   const now = useNow(true)
   const distances: Dist[] = race?.distances ?? (row?.distance_km ? [{ km: row.distance_km, start: row.start_time }] : [])
   const [km, setKm] = useState(first ?? row?.distance_km ?? distances[0]?.km ?? null)   // the distance looked at
+  const [looked, setLooked] = useState(first != null)   // they chose this distance themselves; else it is only the first of the list
   const [mineKm, setMineKm] = useState(row?.distance_km)
   if (mineKm !== row?.distance_km) { setMineKm(row?.distance_km); if (row?.distance_km) setKm(row.distance_km) }   // chosen in "I'm in" or the sheet
   const at = distances.find(d => d.km === km) ?? null
@@ -55,10 +56,20 @@ function Page({ item, first }: { item: ReturnType<typeof itemOf>; first: number 
   const [light, setLight] = useState<{ now: Sky; before: Sky | null; n: number }>({ now: sky, before: null, n: 0 })   // n: the same light can come back
   if (light.now !== sky) setLight({ now: sky, before: light.now, n: light.n + 1 })
 
-  const signUp = () => { if (race) choose(race.id, 'signed', km); else if (row) update(row.id, { status: 'signed' }); tapFeel() }
-  const askRemove = () => row && Alert.alert(`Remove ${item.name}?`, race ? 'You can add it again at any time.' : 'You added this race yourself. This deletes it.', [
+  const askRemove = () => row && Alert.alert(`Remove ${item.name}?`, [
+    race ? 'You can add it again at any time.' : 'You added this race yourself. This deletes it.',
+    row.target_sec != null && 'Its target time is deleted.', runners.length > 0 && 'Friends you added are taken off it.',
+  ].filter(Boolean).join(' '), [
     { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { remove(row.id); if (!race) router.back() } }])
-  const asked = useInvited().find(i => race && i.race?.id === race.id), people = useRunners(), runners = mine ? runnersOf(mine, people) : []
+  const asked = useInvited().find(i => race && i.race?.id === race.id), people = useRunners(), loaded = useRaceStore(x => x.home != null), runners = mine ? runnersOf(mine, people) : []
+  // The chosen one again = off. It only asks when something would be lost.
+  const tapStatus = (to: Status) => {
+    const mineOr = row?.distance_km ?? (looked || distances.length === 1 ? km : null)
+    if (row?.status === to) { if (!race || row.target_sec != null || runners.length || !loaded) return askRemove(); remove(row.id) }
+    else if (row) update(row.id, { status: to, distance_km: to === 'signed' ? mineOr : row.distance_km })
+    else if (race) choose(race.id, to, to === 'signed' ? mineOr : null)
+    tapFeel()
+  }
   const canAdd = !!row && !over && !race?.cancelled
   const site = race?.website ?? row?.website ?? null, facts = detailsOf(race?.id), today = isoDate(new Date())
   const [tab, setTab] = useState<Tab>('distances')
@@ -93,34 +104,35 @@ function Page({ item, first }: { item: ReturnType<typeof itemOf>; first: number 
 
         <View style={[s.card, { paddingBottom: insets.bottom + 24 }]}>
           <View style={s.below} />
+          {asked ? (
+            <View style={s.asked}>
+              <Text style={font.bodyStrong}>{names(asked.people)} added you to this race</Text>
+              <Answer item={asked} />
+            </View>
+          ) : !over && !race?.cancelled && <StatusPair status={row?.status} onTap={tapStatus} />}
+          {signed && race && distances.length > 1 && !over && !race.cancelled && (
+            <Animated.View style={s.which} entering={FadeIn.duration(250)}>
+              <Text style={font.support}>{row!.distance_km == null ? 'Which distance?' : 'Your distance'}</Text>
+              <DistancePick list={distances} value={row!.distance_km} onPick={x => { update(row!.id, { distance_km: x }); setKm(x); tapFeel() }} />
+            </Animated.View>
+          )}
           <RaceTabs value={tab} onChange={setTab} />
 
           <View key={tab} style={s.tab}>
             {tab === 'distances' && (
               <>
-                {asked && (
-                  <View style={s.asked}>
-                    <Text style={font.bodyStrong}>{names(asked.people)} added you to this race</Text>
-                    <Answer item={asked} />
-                  </View>
-                )}
                 {distances.map((d, n) => (
                   <Rise key={d.km} n={n}>
-                    <DistanceRow name={distName(d.km, unit)} start={d.start} date={d.date} limit={facts?.limits?.[d.km]} mine={row?.distance_km === d.km} on={d.km === km && distances.length > 1} onPress={() => setKm(d.km)} />
+                    <DistanceRow name={distName(d.km, unit)} start={d.start} date={d.date} limit={facts?.limits?.[d.km]} mine={row?.distance_km === d.km} on={d.km === km && distances.length > 1} onPress={() => { setKm(d.km); setLooked(true) }} />
                   </Rise>
                 ))}
                 {!distances.length && <Text style={font.support}>The distances are not known yet.</Text>}
                 {!start && !over && !race?.cancelled && <Text style={s.small}>Counting to midnight on race day.</Text>}
 
-                {mine && <Text style={s.state}>{signed ? `✓ Signed up${row!.distance_km ? ` · ${distName(row!.distance_km, unit)}` : ''}` : '✓ Interested'}</Text>}
+                {mine && (over || race?.cancelled) && <Text style={s.state}>{signed ? `✓ Signed up${row!.distance_km ? ` · ${distName(row!.distance_km, unit)}` : ''}` : '✓ Interested'}</Text>}
                 {row?.target_sec != null && <Text style={font.support}>Target time {fmtMMSS(row.target_sec)}</Text>}
-                {over ? mine && <Result item={item} mine={mine} /> : !race?.cancelled && !asked && (
-                  <View style={s.actions}>
-                    {!signed ? <Primary label="I'm signed up" onPress={signUp} /> : race && km !== row!.distance_km && <Primary label={`Change to ${distName(km!, unit)}`} onPress={signUp} />}
-                    {!row && race && <Link label="Interested" onPress={() => { choose(race.id, 'interested', null); tapFeel() }} />}
-                  </View>
-                )}
-                {row && <View style={s.links}><Link label="Remove" onPress={askRemove} /></View>}
+                {over && mine && <Result item={item} mine={mine} />}
+                {row && (over || race?.cancelled) && <View style={s.links}><Link label="Remove" onPress={askRemove} /></View>}
               </>
             )}
             {tab === 'info' && <InfoTab place={placeOf(item)} surface={race?.surface ? (race.surface === 'trail' ? 'Trail' : 'Road') : null} site={site} d={facts} />}
@@ -128,7 +140,7 @@ function Page({ item, first }: { item: ReturnType<typeof itemOf>; first: number 
             {tab === 'friends' && (
               <>
                 {runners.map((r, n) => <Rise key={r.person.id} n={n}><PersonRow name={r.person.name} photo={r.person.photo} sub={runnerText(r, unit)} style={[s.friend, r.state !== 'in' && s.away]} /></Rise>)}
-                {runners.length === 0 && <Text style={font.support}>{canAdd ? 'Nobody runs this race with you yet.' : row ? 'No friends were in this race.' : 'Choose "I\'m signed up" or "Interested" first, then you can add friends.'}</Text>}
+                {runners.length === 0 && <Text style={font.support}>{canAdd ? 'Nobody runs this race with you yet.' : row ? 'No friends were in this race.' : 'Choose "Interested" or "Signed up" first, then you can add friends.'}</Text>}
                 {canAdd && <View style={s.links}><Link label="Add friends" onPress={() => router.push({ pathname: '/calendar/friends', params: { id: row.id } })} /></View>}
               </>
             )}
@@ -160,13 +172,13 @@ const s = StyleSheet.create({
   photo:   { position: 'absolute', left: 0, right: 0, top: 0, height: PHOTO },
   fadeOut: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 190 },
   top:     { minHeight: PHOTO - 110, flexDirection: 'row', gap: 12, paddingHorizontal: 20, alignItems: 'flex-start' },
-  clock:   { flexDirection: 'row', justifyContent: 'center', gap: 28, minHeight: 68 },
+  clock:   { flexDirection: 'row', justifyContent: 'center', gap: 24, minHeight: 68 },
   card:    { flexGrow: 1, backgroundColor: palette.page, borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: 14, padding: 16, gap: 10 },   // always down to the bottom edge
   below:   { position: 'absolute', left: 0, right: 0, top: '100%', height: 600, backgroundColor: palette.page },   // pulled past the end: still the card
   tab:     { gap: 10 },
   small:   { ...font.caption, marginLeft: 4 },
   state:   { ...font.bodyStrong, color: palette.runningStrong, marginTop: 4 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  which:   { ...shape.card, gap: 10 },
   asked:   { ...shape.card, gap: 10 },
   friend:  { ...shape.card, paddingVertical: 11 },
   away:    { opacity: 0.6 },

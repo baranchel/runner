@@ -1,14 +1,16 @@
 // The bell: everything that waits for the user. Coach and friend requests, what a former coach may see, who sees maps, targets from a coach, new kudos.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router'
 import { approveCoach } from '../../src/api/coach'
 import { approveRequest } from '../../src/api/friends'
-import { COACH_SEES, PersonRow, Small } from '../../src/components/Person'
+import { Answers, Big, Together, Undo } from '../../src/components/Answers'
+import { openProfile } from '../../src/components/FriendsList'
+import { COACH_SEES, PersonRow } from '../../src/components/Person'
 import { Chevron, Group } from '../../src/components/ui'
 import { declineCoach, dropFriendRequest, reloadPeople } from '../../src/friends/endLinks'
 import { approve as answer } from '../../src/friends/approve'
-import { kudosByRun, names, toChoose, willSee, type Link, type NewKudos, type Person } from '../../src/friends/friends'
+import { kudosByRun, names, sharesText, toChoose, willSee, type Link, type NewKudos, type Person } from '../../src/friends/friends'
 import { syncNow } from '../../src/db/sync'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
@@ -18,6 +20,7 @@ import { useTargets, useTargetStore } from '../../src/store/useTargetStore'
 import { setByText, titleOf } from '../../src/targets/words'
 import { fmtDate, fmtDistance } from '../../src/utils/format'
 import { font, palette, shape } from '../../src/utils/tokens'
+import { useUndo } from '../../src/utils/useUndo'
 
 const at = (p: Person) => (p.username ? `@${p.username}` : null)
 const first = (p: Person) => p.name.split(' ')[0]
@@ -64,10 +67,24 @@ export default function Waiting() {
   // my coach sees everything anyway, so there is nothing to choose (null)
   const approveFriend = (l: Link) => (l.coachesMe ? approve(l.person, () => approveRequest(l.person.id, null)) : open(l.person, 'approve'))
 
-  const requests = home?.received ?? [], choices = toChoose(home?.friends ?? []), byRun = kudosByRun(kudos)
+  const received = home?.received ?? []
+  const keys = [...coachRequests.map(p => `coach-${p.id}`), ...received.map(l => l.person.id)]
+  const { stages, later, undo } = useUndo(keys)
+  const requests = received.filter(l => stages[l.person.id] !== 'sent'), coachAsks = coachRequests.filter(p => stages[`coach-${p.id}`] !== 'sent')
+  // Accepted while this page is open, here or on the page that asks what they may see: shown until it closes.
+  const asked = useRef(new Set<string>())
+  useEffect(() => { keys.forEach(k => asked.current.add(k)) }, [keys.join()])
+  const back = useIsFocused()   // they come together in front of the user, not behind the other page
+  const met = useRef(new Set<string>())   // shown once: they stay, also while another page opens over this one
+  const show = (k: string) => asked.current.has(k) && (back || met.current.has(k))
+  const newFriends = (home?.friends ?? []).filter(l => show(l.person.id)), newCoaches = coaches.filter(p => show(`coach-${p.id}`))
+  useEffect(() => { if (back) { newFriends.forEach(l => met.current.add(l.person.id)); newCoaches.forEach(p => met.current.add(`coach-${p.id}`)) } })
+  const openPerson = (p: Person) => router.push({ pathname: '/person/[id]', params: { id: p.id, name: p.name, photo: p.photo ?? '', username: p.username ?? '' } })
+
+  const choices = toChoose(home?.friends ?? []), byRun = kudosByRun(kudos)
   const newTargets = fresh.flatMap(n => { const t = targets.find(x => x.target.id === n.id); return t?.target.set_by ? [{ ...n, t }] : [] })
   const askMaps = !!home?.askMaps
-  const empty = home && !askMaps && !coachRequests.length && !requests.length && !choices.length && !newTargets.length && !byRun.length
+  const empty = home && !askMaps && !coachAsks.length && !requests.length && !newFriends.length && !newCoaches.length && !choices.length && !newTargets.length && !byRun.length
 
   return (
     <ScrollView style={shape.screen} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic"
@@ -75,26 +92,36 @@ export default function Waiting() {
       {failed && <Text style={font.caption}>Couldn't load what's new. Check your connection and pull down to try again.</Text>}
       {empty && !failed && <Text style={s.empty}>Nothing is waiting for you.</Text>}
 
-      {(coachRequests.length > 0 || requests.length > 0) && (
+      {newCoaches.map(p => <Together key={`coach-${p.id}`} name={p.name} photo={p.photo} title={`${first(p)} coaches you now`} sub={`${first(p)} sees all your runs`} onPress={() => openPerson(p)} />)}
+      {newFriends.map(({ person: p, shares, coachesMe }) => (
+        <Together key={p.id} name={p.name} photo={p.photo} title={`You and ${first(p)} are friends`} onPress={() => openPerson(p)}
+          sub={coachesMe ? `${first(p)} sees all your runs, because ${first(p)} coaches you` : shares ? `${first(p)} sees: ${sharesText(shares)}` : `${first(p)} sees none of your runs yet`} />
+      ))}
+
+      {(coachAsks.length > 0 || requests.length > 0) && (
         <Group title="Requests">
-          {coachRequests.map(p => (
+          {coachAsks.map(p => (
             <View key={`coach-${p.id}`} style={s.item}>
-              <PersonRow name={p.name} photo={p.photo} sub={at(p)} />
+              <PersonRow name={p.name} photo={p.photo} sub={at(p)} onPress={openProfile(p)} />
               <Text style={font.caption}>{first(p)} wants to coach you. {COACH_SEES}</Text>
-              <View style={s.actions}>
-                <Small label="Approve" onPress={() => approve(p, () => approveCoach(p.id))} main />
-                <Small label="Decline" onPress={() => declineCoach(p.id)} />
-              </View>
+              {stages[`coach-${p.id}`] ? <Undo text="Request declined" onUndo={() => undo(`coach-${p.id}`)} /> : (
+                <Answers>
+                  <Big look="quiet" label="Decline" disabled={busy} onPress={() => later(`coach-${p.id}`, () => declineCoach(p.id))} />
+                  <Big look="main" label="Accept" disabled={busy} onPress={() => approve(p, () => approveCoach(p.id))} />
+                </Answers>
+              )}
             </View>
           ))}
           {requests.map(l => (
             <View key={l.person.id} style={s.item}>
-              <PersonRow name={l.person.name} photo={l.person.photo} sub={['Friend request', at(l.person)].filter(Boolean).join(' · ')} />
+              <PersonRow name={l.person.name} photo={l.person.photo} sub={['Friend request', at(l.person)].filter(Boolean).join(' · ')} onPress={stages[l.person.id] ? undefined : openProfile(l.person)} />
               <Text style={font.caption}>{willSee(l)}</Text>
-              <View style={s.actions}>
-                <Small label="Approve" onPress={() => approveFriend(l)} main />
-                <Small label="Decline" onPress={() => dropFriendRequest(l.person.id)} />
-              </View>
+              {stages[l.person.id] ? <Undo text="Request declined" onUndo={() => undo(l.person.id)} /> : (
+                <Answers>
+                  <Big look="quiet" label="Decline" disabled={busy} onPress={() => later(l.person.id, () => dropFriendRequest(l.person.id))} />
+                  <Big look="main" label="Accept" disabled={busy} onPress={() => approveFriend(l)} />
+                </Answers>
+              )}
             </View>
           ))}
         </Group>
@@ -154,7 +181,6 @@ export default function Waiting() {
 const s = StyleSheet.create({
   content: { ...shape.content, paddingTop: 12, gap: 20 },
   item:    { padding: 16, gap: 12 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   row:     { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   empty:   { ...font.support, textAlign: 'center', marginTop: 40 },
 })

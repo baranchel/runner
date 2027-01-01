@@ -1,11 +1,13 @@
 // RA-67: add a race by hand, or change one of mine: a short sheet over the calendar that grows with "More details". For a race from the list only status, distance and target time are the user's.
-import { useState, type ReactNode } from 'react'
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { useRef, useState, type ReactNode } from 'react'
+import { AccessibilityInfo, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import DateTimePicker from '@react-native-community/datetimepicker'
 import { Icon } from '../../src/components/Icon'
+import { DistancePick } from '../../src/components/RaceCard'
+import { FieldError, wrongField } from '../../src/components/ui'
 import { Segmented } from '../../src/components/Segmented'
-import { distName, parseSite, parseTarget, type Status } from '../../src/races/races'
+import { parseSite, parseTarget, type Status } from '../../src/races/races'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useMine, useRaceStore } from '../../src/store/useRaceStore'
 import { fmtMMSS } from '../../src/utils/format'
@@ -36,17 +38,30 @@ export default function EditRace() {
   const [site, setSite] = useState(old?.website ?? '')
   const [more, setMore] = useState(!!(old?.start_time || old?.target_sec || old?.city || old?.website))   // by hand: what is rarely needed
 
+  const [wrong, setWrong] = useState<{ at: 'name' | 'distance' | 'target' | 'site'; text: string } | null>(null)
+  const error = (at: NonNullable<typeof wrong>['at']) => wrong?.at === at && <FieldError text={wrong.text} />
+  const bad = (at: NonNullable<typeof wrong>['at']) => wrong?.at === at && wrongField
+  const scroll = useRef<ScrollViewInstance>(null), targetY = useRef(0)
+  const fail = (at: NonNullable<typeof wrong>['at'], text: string) => {
+    setWrong({ at, text })
+    AccessibilityInfo.announceForAccessibility(text)
+    if (at === 'site') setTimeout(() => scroll.current?.scrollToEnd(), 50)   // after the error has made the page longer
+    else scroll.current?.scrollTo({ y: at === 'target' ? targetY.current : 0 })
+  }
+  /** A change in a field takes its error away. */
+  const typing = <T,>(at: NonNullable<typeof wrong>['at'], set: (v: T) => void) => (v: T) => { set(v); if (wrong?.at === at) setWrong(null) }
+
   const save = () => {
     const distance_km = race ? km : typed.trim() === '' ? null : typed === shownKm ? old!.distance_km : parseDist(typed, u)
-    if (!race && typed.trim() && distance_km == null) return Alert.alert(`Type the distance in ${u}, like 10.`)
-    if (race && status === 'signed' && race.distances.length && km == null) return Alert.alert('Which distance do you run?')
+    if (!race && typed.trim() && distance_km == null) return fail('distance', `Type it in ${u}, like 10`)
+    if (race && status === 'signed' && race.distances.length && km == null) return fail('distance', 'Choose the distance you run')
     const time = parseTarget(target, distance_km)
-    if (time === null) return Alert.alert('Type the target time as h:mm:ss, like 3:45:00.')
+    if (time === null) return fail('target', 'Type it as h:mm:ss, like 3:45:00')
     const target_sec = time === '' ? null : time
     if (race) { update(old!.id, { status, distance_km, target_sec }); return router.back() }
-    if (!name.trim()) return Alert.alert('Give the race a name.')
+    if (!name.trim()) return fail('name', 'Give the race a name')
     const website = parseSite(site)
-    if (website === null) return Alert.alert('This website address doesn\'t look right.')
+    if (website === null) return fail('site', 'Type a web address, like race.com')
     const own = { name: name.trim(), date, status, distance_km, target_sec, city: city.trim() || null, start_time: start, website: website || null }
     // another day: the run of the old one is not its result any more
     if (old) update(old.id, { ...own, ...(date !== old.date ? { run_id: null, no_run: false } : {}) })
@@ -57,13 +72,14 @@ export default function EditRace() {
 
   const at = new Date(`${date}T${start ?? '07:00'}:00`)
   const targetField = (
-    <>
+    <View onLayout={e => { targetY.current = e.nativeEvent.layout.y }}>
       <Label>Target time (optional)</Label>
-      <TextInput style={s.input} value={target} onChangeText={setTarget} keyboardType="numbers-and-punctuation" placeholder="3:45:00" placeholderTextColor={palette.inkTertiary} />
-    </>
+      <TextInput style={[s.input, bad('target')]} value={target} onChangeText={typing('target', setTarget)} keyboardType="numbers-and-punctuation" placeholder="3:45:00" placeholderTextColor={palette.inkTertiary} />
+      {error('target')}
+    </View>
   )
   return (
-    <ScrollView style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <ScrollView ref={scroll} style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <Stack.Screen options={{ title: race ? race.name : id ? 'Edit race' : 'Add a race', sheetAllowedDetents: more ? [1] : [0.62, 1] }} />
       <Stack.Toolbar placement="left"><Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button></Stack.Toolbar>
       <Stack.Toolbar placement="right"><Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button></Stack.Toolbar>
@@ -71,7 +87,8 @@ export default function EditRace() {
       {!race && (
         <>
           <Label>Name</Label>
-          <TextInput style={s.input} value={name} onChangeText={setName} maxLength={80} placeholder="Park run" placeholderTextColor={palette.inkTertiary} />
+          <TextInput style={[s.input, bad('name')]} value={name} onChangeText={typing('name', setName)} maxLength={80} placeholder="Park run" placeholderTextColor={palette.inkTertiary} />
+          {error('name')}
           <View style={s.pickers}>
             <Text style={[font.body, { flex: 1 }]}>Date</Text>
             <DateTimePicker mode="date" display="compact" themeVariant="light" accentColor={palette.running} value={at} onChange={(_, d) => { if (d) setDate(isoDate(d)) }} />
@@ -82,26 +99,22 @@ export default function EditRace() {
       {race ? race.distances.length > 0 && (
         <>
           <Label>Distance</Label>
-          <View style={s.pills}>
-            {race.distances.map(d => (
-              <TouchableOpacity key={d.km} style={[s.pill, d.km === km && s.pillOn]} hitSlop={4} onPress={() => setKm(d.km)} accessibilityRole="button" accessibilityState={{ selected: d.km === km }}>
-                <Text style={[s.pillText, d.km === km && { color: palette.onRunning }]}>{distName(d.km, u)}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <DistancePick list={race.distances} value={km} onPick={typing('distance', setKm)} />
+          {error('distance')}
         </>
       ) : (
         <>
           <Label>Distance</Label>
-          <View style={s.inputRow}>
-            <TextInput style={s.field} value={typed} onChangeText={setTyped} keyboardType="decimal-pad" placeholder="10" placeholderTextColor={palette.inkTertiary} />
+          <View style={[s.inputRow, bad('distance')]}>
+            <TextInput style={s.field} value={typed} onChangeText={typing('distance', setTyped)} keyboardType="decimal-pad" placeholder="10" placeholderTextColor={palette.inkTertiary} />
             <Text style={s.unit}>{u}</Text>
           </View>
+          {error('distance')}
         </>
       )}
 
       <Label>Status</Label>
-      <Segmented options={STATUS} value={status} onChange={setStatus} />
+      <Segmented options={STATUS} value={status} onChange={race ? typing('distance', setStatus) : setStatus} />
 
       {race && targetField}
 
@@ -120,7 +133,8 @@ export default function EditRace() {
           <Label>City (optional)</Label>
           <TextInput style={s.input} value={city} onChangeText={setCity} maxLength={80} placeholder="Tel Aviv" placeholderTextColor={palette.inkTertiary} />
           <Label>Website (optional)</Label>
-          <TextInput style={s.input} value={site} onChangeText={setSite} maxLength={300} keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="race.com" placeholderTextColor={palette.inkTertiary} />
+          <TextInput style={[s.input, bad('site')]} value={site} onChangeText={typing('site', setSite)} maxLength={300} keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="race.com" placeholderTextColor={palette.inkTertiary} />
+          {error('site')}
         </>
       ) : (
         <TouchableOpacity style={s.more} onPress={() => setMore(true)} accessibilityRole="button" accessibilityHint="Start time, target time, city and website">
@@ -141,8 +155,4 @@ const s = StyleSheet.create({
   unit:     { ...font.body, color: palette.inkSecondary },
   pickers:  { ...shape.field, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 6, marginTop: 10 },
   more:     { ...shape.field, flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 16 },
-  pills:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill:     { backgroundColor: palette.fill, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
-  pillOn:   { backgroundColor: palette.runningStrong },
-  pillText: { ...font.support, fontWeight: '600', color: palette.ink },
 })

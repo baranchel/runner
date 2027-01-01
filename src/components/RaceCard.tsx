@@ -3,13 +3,14 @@ import { ActionSheetIOS, Alert, Linking, StyleSheet, Text, TouchableOpacity, Vie
 import { useRouter } from 'expo-router'
 import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg'
 import { left, moment } from '../races/countdown'
-import { creditOf, distName, groupOf, guessRun, inWords, skyOf, type Group, type Mine, type Race } from '../races/races'
+import { creditOf, distName, groupOf, guessRun, inWords, skyOf, type Dist, type Group, type Mine, type Race, type Status } from '../races/races'
 import { useUnits } from '../store/useProfileStore'
 import { useRaceStore } from '../store/useRaceStore'
 import { useRunStore } from '../store/useRunStore'
 import { fmtDateFull, fmtDistance, fmtMMSS, MONTHS } from '../utils/format'
 import { tapFeel } from '../utils/haptics'
 import { buttons, font, listDigits, palette, shape, skies } from '../utils/tokens'
+import { Answers, Big } from './Answers'
 import { RacePicture } from './RacePicture'
 
 /** race: from the list; mine: set when it is one of mine (race is null when added by hand). */
@@ -119,7 +120,7 @@ export function Result({ item, mine }: { item: Pick<Item, 'date'>; mine: Mine })
     <>
       <Text style={[font.support, { marginTop: 6 }]}>Is this your race? {guess.name}, {fmtDistance(guess.distanceKm, dist)} in {fmtMMSS(guess.timeSec)}</Text>
       <View style={s.actions}>
-        <Primary label="Yes" onPress={() => { update(id, { run_id: guess.id }); tapFeel() }} />
+        <Primary label="Yes, this one" onPress={() => { update(id, { run_id: guess.id }); tapFeel() }} />
         <Link label="Not this one" onPress={() => update(id, { no_run: true })} />
       </View>
     </>
@@ -131,6 +132,33 @@ export function Result({ item, mine }: { item: Pick<Item, 'date'>; mine: Mine })
       i => { if (day[i]) update(id, { run_id: day[i].id }) })
   }
   return <View style={s.links}><Link label="Choose run" onPress={pick} /></View>
+}
+
+/** Interested | Signed up. The page decides what a tap on the chosen one does: it takes the race off. */
+export function StatusPair({ status, onTap }: { status: Status | undefined; onTap: (s: Status) => void }) {
+  const on = (x: Status) => status === x
+  return (
+    <Answers>
+      <Big look={on('interested') ? 'tint' : 'card'} icon={on('interested') ? 'star.fill' : 'star'} label="Interested" selected={on('interested')}
+        hint={on('interested') ? 'Takes it off my races' : undefined} onPress={() => onTap('interested')} />
+      <Big look={on('signed') ? 'main' : 'card'} icon="checkmark" label="Signed up" selected={on('signed')}
+        hint={on('signed') ? 'Takes it off my races' : undefined} onPress={() => onTap('signed')} />
+    </Answers>
+  )
+}
+
+/** One button per distance of a race. */
+export function DistancePick({ list, value, onPick }: { list: readonly Dist[]; value: number | null; onPick: (km: number) => void }) {
+  const { dist } = useUnits()
+  return (
+    <View style={s.pills}>
+      {list.map(d => (
+        <TouchableOpacity key={d.km} style={[s.pill, d.km === value && s.pillOn]} hitSlop={2} onPress={() => onPick(d.km)} accessibilityRole="button" accessibilityState={{ selected: d.km === value }}>
+          <Text style={[s.pillText, d.km === value && { color: palette.onRunning }]}>{distName(d.km, dist)}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  )
 }
 
 export const Primary = ({ label, onPress }: { label: string; onPress: () => void }) => (
@@ -156,6 +184,10 @@ const s = StyleSheet.create({
   tagText: { ...font.caption, fontWeight: '600', color: palette.runningStrong },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 10 },
   links:   { flexDirection: 'row', flexWrap: 'wrap', gap: 20, marginTop: 6 },
+  pills:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill:    { backgroundColor: palette.fill, borderRadius: 20, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
+  pillOn:  { backgroundColor: palette.runningStrong },
+  pillText:{ ...font.support, fontWeight: '600', color: palette.ink },
   result:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   day:     { height: DAY_H, borderRadius: 24, overflow: 'hidden' },
   dayText: { flex: 1, padding: 16, paddingRight: 110 },
