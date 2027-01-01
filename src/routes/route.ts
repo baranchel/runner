@@ -63,14 +63,16 @@ function distance([px, py]: Pt, [ax, ay]: Pt, [bx, by]: Pt): number {
 const MIN_SIZE = 400 / 40_075_017 * WORLD   // a run on a track still shows some streets around it
 
 /** The piece of map that fits the route into width × height with `pad` points around it, and the line in those points.
+ *  `top` / `bottom` = points of the picture that something covers: the route stays between them.
  *  `at` = where a place lies in the picture; `perPt` = WORLD units in one point. */
-export function frame(pts: readonly Pt[], width: number, height: number, pad: number): { rect: Rect; d: string; ends: [Pt, Pt]; at(p: Pt): Pt; perPt: number } {
+export function frame(pts: readonly Pt[], width: number, height: number, pad: number, top = 0, bottom = 0): { rect: Rect; d: string; ends: [Pt, Pt]; at(p: Pt): Pt; perPt: number } {
   const b = bounds(pts)
-  const perPt = Math.max((b.x1 - b.x0) / (width - 2 * pad), (b.y1 - b.y0) / (height - 2 * pad), MIN_SIZE / Math.min(width, height))
-  const left = (b.x0 + b.x1) / 2 - width / 2 * perPt, top = (b.y0 + b.y1) / 2 - height / 2 * perPt
-  const at = ([x, y]: Pt): Pt => [(x - left) / perPt, (y - top) / perPt]
+  const free = height - top - bottom
+  const perPt = Math.max((b.x1 - b.x0) / (width - 2 * pad), (b.y1 - b.y0) / (free - 2 * pad), MIN_SIZE / Math.min(width, free))
+  const left = (b.x0 + b.x1) / 2 - width / 2 * perPt, y0 = (b.y0 + b.y1) / 2 - (top + free / 2) * perPt
+  const at = ([x, y]: Pt): Pt => [(x - left) / perPt, (y - y0) / perPt]
   return {
-    rect: { x: left / WORLD, y: top / WORLD, w: width * perPt / WORLD, h: height * perPt / WORLD },
+    rect: { x: left / WORLD, y: y0 / WORLD, w: width * perPt / WORLD, h: height * perPt / WORLD },
     d: 'M' + pts.map(p => at(p).map(n => n.toFixed(1)).join(' ')).join('L'),
     ends: [at(pts[0]), at(pts[pts.length - 1])], at, perPt,
   }
