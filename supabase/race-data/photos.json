@@ -1429,5 +1429,266 @@
   "by": "Idobi (talk)",
   "lic": "CC BY-SA 3.0",
   "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "SKD",
+  "city": "Shokeda Forest",
+  "title": "Wiki-Calaniyot-Shokeda-ZE-001.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Wiki-Calaniyot-Shokeda-ZE-001.jpg",
+  "by": "Zachi Evenor",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ {
+  "code": "NTN",
+  "city": "Netanya",
+  "title": "Netanya - Beach (34243087122).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Netanya_-_Beach_(34243087122).jpg",
+  "by": "Ontheway Advice",
+  "lic": "CC0",
+  "licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ {
+  "code": "HDR",
+  "city": "Hadera",
+  "title": "HaderaWald.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:HaderaWald.jpg",
+  "by": "Ramessos",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "DMN",
+  "city": "Dimona",
+  "title": "Dimona Lake5.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dimona_Lake5.jpg",
+  "by": "Yaakov22",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "OMR",
+  "city": "Omer",
+  "title": "Be'er Sheva River Park.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Be%27er_Sheva_River_Park.jpg",
+  "by": "MorenoAmit",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "PTK",
+  "city": "Petah Tikva",
+  "title": "Caltrava bridge in Petah Tikva01.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Caltrava_bridge_in_Petah_Tikva01.jpg",
+  "by": "Юкатан",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "GVT",
+  "city": "Givatayim",
+  "title": "Givatayim City 02.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Givatayim_City_02.jpg",
+  "by": "Ynhockey",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "GAL",
+  "city": "Etzba HaGalil",
+  "title": "The view of the Galilee Panhandle from Naftali Mountains to the Hula Valley, the Golan Heights and the Hermon Range.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:The_view_of_the_Galilee_Panhandle_from_Naftali_Mountains_to_the_Hula_Valley,_the_Golan_Heights_and_the_Hermon_Range.jpg",
+  "by": "בר",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "CRK",
+  "city": "Carmel-Kinneret",
+  "title": "PikiWiki Israel 38228 the arbel .jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_38228_the_arbel_.jpg",
+  "by": "amos gal",
+  "lic": "CC BY 2.5",
+  "licUrl": "https://creativecommons.org/licenses/by/2.5"
+ },
+ {
+  "code": "NVY",
+  "city": "Neve Yam",
+  "title": "Neve-Yam Rescuer's hut at the Beach.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Neve-Yam_Rescuer%27s_hut_at_the_Beach.jpg",
+  "by": "MorenoAmit",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "BRN",
+  "city": "Brenner",
+  "title": "JavneGensorek003.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:JavneGensorek003.jpg",
+  "by": "Ori~",
+  "lic": "Attribution",
+  "licUrl": ""
+ },
+ {
+  "code": "IST",
+  "city": "Istanbul",
+  "title": "New Mosque, Istanbul, from Bosphorus.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:New_Mosque,_Istanbul,_from_Bosphorus.jpg",
+  "by": "Till Niermann",
+  "lic": "CC BY 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ {
+  "code": "BTS",
+  "city": "Bratislava",
+  "title": "Bratislava Castle, 20210727 1006 0260.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bratislava_Castle,_20210727_1006_0260.jpg",
+  "by": "Jakub Hałun",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "AYT",
+  "city": "Antalya",
+  "title": "Antalya kaleiçi 2.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Antalya_kalei%C3%A7i_2.jpg",
+  "by": "REHBER0770",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "INV",
+  "city": "Inverness",
+  "title": "20210818 Urquhart Castle-9529.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:20210818_Urquhart_Castle-9529.jpg",
+  "by": "Balon Greyjoy",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "BTH",
+  "city": "Bath",
+  "title": "The weir and Pulteney Bridge in Bath - geograph.org.uk - 5419189.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:The_weir_and_Pulteney_Bridge_in_Bath_-_geograph.org.uk_-_5419189.jpg",
+  "by": "Richard Humphrey",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+ },
+ {
+  "code": "POZ",
+  "city": "Poznan",
+  "title": "Poznan 10-2013 img15 Old Market.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Poznan_10-2013_img15_Old_Market.jpg",
+  "by": "A.Savin",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+ },
+ {
+  "code": "HAJ",
+  "city": "Hannover",
+  "title": "Hannover, das Neue Rathaus Dm IMG 4527 2018-07-01 14.00.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hannover,_das_Neue_Rathaus_Dm_IMG_4527_2018-07-01_14.00.jpg",
+  "by": "Michielverbeek",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "OLO",
+  "city": "Olomouc",
+  "title": "Olomouc, Horní náměstí (2017).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Olomouc,_Horn%C3%AD_n%C3%A1m%C4%9Bst%C3%AD_(2017).jpg",
+  "by": "Pudelek",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "KVA",
+  "city": "Karlovy Vary",
+  "title": "2007-KarlovyVary-143s.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2007-KarlovyVary-143s.jpg",
+  "by": "Bobak Ha'Eri",
+  "lic": "CC BY 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ {
+  "code": "CBU",
+  "city": "Ceske Budejovice",
+  "title": "King Přemysl Otakar II Square in České Budějovice, 20250504 1703 8953.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:King_P%C5%99emysl_Otakar_II_Square_in_%C4%8Cesk%C3%A9_Bud%C4%9Bjovice,_20250504_1703_8953.jpg",
+  "by": "Jakub Hałun",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "LBC",
+  "city": "Liberec",
+  "title": "Ještěd 1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Je%C5%A1t%C4%9Bd_1.jpg",
+  "by": "Swisschamp98",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "UNL",
+  "city": "Usti nad Labem",
+  "title": "Hrad Střekov, Střekov, okres Ústí nad Labem.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hrad_St%C5%99ekov,_St%C5%99ekov,_okres_%C3%9Ast%C3%AD_nad_Labem.jpg",
+  "by": "Jiří Komárek",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "GAP",
+  "city": "Garmisch-Partenkirchen",
+  "title": "GER Grainau, Eibsee 050.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:GER_Grainau,_Eibsee_050.jpg",
+  "by": "-wuppertaler",
+  "lic": "CC BY 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ {
+  "code": "VDA",
+  "city": "Vielha",
+  "title": "Viella, en el municipio de Viella y Medio Arán (Lérida, España).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Viella,_en_el_municipio_de_Viella_y_Medio_Ar%C3%A1n_(L%C3%A9rida,_Espa%C3%B1a).jpg",
+  "by": "Isidre blanc",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "UMG",
+  "city": "Umag",
+  "title": "Dng Umag 1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dng_Umag_1.jpg",
+  "by": "Miha Peče",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "EGM",
+  "city": "Egmond aan Zee",
+  "title": "Zicht op Egmond aan Zee.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Zicht_op_Egmond_aan_Zee.jpg",
+  "by": "Jokefoto",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "GRN",
+  "city": "Granollers",
+  "title": "012 Porxada de Granollers.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:012_Porxada_de_Granollers.jpg",
+  "by": "Enric",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+ },
+ {
+  "code": "TVC",
+  "city": "Los Llanos de Aridane",
+  "title": "View on the Caldera de Taburiente 02.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:View_on_the_Caldera_de_Taburiente_02.jpg",
+  "by": "H. Zell",
+  "lic": "CC BY-SA 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/3.0"
  }
 ]
