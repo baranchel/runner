@@ -32,7 +32,7 @@ const INDOOR_BACKFILL = 'indoor_backfill_1'  // RA-77: saved indoor runs were ma
 const INDOOR_TRIES_KEY = 'indoor_backfill_tries', INDOOR_TRIES = 3
 const LATE = 'late_runs'          // RA-59: runs to read again, Late[]
 const DAY = 86_400_000
-const PROGRESS_EVERY = 20
+const PROGRESS_EVERY = 5
 const MIN_KM = 0.1, MIN_SEC = 60  // accidental starts
 
 type Progress = (done: number, total: number) => void
@@ -118,6 +118,7 @@ async function run(f: Flight): Promise<number> {
   const past = useRunStore.getState().runs.map(r => ({ startedAt: r.startedAt, segments: r.segments }))
   const again = lateRuns(), late: Late[] = [], ask: string[] = []
   const progress = (done: number) => listeners.forEach(cb => cb(done, todo.length))
+  progress(0)   // the number is known now: the runner's lap can start (RA-74)
 
   for (let i = 0; i < todo.length; i++) {
     const w = byUuid.get(todo[i].uuid)!
