@@ -1,16 +1,15 @@
 // RA-67: Home counts down to my races, first to last: one card each, to swipe through. The one thing in the app that moves all the time (FRONTEND_SPEC → Motion).
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
-import Animated, { Easing, interpolateColor, Keyframe, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
-import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg'
+import Animated, { Easing, interpolateColor, Keyframe, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { left, moment } from '../races/countdown'
 import { coming, distName, guessRun, type Mine } from '../races/races'
 import { useUnits } from '../store/useProfileStore'
 import { useMine } from '../store/useRaceStore'
 import { useRunStore } from '../store/useRunStore'
 import { fmtDateFull } from '../utils/format'
-import { lean, textScale } from '../utils/motion'
+import { stacked, textScale } from '../utils/motion'
 import { font, palette, shape } from '../utils/tokens'
 import { RacePicture } from './RacePicture'
 import { Result, Shade } from './RaceCard'
@@ -77,28 +76,29 @@ export function RaceCountdown() {
   )
 }
 
-/** One page per race, as wide as the screen, so iOS (and VoiceOver) turns exactly one at a time. */
+/** One page per race in a frame that stands still, like the iPhone's widget stack; iOS (and VoiceOver) turns exactly one at a time. */
 function Clock({ all }: { all: Mine[] }) {
   const now = useNow(true), still = useReducedMotion()
-  const { width, fontScale } = useWindowDimensions()
+  const { width: screen, fontScale } = useWindowDimensions()
+  const width = screen - 32, height = CARD_H * textScale(fontScale)
   const list = coming(all, now)
   const [near, setNear] = useState(0)
   const x = useSharedValue(0)
   const onScroll = useAnimatedScrollHandler(e => { x.value = e.contentOffset.x })
   useAnimatedReaction(() => Math.round(x.value / width), (i, was) => { if (was != null && i !== was) runOnJS(setNear)(i) }, [width])
+  // the frame shows only between two cards
+  const ground = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(x.value / width - Math.round(x.value / width)) * 12) }), [width])
   if (!list.length) return null   // the last one ended while the screen was open
 
-  const at = Math.max(0, Math.min(near, list.length - 1)), height = CARD_H * textScale(fontScale)
+  const at = Math.max(0, Math.min(near, list.length - 1))
   return (
     <View>
-      <Animated.ScrollView style={s.deck} horizontal pagingEnabled scrollEnabled={list.length > 1} onScroll={onScroll} scrollEventThrottle={16} showsHorizontalScrollIndicator={false}>
-        {list.map((m, i) => (
-          <Page key={m.row.id} i={i} x={x} width={width} still={still}>
-            <RaceFace m={m} now={now} width={width - 32} height={height} />
-            {!still && <Shine on={i === at} width={width - 32} height={height} />}
-          </Page>
-        ))}
-      </Animated.ScrollView>
+      <View style={[s.frame, { width, height }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, s.ground, ground]} />
+        <Animated.ScrollView horizontal pagingEnabled scrollEnabled={list.length > 1} onScroll={onScroll} scrollEventThrottle={16} showsHorizontalScrollIndicator={false}>
+          {list.map((m, i) => <Page key={m.row.id} i={i} x={x} width={width} still={still}><RaceFace m={m} now={now} width={width} height={height} /></Page>)}
+        </Animated.ScrollView>
+      </View>
       {list.length > 1 && (
         <View style={s.dots} accessible accessibilityLabel={`Race ${at + 1} of ${list.length}`}>
           {list.map((m, i) => <Dot key={m.row.id} i={i} x={x} width={width} />)}
@@ -111,10 +111,10 @@ function Clock({ all }: { all: Mine[] }) {
 function Page({ i, x, width, still, children }: { i: number; x: SharedValue<number>; width: number; still: boolean; children: ReactNode }) {
   const moved = useAnimatedStyle(() => {
     if (still) return {}
-    const l = lean(i - x.value / width)
-    return { transform: [{ translateX: l.near }, { rotate: `${l.turn}deg` }, { scale: l.scale }] }
+    const p = stacked(i - x.value / width, width)
+    return { transform: [{ translateX: p.shift }, { scale: p.scale }] }
   }, [i, width, still])
-  return <Animated.View style={[{ width, paddingHorizontal: 16 }, moved]}>{children}</Animated.View>
+  return <Animated.View style={[{ width }, moved]}>{children}</Animated.View>
 }
 
 function Dot({ i, x, width }: { i: number; x: SharedValue<number>; width: number }) {
@@ -152,31 +152,11 @@ function RaceFace({ m, now, width, height }: { m: Mine; now: number; width: numb
   )
 }
 
-/** A light that crosses the card once each time it comes to the middle; not on the one Home opens with. */
-const Shine = memo(function Shine({ on, width, height }: { on: boolean; width: number; height: number }) {
-  const u = useSharedValue(1), was = useRef(on)
-  useEffect(() => {
-    if (on && !was.current) { u.value = 0; u.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.quad) }) }
-    was.current = on
-  }, [on])
-  const move = useAnimatedStyle(() => ({ transform: [{ translateX: -SHINE * 2 + u.value * (width + SHINE * 4) }, { rotate: '16deg' }] }), [width])
-  return (
-    <View style={[s.glass, { width, height }]} pointerEvents="none" accessibilityElementsHidden>
-      <Animated.View style={[{ width: SHINE, height: height * 1.5, top: -height / 4 }, move]}>
-        <Svg width="100%" height="100%">
-          <Defs><LinearGradient id="shine" x1="0" y1="0" x2="1" y2="0">{[0, 0.28, 0].map((o, i) => <Stop key={i} offset={i / 2} stopColor={palette.onRunning} stopOpacity={o} />)}</LinearGradient></Defs>
-          <Rect width="100%" height="100%" fill="url(#shine)" />
-        </Svg>
-      </Animated.View>
-    </View>
-  )
-})
-
-const CARD_H = 236, SHINE = 110
+const CARD_H = 236
 const s = StyleSheet.create({
-  deck:   { marginHorizontal: -16, overflow: 'visible' },   // the pages reach the edges of the screen
+  frame:  { borderRadius: 20, overflow: 'hidden' },
+  ground: { backgroundColor: palette.fill },
   card:   { borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end' },
-  glass:  { position: 'absolute', left: 16, top: 0, borderRadius: 20, overflow: 'hidden' },
   face:   { padding: 16, gap: 2 },
   plain:  { backgroundColor: palette.runningStrong },   // a race without a photo
   white:  { color: palette.onRunning },
