@@ -16,6 +16,13 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 **Next: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. Something to fix → new branch from `main`, e.g. `feature/notification-fixes`. All four branches of build 1.7.0 are merged, in this order: `photo-native`, `avatars`, `run-photo`, `race-cards`. Their migrations and the race data are already in Supabase; the last `eas update` holds everything.
 
+### 2027-01-01: loading and small animations (RA-87 + RA-74 + RA-78), `feature/ui-ux`
+
+- Skeletons with a light sweep instead of spinners, the runner (lap = known progress, from behind = unknown), and kudos, route drawing and the swinging medal. Bar chose from moving mockups. Spec and plan `2027-01-01-ui-ux`. JS only, no migration, no new build.
+- After login the app waits up to 15 s (before: 5 s) for the first sync, so a slow connection no longer asks for details that were filled in already.
+- tsc, all 45 self-checks and the iOS bundle pass; the runner was drawn on the PC from the real code. Published by `eas update`; "looks good" on Bar's phone (2027-01-01). Not ticked off one by one: the list is in the spec, §5 (the medal, the runner during a real import).
+- **Home bar** (Bar, same day): bell on the left, profile photo on the right; they open the same pages as in People and More. "Looks good" on the phone (2027-01-01).
+
 ### 2027-01-01: coach searches a trainee's runs (RA-88), `feature/coach-search` (merged)
 
 - A magnifier on the trainee page opens "Dana's runs": search, filters, Sort by and All time as in the Runs tab, on the trainee's types, sub-types and zones. Bar chose a page of its own; the trainee page keeps its list. Spec and plan `2027-01-01-coach-search`. JS only, no migration, no new build.
