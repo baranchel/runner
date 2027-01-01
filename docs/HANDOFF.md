@@ -37,6 +37,12 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar's references: two posts by @heyyashd (card swipe; sheet that adds a stop to a list). Home: one photo card per race, swiped, with dots. Calendar: short add sheet, the new race springs in, rows with the day in a circle. Built on `feature/run-photo` (merge order: `photo-native`, `avatars`, `run-photo`, this). JS only, no migration.
 - Published to build 1.7.0 by `eas update`; looks right on Bar's phone (2027-01-01). The detailed list below is not ticked off one by one. tsc, all 43 self-checks and the iOS bundle pass.
 
+**Second part (same day, Bar liked the design on his phone):** distance filter in the calendar; race page with tabs Distances / Info / Sign-up / Friends; registration, prices, kit, limits for 183 races in `details.json` (in the app); the race list checked against the organisers' pages and grown from 183 to 224.
+- The races are in Supabase (written by Claude, 2027-01-01; table and `races.json` compared by checksum). Details and design published by `eas update` to 1.7.0. tsc, all 44 self-checks pass.
+- "Date not confirmed yet" = the organiser doesn't state the 2027 date. Not in the calendar because no 2027 date is published: Arad-Masada, Bible Marathon and eight abroad. Without distances: Karmiel, Rosh HaAyin, Eitan Run, Givatayim, Behobia, Dam tot Damloop and others.
+- New races in cities without a photo show the code tile (Kalaniyot too); photos come from Bar, with credit.
+- Prices and registration get old: read them again before the release, and from time to time.
+
 ### To test on the phone, all together (Bar, 2026-12-31)
 
 Run reminder and notification buttons (RA-59):
@@ -70,6 +76,8 @@ Race cards (`feature/race-cards`):
 - [ ] + in the calendar: Cancel and Save show in the short sheet, the keyboard covers nothing, More details makes it taller.
 - [ ] Save a race in this month and in another month: tile and row come in. Also on a day that already has a run.
 - [ ] Change a race of the list and one added by hand from the race page.
+- [ ] Distance filter: month grid and list, "Next one", a race opens on that distance.
+- [ ] Race page: marker slides, a race with and without details, a race by hand, Register opens the site, Friends with and without my race.
 
 ### START HERE: where the last session stopped (2026-12-27)
 
