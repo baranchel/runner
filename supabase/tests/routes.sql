@@ -92,6 +92,25 @@ begin
   perform pg_temp.as_user(cat);
   assert public.trainee_track(ann, r1) is null and public.trainee_routes(ann, array[r1]) = '{}', 'former coach: nothing';
 
+  -- RA-66: merged or undone = another route, so the old one goes and is asked for again; a part is never asked for
+  reset role;
+  insert into public.routes (user_id, run_id, line, full_sent) values (ann, r1, line, true), (ann, r2, null, true) on conflict (user_id, run_id) do update set line = excluded.line, full_sent = true;
+  update public.runs set name = 'Same route' where id = r1;
+  assert exists (select 1 from public.routes x where x.run_id = r1), 'another change keeps the route';
+  update public.runs set merge = jsonb_build_object('parts', jsonb_build_array(jsonb_build_object('id', r1), jsonb_build_object('id', r2)), 'before', '{}'::jsonb) where id = r1;
+  assert (select x.merged_into = r1 from public.runs x where x.id = r2), 'the part is hidden by the same update';
+  assert not exists (select 1 from public.routes x where x.run_id in (r1, r2)), 'both routes are gone';
+  set local role authenticated;
+  perform pg_temp.as_user(ann);
+  j := public.routes_missing();
+  assert j ->> 'need' <> 'none' and j -> 'runs' ? r1::text and not j -> 'runs' ? r2::text, 'only the merged run is asked for';
+  reset role;
+  update public.runs set merge = null where id = r1;
+  assert (select x.merged_into is null from public.runs x where x.id = r2), 'undone by one update too';
+  set local role authenticated;
+  assert public.routes_missing() -> 'runs' ? r2::text, 'undone: the part is asked for again';
+  perform public.save_routes(rows);
+
   -- an earlier start date hides nothing new; a later one removes the routes before it
   perform pg_temp.as_user(ann);
   update public.profiles set runs_from = '2026-06-02' where user_id = ann;

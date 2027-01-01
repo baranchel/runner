@@ -8,6 +8,7 @@ declare
   r1 uuid := gen_random_uuid(); r0 uuid := gen_random_uuid(); shoe uuid := gen_random_uuid();
   tag text := substr(md5(random()::text), 1, 8);
   basics text[] := array['comments', 'date', 'distanceKm', 'id', 'kudos', 'mine', 'owner', 'person', 'startedAt', 'timeSec'];
+  rh uuid := gen_random_uuid();
   g record; j jsonb; keys text[]; n int;
 begin
   insert into auth.users (id, email) values (ann, tag || 'a@example.com'), (bob, tag || 'b@example.com'), (cat, tag || 'c@example.com');
@@ -185,6 +186,18 @@ begin
   assert jsonb_array_length(public.friends_home() -> 'kudos') = 1, 'kudos newer than the ones shown stay new';
   perform public.kudos_seen((public.friends_home() -> 'kudos' -> 0 ->> 'createdAt')::timestamptz);
   assert public.friends_home() -> 'kudos' = '[]', 'seen';
+  -- RA-66: a part of a merged run is in no feed
+  reset role;
+  insert into public.runs (id, user_id, name, date, started_at, distance_km, time_sec, source, splits, merged_into) values (rh, ann, 'Part', '2026-06-01', '2026-06-01T07:00:00Z', 2, 700, 'apple_health', '[]', r1);
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
+  assert public.friend_run(ann, rh) is null and public.friend_run(ann, r1) is not null and public.friend_feed()::text not like '%' || rh || '%', 'a part is hidden, the merged run is not';
+  reset role;
+  update public.runs set merged_into = null where id = rh;
+  set local role authenticated;
+  assert public.friend_run(ann, rh) is not null and public.friend_feed()::text like '%' || rh || '%', 'undone: it is back';
+  perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+
   perform public.remove_friend(bob);
   assert public.run_kudos(r1) = '[]', 'kudos go with the friend';
 
