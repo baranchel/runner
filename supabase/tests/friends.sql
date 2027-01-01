@@ -7,7 +7,7 @@ declare
   ann uuid := gen_random_uuid(); bob uuid := gen_random_uuid(); cat uuid := gen_random_uuid();
   r1 uuid := gen_random_uuid(); r0 uuid := gen_random_uuid(); shoe uuid := gen_random_uuid();
   tag text := substr(md5(random()::text), 1, 8);
-  basics text[] := array['date', 'distanceKm', 'id', 'kudos', 'mine', 'owner', 'person', 'startedAt', 'timeSec'];
+  basics text[] := array['comments', 'date', 'distanceKm', 'id', 'kudos', 'mine', 'owner', 'person', 'startedAt', 'timeSec'];
   g record; j jsonb; keys text[]; n int;
 begin
   insert into auth.users (id, email) values (ann, tag || 'a@example.com'), (bob, tag || 'b@example.com'), (cat, tag || 'c@example.com');
