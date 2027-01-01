@@ -18,6 +18,16 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 **Still open: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. All four branches of build 1.7.0 are merged: `photo-native`, `avatars`, `run-photo`, `race-cards`.
 
+### 2027-01-01: comments on runs (RA-52 + RA-75), `feature/comments` (cut from `feature/ui-ux`)
+
+- Written and ready-made comments on a friend's, a trainee's and my own run; everyone who sees the run reads them all, also a coach's (Bar). Only the run's owner gets a message, without the text. Spec and plan `2027-01-01-comments`; mockup approved by Bar. JS + one SQL migration, no new build.
+- **Setup (done by Claude, 2027-01-01):** `2027-01-01-comments.sql` is in Supabase, the eight SQL tests passed there, then the `eas update` to 1.7.0.
+- tsc, all 47 self-checks and the iOS bundle pass. An independent review found no privacy hole; its five points (stale refresh, bell dot, number under a run, name in the message, scrolling with the keyboard) are fixed.
+- **Not seen on a phone yet.** Two accounts: write, ready-made and delete as a friend; answer and delete as the owner; the coach's line; report; the number in the feed after going back; bell and dot; the message with the app closed, and its switch; a tap on a friend, a trainee and a stranger; five long lines with the keyboard open; aeroplane mode (the text stays); VoiceOver.
+- **PRs:** `feature/ui-ux` first, then this.
+- **Release (RA-33 / RA-86):** block a person, a filter for offensive text, a contact address, somebody who reads `comment_reports` (nobody is told today), comments in the privacy policy.
+- **Jira:** RA-52 and RA-75 still have the old texts; new ones need Bar's OK.
+
 ### 2027-01-01: loading and small animations (RA-87 + RA-74 + RA-78), `feature/ui-ux`
 
 - Skeletons with a light sweep instead of spinners, the runner (lap = known progress, from behind = unknown), and kudos, route drawing and the swinging medal. Bar chose from moving mockups. Spec and plan `2027-01-01-ui-ux`. JS only, no migration, no new build.
