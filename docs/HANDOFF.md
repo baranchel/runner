@@ -40,7 +40,7 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 **Second part (same day, Bar liked the design on his phone):** distance filter in the calendar; race page with tabs Distances / Info / Sign-up / Friends; registration, prices, kit, limits for 183 races in `details.json` (in the app); the race list checked against the organisers' pages and grown from 183 to 224.
 - The races are in Supabase (written by Claude, 2027-01-01; table and `races.json` compared by checksum). Details and design published by `eas update` to 1.7.0. tsc, all 44 self-checks pass.
 - "Date not confirmed yet" = the organiser doesn't state the 2027 date. Not in the calendar because no 2027 date is published: Arad-Masada, Bible Marathon and eight abroad. Without distances: Karmiel, Rosh HaAyin, Eitan Run, Givatayim, Behobia, Dam tot Damloop and others.
-- New races in cities without a photo show the code tile (Kalaniyot too); photos come from Bar, with credit.
+- Photos for the 29 places that had none: chosen by Bar on a page with free Wikimedia Commons photos, 900 × 563 in `assets/race-cities`, credits in `photos.json` and `races.json`. They are only in the app, not in the bucket: a phone without the update shows the code tile.
 - Prices and registration get old: read them again before the release, and from time to time.
 
 ### To test on the phone, all together (Bar, 2026-12-31)
