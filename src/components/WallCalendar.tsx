@@ -10,6 +10,7 @@ import { BAND, rollAt, TURN_MS } from '../utils/motion'
 import { font, paper, palette } from '../utils/tokens'
 import type { WeekStart } from '../utils/units'
 import { Icon } from './Icon'
+import { popIn } from './Pop'
 
 const NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -27,6 +28,7 @@ interface PageProps {
   weekStart: WeekStart
   today: string
   picked: string | null
+  pop: string | null                // a day whose tile has just come: it springs in
   onPick: (date: string) => void
 }
 type Props = PageProps & { ym: string; min: string; max: string; onMonth: (ym: string) => void }
@@ -88,7 +90,7 @@ export function WallCalendar({ ym, min, max, onMonth, ...page }: Props) {
   )
 }
 
-const Page = memo(function Page({ ym, cells, look, say, weekStart, today, picked, onPick, onStep, first, last }: PageProps & { ym: string; onStep: (n: 1 | -1) => void; first: boolean; last: boolean }) {
+const Page = memo(function Page({ ym, cells, look, say, weekStart, today, picked, pop, onPick, onStep, first, last }: PageProps & { ym: string; onStep: (n: 1 | -1) => void; first: boolean; last: boolean }) {
   const all = useMemo(() => cells(ym), [cells, ym])
   const arrow = (n: 1 | -1, off: boolean) => (
     <TouchableOpacity style={s.arrow} hitSlop={4} disabled={off} onPress={() => onStep(n)} accessibilityRole="button" accessibilityLabel={n > 0 ? 'Next month' : 'Previous month'} accessibilityState={{ disabled: off }}>
@@ -105,22 +107,23 @@ const Page = memo(function Page({ ym, cells, look, say, weekStart, today, picked
         {DAYS.map((_, i) => <Text key={i} style={s.weekday} maxFontSizeMultiplier={MAX_TEXT}>{DAYS[(i + weekStart) % 7]}</Text>)}
       </View>
       <View style={s.grid}>
-        {all.map((c, i) => c ? <Day key={c.date} c={c} tile={look(c)} label={say(c)} today={c.date === today} on={c.date === picked} onPick={onPick} /> : <View key={i} style={s.cell} />)}
+        {all.map((c, i) => c ? <Day key={c.date} c={c} tile={look(c)} label={say(c)} today={c.date === today} on={c.date === picked} pop={c.date === pop} onPick={onPick} /> : <View key={i} style={s.cell} />)}
       </View>
     </View>
   )
 })
 
-function Day({ c, tile, label, today, on, onPick }: { c: Cell; tile: Look | null; label: string; today: boolean; on: boolean; onPick: (date: string) => void }) {
+function Day({ c, tile, label, today, on, pop, onPick }: { c: Cell; tile: Look | null; label: string; today: boolean; on: boolean; pop: boolean; onPick: (date: string) => void }) {
   return (
     <TouchableOpacity style={s.cell} activeOpacity={0.6} onPress={() => onPick(c.date)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}>
       {tile ? (
         <>
-          <View style={[s.ring, (on || today) && { borderColor: palette.ink }]}>
+          {/* the key: a day that had a tile already springs in too */}
+          <Animated.View key={pop ? 'new' : 'tile'} entering={pop ? popIn(0) : undefined} style={[s.ring, (on || today) && { borderColor: palette.ink }]}>
             <View style={[s.tile, tile.fill != null && { backgroundColor: tile.fill }, tile.line != null && { borderWidth: 1.5, borderColor: tile.line }]}>
               <Text style={[s.code, { color: tile.ink }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={MAX_TEXT}>{tile.text}</Text>
             </View>
-          </View>
+          </Animated.View>
           {tile.dot && <View style={s.dot} />}
           <View style={s.date}><Text style={s.dateText} maxFontSizeMultiplier={1}>{c.day}</Text></View>
           {c.more > 0 && <View style={s.more}><Text style={s.moreText} maxFontSizeMultiplier={1}>+{c.more}</Text></View>}

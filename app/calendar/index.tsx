@@ -1,7 +1,8 @@
 // RA-67 / RA-68: one calendar with the runs I did and the races ahead. ?day= opens a day (from the countdown on Home).
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
+import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 import { DayCard, itemOf, RaceRow, type Item } from '../../src/components/RaceCard'
 import { InviteCard } from '../../src/components/RaceInvite'
 import { RollingNumber } from '../../src/components/Rolling'
@@ -15,6 +16,7 @@ import { useInvited, useMine, useRaceStore } from '../../src/store/useRaceStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useRunTypeStore } from '../../src/store/useRunTypeStore'
 import { fmtDateFull, fmtDistance, MONTHS } from '../../src/utils/format'
+import { TURN_MS } from '../../src/utils/motion'
 import { isoDate } from '../../src/utils/profile'
 import { font, palette, runTypeColor, runTypeInk, shape } from '../../src/utils/tokens'
 import { distIn, regionOf } from '../../src/utils/units'
@@ -22,12 +24,16 @@ import { distIn, regionOf } from '../../src/utils/units'
 const REGION = (() => { try { return regionOf(Intl.DateTimeFormat().resolvedOptions().locale) } catch { return null } })()
 type Filter = 'all' | 'here' | 'mine'
 const NONE: never[] = []
+const SHEET_OUT = 380                                    // the sheet has gone down
+const MOVE = LinearTransition.duration(320)              // a row makes room for a new one
+const arrive = FadeInDown.springify().damping(17).stiffness(170)
 
 export default function Calendar() {
   const router = useRouter()
   const { day } = useLocalSearchParams<{ day?: string }>()
   const runs = useRunStore(s => s.runs), typeMap = useRunTypeStore(s => s.typeMap)
-  const races = useRaceStore(s => s.races), own = useMine(), added = useInvited()
+  const races = useRaceStore(s => s.races), all = useMine(), added = useInvited(), fresh = useRaceStore(s => s.fresh)
+  const own = useMemo(() => (fresh ? all.filter(m => m.row.id !== fresh) : all), [all, fresh])   // one just added waits until its month is there
   useFocusEffect(useCallback(() => { useRaceStore.getState().loadHome() }, []))
   const { dist: unit, weekStart } = useUnits()
   const today = isoDate(new Date())
@@ -42,9 +48,9 @@ export default function Calendar() {
   const shown = useMemo<Shown>(() => ({ races: others, mine: own, invited: added, runs, today, now: Date.now() }), [others, own, added, runs, today])
   const cells = useCallback((m: string) => month(m, shown, weekStart), [shown, weekStart])
   const [min, max] = useMemo(() => {   // from every race, not only those shown, so the switch never leaves a month out of reach
-    const all = [today, ...runs.map(r => r.date), ...races.map(r => r.date), ...own.map(m => m.date), ...added.map(i => i.date)].map(monthOf).sort()
-    return [all[0], all[all.length - 1]]
-  }, [runs, races, own, added, today])
+    const months = [today, ...runs.map(r => r.date), ...races.map(r => r.date), ...all.map(m => m.date), ...added.map(i => i.date)].map(monthOf).sort()
+    return [months[0], months[months.length - 1]]
+  }, [runs, races, all, added, today])
 
   /** The races of a day or month: mine always, the others from today on. Those friends added me to have their own card. */
   const items = useCallback((at: (date: string) => boolean) => {
@@ -70,9 +76,20 @@ export default function Calendar() {
     return [fmtDateFull(c.date), c.date === today && 'today', c.tile?.kind === 'run' && `ran ${fmtDistance(c.tile.km, unit)}`, ...asked, ...what].filter(Boolean).join(', ')
   }, [items, added, unit, today])
 
-  const to = (m: string) => { setYm(m); setTurns(n => n + 1); setPicked(null) }
+  const [landed, setLanded] = useState<{ id: string; date: string } | null>(null)   // the one that springs in
+  const to = (m: string) => { setYm(m); setTurns(n => n + 1); setPicked(null); setLanded(null) }
+
+  // A race was added in the sheet: the sheet goes down, its month turns up, then its tile and its row appear.
+  const freshDate = all.find(m => m.row.id === fresh)?.date
+  useEffect(() => {
+    if (!fresh || !freshDate) return
+    const m = monthOf(freshDate), turns = m !== ym
+    const first = setTimeout(() => { if (turns) to(m); else setPicked(null) }, SHEET_OUT)
+    const then = setTimeout(() => { setLanded({ id: fresh, date: freshDate }); useRaceStore.setState({ fresh: null }) }, SHEET_OUT + (turns ? TURN_MS + 100 : 60))
+    return () => { clearTimeout(first); clearTimeout(then); useRaceStore.setState({ fresh: null }) }   // also when the calendar is left meanwhile
+  }, [fresh, freshDate])
   const open = (i: Item) => router.push(`/race/${i.race?.id ?? i.key}`)
-  const onPick = useCallback((d: string) => setPicked(p => (p === d ? null : d)), [])
+  const onPick = useCallback((d: string) => { setLanded(null); setPicked(p => (p === d ? null : d)) }, [])
   const head = top(ym, shown), monthName = MONTHS[Number(ym.slice(5)) - 1]
   const [big, line] = head.kind === 'km' ? [fmtDistance(head.km, unit), `${head.runs} ${head.runs === 1 ? 'run' : 'runs'} in ${monthName}`]
     : head.kind === 'left' ? [inWords(head.left).split(' ')[0], `${inWords(head.left).split(' ')[1]} to ${head.name}`]
@@ -94,7 +111,7 @@ export default function Calendar() {
           <Text style={[font.support, s.middle]}>{line}</Text>
         </View>
 
-        <WallCalendar ym={ym} min={min} max={max} onMonth={to} cells={cells} look={look} say={say} weekStart={weekStart} today={today} picked={picked} onPick={onPick} />
+        <WallCalendar ym={ym} min={min} max={max} onMonth={to} cells={cells} look={look} say={say} weekStart={weekStart} today={today} picked={picked} pop={landed?.date ?? null} onPick={onPick} />
 
         <Segmented options={[{ key: 'all', label: 'All races' }, ...(here ? [{ key: 'here' as const, label: here }] : []), { key: 'mine', label: 'Mine' }]} value={filter} onChange={setFilter} />
 
@@ -103,12 +120,16 @@ export default function Calendar() {
           {picked && <TouchableOpacity hitSlop={12} onPress={() => setPicked(null)} accessibilityRole="button"><Text style={font.link}>Whole month</Text></TouchableOpacity>}
         </View>
         {asked.map(i => <InviteCard key={i.entry} item={i} />)}
-        {list.map(i => { const Card = picked ? DayCard : RaceRow; return <Card key={i.race?.id ?? i.key} item={i} onPress={() => open(i)} /> })}
-        {ran.map(r => <RunCard key={r.id} run={r} unit={unit} />)}
+        {list.map((i, n) => (
+          <Animated.View key={i.race?.id ?? i.key} layout={MOVE} entering={i.key === landed?.id ? arrive : undefined}>
+            {picked ? <DayCard item={i} onPress={() => open(i)} /> : <RaceRow item={i} first={n === 0} last={n === list.length - 1} onPress={() => open(i)} />}
+          </Animated.View>
+        ))}
+        {ran.map(r => <Animated.View key={r.id} layout={MOVE}><RunCard run={r} unit={unit} /></Animated.View>)}
         {asked.length + list.length + ran.length === 0 && <Text style={font.support}>{picked ? 'Nothing on this day.' : filter === 'mine' ? 'None of your races or runs are in this month.' : 'No races or runs this month.'}</Text>}
 
         {results.length > 0 && <Text style={[font.section, { marginTop: 12 }]} accessibilityRole="header">Results</Text>}
-        {results.map(m => <RaceRow key={m.row.id} item={itemOf(m.race, m)} onPress={() => open(itemOf(m.race, m))} />)}
+        {results.map((m, n) => <RaceRow key={m.row.id} item={itemOf(m.race, m)} first={n === 0} last={n === results.length - 1} full onPress={() => open(itemOf(m.race, m))} />)}
       </ScrollView>
     </>
   )

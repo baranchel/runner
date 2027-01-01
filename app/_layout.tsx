@@ -104,7 +104,7 @@ export default function RootLayout() {
           <Stack.Screen name="calendar/index" options={{ ...pageHeader, title: 'Calendar', fullScreenGestureEnabled: false }} />
           {/* the city's picture reaches under the bar */}
           <Stack.Screen name="race/[id]" options={{ ...pageHeader, title: '', headerBlurEffect: undefined, headerTintColor: palette.onRunning, fullScreenGestureEnabled: false }} />
-          <Stack.Screen name="calendar/race" options={sheet('Add a race')} />
+          <Stack.Screen name="calendar/race" options={{ ...sheet('Add a race'), presentation: 'formSheet', sheetAllowedDetents: [0.62, 1], sheetGrabberVisible: true, sheetCornerRadius: 24 }} />
           <Stack.Screen name="calendar/friends" options={sheet('Add friends')} />
           <Stack.Screen name="targets/index" options={{ ...largeHeader, title: 'Targets' }} />
           <Stack.Screen name="targets/edit" options={sheet('New target')} />
