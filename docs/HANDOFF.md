@@ -32,6 +32,11 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - RA-70's Jira text still says a run without a photo looks as before; new text needs Bar's OK.
 - **Release (RA-33):** report and block; the privacy policy mentions photos.
 
+### 2027-01-01: race cards and adding a race, `feature/race-cards`
+
+- Bar's references: two posts by @heyyashd (card swipe; sheet that adds a stop to a list). Home: one photo card per race, swiped, with dots. Calendar: short add sheet, the new race springs in, rows with the day in a circle. Built on `feature/run-photo` (merge order: `photo-native`, `avatars`, `run-photo`, this). JS only, no migration.
+- Published to build 1.7.0 by `eas update`; looks right on Bar's phone (2027-01-01). The detailed list below is not ticked off one by one. tsc, all 43 self-checks and the iOS bundle pass.
+
 ### To test on the phone, all together (Bar, 2026-12-31)
 
 Run reminder and notification buttons (RA-59):
@@ -59,6 +64,12 @@ Run photo (RA-70), two accounts:
 - [ ] A treadmill run looks as before; tap photo = whole photo, tap map = live map.
 - [ ] Aeroplane mode: an error on save; a photo seen before still shows.
 - [ ] Friend: sees the photo only with "Photos" on; coach sees it; delete an account with run photos.
+
+Race cards (`feature/race-cards`):
+- [ ] Home with one race (no dots) and with several: swipe, lean, light, dots; text readable on a bright photo.
+- [ ] + in the calendar: Cancel and Save show in the short sheet, the keyboard covers nothing, More details makes it taller.
+- [ ] Save a race in this month and in another month: tile and row come in. Also on a day that already has a run.
+- [ ] Change a race of the list and one added by hand from the race page.
 
 ### START HERE: where the last session stopped (2026-12-27)
 
