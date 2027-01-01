@@ -44,7 +44,7 @@ The last one can only be known after tapping Merge; it is an alert, and no previ
 **Preview**, a page with Cancel and Merge in the bar, title "Merge 3 runs":
 
 - Distance, time, average pace, average heart rate.
-- Type and Shoe, both can be changed. Breaks between runs: "0:12, not counted".
+- Type and Shoe, both can be changed. Breaks: "0:12, not counted".
 - Structure and Splits.
 - "Apple Health stays as it is. You can undo this later."
 
@@ -52,7 +52,7 @@ Nothing is saved before Merge. Then the merged run opens, in place of the previe
 
 **Structure:** each run without structure is one row, "Run 1", "Run 2"… by its place. A tap opens the iPhone's menu: no label, Work, Warm-up, Recovery, Cool-down. Name and colour change in the table, the pace chart and the Segments filter. It works in the preview and later on the merged run (own run only). Steps of a run with structure keep their names and have no menu. The app never guesses a label.
 
-**Merged run:** the normal run screen. Details gets a row "Merged from 2.00 + 5.05 + 1.51 km" (user's unit) and under it "Undo merge". Friends and the coach see a normal run without these two rows.
+**Merged run:** the normal run screen. Its last card has "Merged from 2 km + 5.05 km + 1.51 km" (user's unit) and under it "Undo merge". Friends and the coach see a normal run without these two rows.
 
 **Undo:** "Undo merge? The 3 runs come back as they were. Type, shoe, effort and notes you changed on the merged run are lost." Then the Runs list.
 
