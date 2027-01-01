@@ -565,6 +565,22 @@ Spec `docs/superpowers/specs/2027-01-01-run-photo-design.md`, plan `docs/superpo
 - **Showing:** `RunPhoto.tsx`: the cached file by path, else a signed address (1 hour, asked for in batches). A friend who stops sharing stops new addresses; a picture already on a phone stays until logout.
 - **Screens:** `RunHeader.tsx` (own, trainee's and friend's run): photo, else the map framed between the bar and the numbers (`frame()` top / bottom). Under a header the map card is last. Run cards show the photo in place of the map.
 
+## Merged runs (RA-66)
+
+Spec `docs/superpowers/specs/2027-01-01-merge-runs-design.md`, plan `docs/superpowers/plans/2027-01-01-merge-runs.md`. Needs `supabase/migrations/2027-01-01-merge-runs.sql` before the `eas update`; no new build.
+
+- **Data:** the first run becomes the merged run and keeps its id. `runs.merge` = `{ parts: [{ id, uuid, km, sec, rest }], before }`: the workouts in order and the run's own values from before. The other runs get `runs.merged_into` and are hidden, never deleted. Only `src/merge/actions.ts` writes a merge, through `writeMerge()`.
+- **One update:** the outbox carries only the merged run's row (the shoe separately: a deleted shoe must not stop it). The trigger `merge_changed` hides or shows the parts in the same transaction, and refuses a merge with a run that another phone merged meanwhile; `syncOnce()` then drops that change and takes all runs from the cloud. `merged_steps` ignores a label sent after an undo. Until the update is sent, `applyPulled()` leaves the parts alone.
+- **Hidden:** `loadRuns()` leaves parts out, so every list, statistic, target and badge is right by itself. On the server `private.friend_runs`, `private.trainee_runs()`, `private.sees_run()` and the bell in `friends_home()` do the same. `hiddenRuns()` tells the import that they are saved already.
+- **Numbers:** read again from Apple Health and joined by `joinParts()` (`src/healthkit/joinParts.ts`): the breaks become pauses. Each part's distance-over-time line (`kmLine()`, bent through Apple's km marks) is put behind the one before, and the splits (km and mile) and best times are read from that line. Best times cross a break only under a minute. `bests` is then `{}`, never null: null would make the app take a best time from the splits. Other distances and corrected runs: `timeForKm()` looks only inside what was run in one go (`rest` of the parts); a coach's phone gets `km`, `sec` and `rest` for the same answer. A part without distance samples (an app that wrote none) leaves the merged run without splits: nothing is made up.
+- **Structure:** a run with steps brings them (plan blocks are numbered on), another one is a single segment with `part` = its place. The user can label it (`labelled()`); `sameLabels()` keeps the labels when the run is read again.
+- **The user's fields:** `userFields()`. Corrected values become edits of the merged run.
+- **Which runs:** `problem()` with the saved values, then the real breaks (30 minutes at most) once Health was read. A race result can't be merged, nor a run that is merged already.
+- **Background jobs:** the second read joins all parts again; the one-time backfills skip merged runs, and none writes into a run that was merged while it was reading.
+- **Routes:** `healthIds(run)` gives the workouts of a run; `fineRoute()` and `readRoutes()` take all of them. A change of `merge`, also by the sync, drops the saved route and its pictures; on the server the trigger `merged_route` deletes the copy, so the phone sends the new one. While one part has no route yet, nothing is saved for two days (the Watch may send it late).
+- **Undo:** `undoRows()` writes `before` back (not the photo: a changed photo's old file is gone), and the parts are read once more at the next import.
+- **Known limits:** a second phone with an older app version shows parts and merged run until it is updated; the phone that merges needs all parts in its own Apple Health.
+
 ## Coach (RA-49)
 
 Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers/plans/2026-12-18-coach.md`. First version, covers the coach parts of RA-49 / RA-51 / RA-52. Not yet: coach code (RA-50, Bar still decides who may coach and how), a trainee asking for a coach, comments, groups.

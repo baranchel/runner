@@ -6,7 +6,8 @@ import { JSON_COLS, filterPulled, type RunRow } from './merge'
 import type { ProfileRow } from '../utils/profile'
 import type { ShoeRow } from '../shoes/shoes'
 import type { TargetRow } from '../targets/targets'
-import { clearPictures } from '../routes/picture'
+import { canon } from '../healthkit/late'
+import { clearPictures, forgetPicture } from '../routes/picture'
 import type { Pt } from '../routes/route'
 import type { MyRaceRow, Race } from '../races/races'
 
@@ -17,7 +18,7 @@ export type OpKind = 'insert' | 'update' | 'delete'
 
 const COLS: Record<Table, readonly string[]> = {
   runs: ['id', 'healthkit_uuid', 'type_id', 'name', 'date', 'started_at', 'distance_km', 'time_sec', 'avg_hr', 'max_hr',
-    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'rpe', 'indoor', 'weather', 'photo', 'edits', 'updated_at'],
+    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'rpe', 'indoor', 'weather', 'photo', 'merge', 'merged_into', 'edits', 'updated_at'],
   run_types: ['id', 'name', 'hue', 'deleted', 'default_shoe_id', 'updated_at'],
   profiles: ['id', 'unit', 'temp_unit', 'weight_unit', 'height_unit', 'week_start', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
     'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'username', 'zone_starts', 'notify', 'photo', 'updated_at'],
@@ -60,9 +61,9 @@ export function loadProfile(): ProfileRow | null {
   } as unknown as ProfileRow
 }
 
-/** Every run the user wants to see. Runs before profiles.runs_from stay stored but are left out here, so no screen, stat or backfill sees them. */
+/** Every run the user wants to see. Runs before profiles.runs_from stay stored but are left out here, so no screen, stat or backfill sees them; nor does one see the parts of a merged run (RA-66). */
 export function loadRuns(): RunRow[] {
-  const shown = "FROM runs WHERE date >= COALESCE((SELECT runs_from FROM profiles LIMIT 1), '')"
+  const shown = "FROM runs WHERE merged_into IS NULL AND date >= COALESCE((SELECT runs_from FROM profiles LIMIT 1), '')"
   const ids = db.getAllSync<{ id: string }>(`SELECT id ${shown} ORDER BY date DESC, started_at DESC`).map(r => r.id)
   const missing = ids.filter(id => !parsed.has(id))
   if (missing.length > 20) for (const r of db.getAllSync<Record<string, unknown>>(`SELECT * ${shown}`)) parsed.set(r.id as string, parseRun(r))
@@ -79,6 +80,10 @@ export function getRunRow(id: string): RunRow | null {
   const r = db.getFirstSync<Record<string, unknown>>('SELECT * FROM runs WHERE id = ?', [id])
   return r ? parseRun(r) : null
 }
+
+/** RA-66: runs that are part of a merged one. Only the import needs them: they are saved already. */
+export const hiddenRuns = () =>
+  db.getAllSync<{ id: string; started_at: string | null; time_sec: number }>('SELECT id, started_at, time_sec FROM runs WHERE merged_into IS NOT NULL')
 
 export const loadRunTypes = (): RunTypeRow[] =>
   db.getAllSync<RunTypeRow>('SELECT * FROM run_types WHERE deleted = 0')   // the store puts them in order
@@ -132,27 +137,41 @@ function upsertLocal(tbl: Table, row: Record<string, unknown>) {
  * insert = add if missing (an existing row is left alone and nothing is queued);
  * update = set only the given columns; delete = remove the row (RA-8 shoes only).
  */
-export function writeChange(tbl: Table, kind: OpKind, row: { id: string } & Record<string, unknown>) {
-  forget(tbl, row.id)
+export function writeChange(tbl: Table, kind: OpKind, row: Change) {
+  db.withTransactionSync(() => write(tbl, kind, row))
+}
+/** RA-66: a merge or an undo, all or nothing. Only the run itself and its shoe are sent; the cloud hides and shows the parts by itself. */
+export function writeMerge(w: { main: Change; shoe: string | null; parts: string[]; into: string | null }) {
   db.withTransactionSync(() => {
-    if (kind === 'delete') {
-      db.runSync(`DELETE FROM ${tbl} WHERE id = ?`, [row.id])
-    } else if (kind === 'insert') {
-      const cols = COLS[tbl].filter(c => c in row)
-      const res = db.runSync(
-        `INSERT OR IGNORE INTO ${tbl} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
-        cols.map(c => toSql(row[c])),
-      )
-      if (res.changes === 0) return
-    } else {
-      const cols = COLS[tbl].filter(c => c !== 'id' && c in row)
-      if (cols.length === 0) return
-      db.runSync(`UPDATE ${tbl} SET ${cols.map(c => `${c} = ?`).join(',')} WHERE id = ?`,
-        [...cols.map(c => toSql(row[c])), row.id])
+    for (const id of w.parts) {
+      forget('runs', id)
+      db.runSync('UPDATE runs SET merged_into = ? WHERE id = ?', [w.into, id])
     }
-    db.runSync('INSERT INTO pending_ops (tbl, row_id, kind, patch) VALUES (?, ?, ?, ?)',
-      [tbl, row.id, kind, JSON.stringify(row)])
+    write('runs', 'update', w.main)
+    if ((getRunRow(w.main.id)?.shoe_id ?? null) !== w.shoe) write('runs', 'update', { id: w.main.id, shoe_id: w.shoe })
   })
+}
+type Change = { id: string } & Record<string, unknown>
+function write(tbl: Table, kind: OpKind, row: Change) {
+  forget(tbl, row.id)
+  if (tbl === 'runs' && 'merge' in row) forgetRoute(row.id)
+  if (kind === 'delete') {
+    db.runSync(`DELETE FROM ${tbl} WHERE id = ?`, [row.id])
+  } else if (kind === 'insert') {
+    const cols = COLS[tbl].filter(c => c in row)
+    const res = db.runSync(
+      `INSERT OR IGNORE INTO ${tbl} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+      cols.map(c => toSql(row[c])),
+    )
+    if (res.changes === 0) return
+  } else {
+    const cols = COLS[tbl].filter(c => c !== 'id' && c in row)
+    if (cols.length === 0) return
+    db.runSync(`UPDATE ${tbl} SET ${cols.map(c => `${c} = ?`).join(',')} WHERE id = ?`,
+      [...cols.map(c => toSql(row[c])), row.id])
+  }
+  db.runSync('INSERT INTO pending_ops (tbl, row_id, kind, patch) VALUES (?, ?, ?, ?)',
+    [tbl, row.id, kind, JSON.stringify(row)])
 }
 
 /**
@@ -165,8 +184,12 @@ export function applyPulled(tbl: Table, rows: Record<string, unknown>[]) {
   const updating = new Set(pendingOps().filter(o => o.tbl === tbl && o.kind === 'update').map(o => o.row_id))
   // deleted here: never re-add, even if the delete op failed
   for (const r of db.getAllSync<{ row_id: string }>("SELECT row_id FROM pending_ops WHERE tbl = ? AND kind = 'delete'", [tbl])) updating.add(r.row_id)
+  // RA-66: a merge or undo that isn't sent yet: the cloud doesn't know about its parts
+  const merging = tbl !== 'runs' ? [] : pendingOps().filter(o => o.tbl === 'runs' && o.kind === 'update').map(o => ({ id: o.row_id, patch: JSON.parse(o.patch) as Partial<RunRow> })).filter(o => 'merge' in o.patch)
+  for (const r of rows) if (merging.some(o => r.merged_into === o.id || o.patch.merge?.parts.some(p => p.id === r.id))) updating.add(r.id as string)
   db.withTransactionSync(() => {
     for (const r of filterPulled(rows as ({ id: string } & Record<string, unknown>)[], updating)) {
+      if (tbl === 'runs' && canon(r.merge ?? null) !== canon(getRunRow(r.id)?.merge ?? null)) forgetRoute(r.id)   // merged or undone on another phone
       upsertLocal(tbl, r)
       db.runSync("DELETE FROM pending_ops WHERE tbl = ? AND row_id = ? AND kind = 'insert'", [tbl, r.id])
     }
@@ -181,6 +204,15 @@ export function readRoute(runId: string): Pt[] | null {
 }
 export const writeRoute = (runId: string, pts: Pt[] | null) =>
   db.runSync('INSERT OR REPLACE INTO routes (run_id, points) VALUES (?, ?)', [runId, pts ? JSON.stringify(pts) : ''])
+let routesDropped = 0
+/** Changes when a saved route was dropped: useRoute() then reads again. */
+export const routeEpoch = () => routesDropped
+/** RA-66: merged or undone, so this run's route is another one. readRoutes() makes it again. */
+function forgetRoute(runId: string) {
+  routesDropped++
+  db.runSync('DELETE FROM routes WHERE run_id = ?', [runId])
+  forgetPicture(runId)
+}
 /** null = not looked up yet, '' = no name known. */
 export const readPlace = (runId: string): string | null =>
   db.getFirstSync<{ place: string | null }>('SELECT place FROM routes WHERE run_id = ?', [runId])?.place ?? null

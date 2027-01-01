@@ -73,7 +73,7 @@ begin
   assert run ->> 'photo' = ann || '/' || r1 || '_a.jpg' and public.can_see_run_photo(run ->> 'photo'), 'the coach sees the photo';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(run) k;
   assert keys = array['avg_hr', 'bests', 'cadence', 'calories', 'date', 'distance_km', 'edits', 'elev_gain', 'healthkit_uuid', 'hr_curve', 'hr_hist',
-    'id', 'max_hr', 'min_hr', 'name', 'needs_type', 'notes', 'photo', 'rpe', 'segments', 'shoe_id', 'source', 'splits', 'splits_mi', 'started_at',
+    'id', 'max_hr', 'merge', 'min_hr', 'name', 'needs_type', 'notes', 'photo', 'rpe', 'segments', 'shoe_id', 'source', 'splits', 'splits_mi', 'started_at',
     'stride_m', 'sub_type', 'time_sec', 'type_id', 'weather'], format('run fields %s', keys);
   assert j -> 'zoneStarts' = '[120,140,160,180]' and jsonb_array_length(j -> 'types') = 7 and j -> 'shoes' -> 0 ->> 'model' = 'Pegasus', 'types, shoes, zones';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(j) k;
@@ -99,6 +99,18 @@ begin
   perform public.remove_coaching(bob, ann);
   perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
   assert public.trainee_data(ann) is not null, 'third user removes nothing';
+
+  -- RA-66: the coach sees the merged run, not its parts, and not what it was made from
+  reset role;
+  update public.runs set merge = jsonb_build_object('parts', jsonb_build_array(jsonb_build_object('id', r1, 'uuid', r1, 'km', 10, 'sec', 3000, 'rest', 0), jsonb_build_object('id', r2, 'uuid', r2, 'km', 4, 'sec', 1300, 'rest', 90)), 'before', '{"notes": "old"}'::jsonb) where id = r1;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
+  assert public.trainee_data(ann)::text like '%' || r1 || '%' and public.trainee_data(ann)::text not like '%' || r2 || '%', 'a part is hidden';
+  assert (select x -> 'merge' from jsonb_array_elements(public.trainee_data(ann) -> 'runs') x where x ->> 'id' = r1::text) = '{"parts": [{"km": 10, "sec": 3000, "rest": 0}, {"km": 4, "sec": 1300, "rest": 90}]}', 'only distance, time and rest of the parts';
+  reset role;
+  update public.runs set merge = null where id = r1;
+  set local role authenticated;
+  assert public.trainee_data(ann)::text like '%' || r2 || '%', 'undone: it is back';
 
   -- both directions are separate links; Ann ends Bob's coaching
   perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);

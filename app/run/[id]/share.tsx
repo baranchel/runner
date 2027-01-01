@@ -9,6 +9,7 @@ import { Icon } from '../../../src/components/Icon'
 import { Making } from '../../../src/components/Making'
 import { Segmented } from '../../../src/components/Segmented'
 import { ShareActions } from '../../../src/components/ShareActions'
+import { healthIds } from '../../../src/db/merge'
 import { fineRoute } from '../../../src/routes/readRoutes'
 import type { Timed } from '../../../src/routes/timed'
 import { toTrack } from '../../../src/routes/track'
@@ -48,13 +49,13 @@ export default function ShareRun() {
   }, [])
 
   const [timed, setTimed] = useState<Timed | null | undefined>(undefined)   // undefined = still reading, null = no times
-  const uuid = run?.healthkitUuid
+  const uuids = run ? healthIds(run).join() : ''   // text, so the effect runs only when they change
   useEffect(() => {
-    if (!uuid) { setTimed(null); return }
+    if (!uuids) { setTimed(null); return }
     let on = true
-    fineRoute(uuid).then(t => { if (on) setTimed(t ?? null) })
+    fineRoute(uuids.split(',')).then(t => { if (on) setTimed(t ?? null) })
     return () => { on = false }
-  }, [uuid])
+  }, [uuids])
   const reading = timed === undefined
   const line = timed?.line ?? saved
   const track = useMemo(() => (run && timed ? toTrack(timed.fixes, splitsIn(run, dist), timed.sec) : null), [run, timed, dist])

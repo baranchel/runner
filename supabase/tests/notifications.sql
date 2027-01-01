@@ -279,6 +279,16 @@ begin
   delete from public.t_sent;
   perform pg_temp.as_user(bob); perform public.register_device('ExponentPushToken[racebob]', noon, 'km');
   perform pg_temp.as_user(ann);
+  -- RA-66: merging and undoing is silent
+  delete from public.t_sent;
+  declare ids uuid[] := array[gen_random_uuid(), gen_random_uuid()];
+  begin
+    perform pg_temp.run_of(ann, ids[1]), pg_temp.run_of(ann, ids[2]);
+    delete from public.t_sent;
+    update public.runs set merge = jsonb_build_object('parts', jsonb_build_array(jsonb_build_object('id', ids[1]), jsonb_build_object('id', ids[2])), 'before', '{}'::jsonb) where id = ids[1];
+    update public.runs set merge = null where id = ids[1];
+  end;
+  perform pg_temp.is_eq(pg_temp.got(), '', 'merge and undo send nothing');
   insert into public.my_races (id, status, name, date, target_sec) values (e, 'signed', 'Park run', current_date + 30, 1500), (e2, 'signed', 'Other run', current_date + 40, null);
   perform public.invite_to_race(e, array[bob]);
   select message into m from public.t_sent;

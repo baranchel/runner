@@ -19,6 +19,16 @@ export function remindLater(ids: string[]) {
 }
 
 let last = Promise.resolve()   // one after the other: an older plan must not overwrite a newer one
+
+/** RA-66: what was waiting for a part is now asked for the merged run, once. */
+export function moveReminders(parts: string[], main: string) {
+  const list = waiting(), mine = list.filter(x => parts.includes(x.id))
+  if (!mine.length) return
+  const next = [...list.filter(x => !parts.includes(x.id)), { id: main, at: Math.max(...mine.map(x => x.at)) }]
+  setMeta(WAITING, JSON.stringify(next))
+  for (const at of new Set(mine.map(x => x.at))) if (!next.some(x => x.at === at)) last = last.then(() => remind(`remind${at}`, at, null)).catch(() => {})   // planned for a part only
+}
+
 /** Called whenever a run or a setting changed: the message always asks for what is still missing. */
 export function planReminders() {
   last = last.then(plan).catch(e => console.warn('[notify] reminder not planned', e))

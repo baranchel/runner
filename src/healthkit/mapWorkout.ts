@@ -19,7 +19,7 @@ export interface WorkoutInput {
 }
 
 // HKWorkoutEventType values
-const PAUSE = 1, RESUME = 2, MOTION_PAUSED = 5, MOTION_RESUMED = 6, SEGMENT = 7
+export const PAUSE = 1, RESUME = 2, MOTION_PAUSED = 5, MOTION_RESUMED = 6, SEGMENT = 7
 
 const HR_GAP_CAP = 10  // s: a longer gap between HR samples (pause, lost contact) counts as 10 s
 const LAST_HR_SEC = 5  // s: weight of the final HR sample
@@ -35,7 +35,7 @@ export const seconds = (q: Q) => q.quantity * (SEC_PER[q.unit] ?? 1)
 export const parseIso = (s: string) => Date.parse(s.replace(/(\.\d{3})\d+/, '$1'))
 export const needsType = (startedAt: string | null, accountCreatedAt: string | null): boolean =>
   !!startedAt && !!accountCreatedAt && parseIso(startedAt) > parseIso(accountCreatedAt)
-const round2 = (n: number) => Math.round(n * 100) / 100
+export const round2 = (n: number) => Math.round(n * 100) / 100
 const ms = (d: Date) => d.getTime()
 
 /** 'YYYY-MM-DD' in the run's own time zone (HKTimeZone), else the phone's. */
@@ -49,7 +49,7 @@ function localDay(d: Date, timeZone?: string) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
-function meanHr(hr: Sample[], from: number, to: number): number | null {
+export function meanHr(hr: Sample[], from: number, to: number): number | null {
   const v = hr.filter(s => ms(s.start) >= from && ms(s.start) < to).map(s => s.value)
   return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null
 }
@@ -144,12 +144,12 @@ const activeSteps = (steps: Sample[], paused: [number, number][], from: number, 
   sumIn(steps, from, to) - paused.reduce((n, [a, b]) => n + (Math.min(b, to) > Math.max(a, from) ? sumIn(steps, Math.max(a, from), Math.min(b, to)) : 0), 0)
 
 /** RA-43: one split's cadence (active steps ÷ its active minutes, like the run's) and stride. */
-function form(steps: Sample[], stride: Sample[], paused: [number, number][], from: number, to: number, timeSec: number) {
+export function form(steps: Sample[], stride: Sample[], paused: [number, number][], from: number, to: number, timeSec: number) {
   const n = activeSteps(steps, paused, from, to)
   return { cadence: n > 0 && timeSec > 0 ? Math.round(n / (timeSec / 60)) : null, strideM: strideIn(stride, from, to) }
 }
 
-const KM_PER_MI = 1.609344
+export const KM_PER_MI = 1.609344
 /** Apple's own splits: the Watch stores km and mile splits as two chains of segment events from the workout start.
  *  link = 1 (km chain, ceil(km) links) or KM_PER_MI (mile chain). Time excludes pauses (as in Fitness).
  *  Split.km is always the endpoint in km (mile rows end at 1.61, 3.22, …, run distance). */
@@ -182,9 +182,8 @@ function appleSplits(w: WorkoutInput, distanceKm: number, hr: Sample[], steps: S
   })
 }
 
-/** RA-37: fastest stretch per badge distance. Distance samples over active time, bent through Apple's km marks
- *  (without them: through the run's total). null = no distance samples, so nothing was measured. */
-function bests(w: WorkoutInput, dist: Sample[], distanceKm: number, timeSec: number, paused: [number, number][]): Bests | null {
+/** RA-37 / RA-66: distance over active time, bent through Apple's km marks (without them: through the run's total). null = no distance samples. */
+export function kmLine(w: WorkoutInput, dist: Sample[], distanceKm: number, paused: [number, number][]): Pt[] | null {
   if (dist.length === 0 || distanceKm <= 0) return null
   const start = ms(w.start)
   const active = (t: number) => Math.max(0, (t - start - pausedIn(paused, start, t)) / 1000)
@@ -199,7 +198,13 @@ function bests(w: WorkoutInput, dist: Sample[], distanceKm: number, timeSec: num
   const marks: Pt[] = chain
     ? chain.map((e, i) => [i < chain.length - 1 ? i + 1 : distanceKm, active(ms(e.end))])
     : [[distanceKm, sec]]
-  return bestsOf(throughMarks(line, marks), distanceKm, timeSec)
+  return throughMarks(line, marks)
+}
+
+/** RA-37: fastest stretch per badge distance. null = nothing was measured. */
+function bests(w: WorkoutInput, dist: Sample[], distanceKm: number, timeSec: number, paused: [number, number][]): Bests | null {
+  const line = kmLine(w, dist, distanceKm, paused)
+  return line && bestsOf(line, distanceKm, timeSec)
 }
 
 /** Fallback splits from distance samples (m). Time = sum of sample durations, so pauses don't count. */

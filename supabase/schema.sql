@@ -94,6 +94,8 @@ create table public.runs (
   weather        jsonb,
   photo          text            -- RA-70: path in the private bucket run-photos; null = none
     constraint runs_photo_own check (photo ~ ('^' || user_id::text || '/' || id::text || '_[a-z0-9-]+\.jpg$')),
+  merge          jsonb,            -- RA-66: made from several runs: the parts, and this run's own values from before; null = a normal run
+  merged_into    uuid,             -- RA-66: part of that run: hidden everywhere, never deleted
   edits          jsonb not null default '{}',    -- manual edits on top of HealthKit values
   updated_at     timestamptz not null default now(),
   primary key (user_id, id),
@@ -439,6 +441,7 @@ join public.profiles p on p.user_id = r.user_id
 where f.accepted_at is not null
   and auth.uid() in (f.requester, f.addressee)
   and case when f.requester = r.user_id then f.requester_shares else f.addressee_shares end is not null
+  and r.merged_into is null
   and r.date >= coalesce(p.runs_from, '-infinity'::date);
 
 -- Routes of runs, only while someone may see them (private.route_need). The phone keeps its own copy.
@@ -725,9 +728,11 @@ language sql stable security definer set search_path = '' as $$
     'received', (select coalesce(jsonb_agg(link order by name), '[]') from people where not friends and not asked),
     'sent',     (select coalesce(jsonb_agg(link order by name), '[]') from people where not friends and asked),
     'kudos',    (select coalesce(jsonb_agg(jsonb_build_object('person', private.person(k.giver), 'runId', k.run_id, 'createdAt', k.created_at) order by k.created_at desc), '[]')
-                 from public.kudos k where k.owner = auth.uid() and not k.seen),
+                 from public.kudos k where k.owner = auth.uid() and not k.seen
+                   and not exists (select 1 from public.runs r where r.user_id = k.owner and r.id = k.run_id and r.merged_into is not null)),
     'comments', (select coalesce(jsonb_agg(jsonb_build_object('person', private.person(c.writer), 'runId', c.run_id, 'createdAt', c.created_at) order by c.created_at desc), '[]')
                  from public.comments c where c.owner = auth.uid() and not c.seen
+                   and not exists (select 1 from public.runs r where r.user_id = c.owner and r.id = c.run_id and r.merged_into is not null)
                    and not exists (select 1 from public.comment_reports x where x.comment_id = c.id and x.reporter = auth.uid())),
     'askMaps',  exists (select 1 from public.coachings c where c.trainee = auth.uid() and c.accepted_at is not null and not c.maps)
                 or (exists (select 1 from public.profiles p where p.user_id = auth.uid() and p.maps_ask)
@@ -827,6 +832,9 @@ language sql immutable set search_path = '' as $$
     'splits', r.splits, 'splits_mi', r.splits_mi, 'segments', r.segments, 'hr_hist', r.hr_hist, 'hr_curve', r.hr_curve,
     'shoe_id', r.shoe_id, 'sub_type', r.sub_type, 'weather', r.weather, 'photo', r.photo,
     'needs_type', false, 'bests', r.bests,
+    -- RA-66: only how far and long each part was, and the rest before it: a best time must not cross a rest (timeForKm)
+    'merge', case when r.merge is not null then jsonb_build_object('parts', (select jsonb_agg(jsonb_build_object('km', p -> 'km', 'sec', p -> 'sec', 'rest', p -> 'rest') order by n)
+      from jsonb_array_elements(r.merge -> 'parts') with ordinality x(p, n))) end,
     -- only that these two were corrected (their values are above): the measured stretches don't count then (timeForKm)
     'edits', (select coalesce(jsonb_object_agg(e.key, e.value), '{}') from jsonb_each(r.edits) e where e.key in ('distanceKm', 'timeSec')))
 $$;
@@ -835,7 +843,7 @@ $$;
 create function private.trainee_runs(who uuid) returns setof public.runs
 language sql stable set search_path = '' as $$
   select r.* from public.runs r join public.profiles p on p.user_id = r.user_id
-  where r.user_id = who and r.date >= coalesce(p.runs_from, '-infinity'::date)
+  where r.user_id = who and r.merged_into is null and r.date >= coalesce(p.runs_from, '-infinity'::date)
 $$;
 
 -- ─── Comments (RA-52) ────────────────────────────────────────────────────────
@@ -843,7 +851,7 @@ $$;
 -- The one rule for kudos and comments: my own run, a friend's I may see, or a trainee's.
 create function private.sees_run(owner_id uuid, run uuid) returns boolean
 language sql stable set search_path = '' as $$
-  select coalesce(owner_id = auth.uid() and exists (select 1 from public.runs r where r.user_id = owner_id and r.id = sees_run.run), false)
+  select coalesce(owner_id = auth.uid() and exists (select 1 from public.runs r where r.user_id = owner_id and r.id = sees_run.run and r.merged_into is null), false)
     or exists (select 1 from private.friend_runs v where (v.run).user_id = owner_id and (v.run).id = sees_run.run)
     or (private.coaches(auth.uid(), owner_id) and exists (select 1 from private.trainee_runs(owner_id) r where r.id = sees_run.run))
 $$;
@@ -1082,6 +1090,50 @@ begin
     where excluded.line is not null or routes.line is null;  -- another phone that doesn't have the route must not remove it
   return need;
 end $$;
+
+-- RA-66: merging and undoing. The phone sends one update (runs.merge), and the parts follow here in the same transaction, so a run can't be lost or count twice.
+-- Refused when another phone merged one of these runs meanwhile: that phone then takes the runs as they are here.
+create function private.merge_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  was uuid[] := array(select (x.p ->> 'id')::uuid from jsonb_array_elements(old.merge -> 'parts') with ordinality x(p, n) where x.n > 1);
+  now uuid[] := array(select (x.p ->> 'id')::uuid from jsonb_array_elements(new.merge -> 'parts') with ordinality x(p, n) where x.n > 1);
+begin
+  if new.merge is not null then
+    perform 1 from public.runs r where r.user_id = new.user_id and r.id = any(now) order by r.id for update;
+    if old.merge is not null or new.merged_into is not null or cardinality(now) = 0 or new.id = any(now)
+      or (select count(*) from public.runs r where r.user_id = new.user_id and r.id = any(now) and r.merge is null and r.merged_into is null) <> cardinality(now)
+    then raise exception 'merge: one of these runs is merged already'; end if;
+    update public.runs r set merged_into = new.id where r.user_id = new.user_id and r.id = any(now);
+  else
+    update public.runs r set merged_into = null where r.user_id = new.user_id and r.id = any(was) and r.merged_into = new.id;
+  end if;
+  return null;
+end $$;
+create trigger merge_changed after update of merge on public.runs for each row
+  when (old.merge is distinct from new.merge) execute function private.merge_changed();
+
+-- A label set on another phone after the merge was undone: the steps of the whole merged run don't belong to this one.
+create function private.merged_steps() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.segments := old.segments;
+  return new;
+end $$;
+create trigger merged_steps before update of segments on public.runs for each row
+  when (new.merge is null and old.merge is null and jsonb_path_exists(new.segments, '$[*].part')) execute function private.merged_steps();
+
+-- RA-66: a run that was merged or undone has another route, and a part of one needs none: the phone sends what is missing (routes_missing).
+create function private.merged_route() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.lock_routes(new.user_id);
+  delete from public.routes x where x.user_id = new.user_id and x.run_id = new.id;
+  return null;
+end $$;
+create trigger merged_route after update on public.runs for each row
+  when (old.merge is distinct from new.merge or old.merged_into is distinct from new.merged_into)
+  execute function private.merged_route();
 
 -- The page "Maps of your runs": the Map switch on for these friends and off for the others; these coaches' trainee was told.
 create function public.answer_maps(friends uuid[], coaches uuid[]) returns void

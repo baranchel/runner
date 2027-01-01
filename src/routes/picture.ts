@@ -36,6 +36,14 @@ export function forgetPictures(owner: string) {
   } catch { /* they go at logout, or when iOS clears the cache */ }
 }
 
+/** One own run got another route (RA-66). */
+export function forgetPicture(run: string) {
+  try {
+    const dir = new Directory(Paths.cache, 'route-maps')
+    if (dir.exists) for (const f of dir.list()) if (f.name.startsWith(`${run}-`)) f.delete()
+  } catch { /* they go at logout, or when iOS clears the cache */ }
+}
+
 let queue: Promise<unknown> = Promise.resolve()
 
 /** File URL of the map, or null (no module, offline). One at a time; `wanted` = false when the row has scrolled away meanwhile. */

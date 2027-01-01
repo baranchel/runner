@@ -1,6 +1,7 @@
 // The live map of one of the user's own runs.
 import { useEffect, useState } from 'react'
 import { useLocalSearchParams } from 'expo-router'
+import { healthIds } from '../../../src/db/merge'
 import { fineRoute } from '../../../src/routes/readRoutes'
 import type { Timed } from '../../../src/routes/timed'
 import { usePlace } from '../../../src/routes/usePlace'
@@ -18,12 +19,12 @@ export default function RunMap() {
   const place = usePlace(id, line)
   // The saved line is simplified for small pictures and has no times: read the whole route again.
   const [timed, setTimed] = useState<Timed | null>(null)
-  const uuid = run?.healthkitUuid
+  const uuids = run ? healthIds(run).join() : ''   // text, so the effect runs only when they change
   useEffect(() => {
-    if (!uuid) return
+    if (!uuids) return
     let on = true
-    fineRoute(uuid).then(r => { if (on && r) setTimed(r) })
+    fineRoute(uuids.split(',')).then(r => { if (on && r) setTimed(r) })
     return () => { on = false }
-  }, [uuid])
+  }, [uuids])
   return <MapScreen run={run} color={type ? runTypeColor(type.hue) : palette.inkQuaternary} title={place || 'Route'} line={line} timed={timed} />
 }

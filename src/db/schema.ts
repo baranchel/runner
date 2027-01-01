@@ -110,6 +110,8 @@ if (!hasColumn('profiles', 'notify')) db.execSync("ALTER TABLE profiles ADD COLU
 // RA-71: profile photo. Pull the profile again: an older app version may have dropped it.
 if (!hasColumn('profiles', 'photo')) db.execSync("ALTER TABLE profiles ADD COLUMN photo TEXT; DELETE FROM sync_state WHERE key = 'pulled:profiles';")
 if (!hasColumn('runs', 'photo')) db.execSync("ALTER TABLE runs ADD COLUMN photo TEXT; DELETE FROM sync_state WHERE key = 'pulled:runs';")  // RA-70
+// RA-66: a merged run's parts (JSON text); merged_into = this run is a part and is hidden. Both or neither: one transaction.
+if (!hasColumn('runs', 'merged_into')) db.withTransactionSync(() => db.execSync("ALTER TABLE runs ADD COLUMN merge TEXT; ALTER TABLE runs ADD COLUMN merged_into TEXT; DELETE FROM sync_state WHERE key = 'pulled:runs';"))
 // RA-67: the shared list of races (only ever pulled) and the user's own ones.
 db.execSync(`CREATE TABLE IF NOT EXISTS races (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, date TEXT NOT NULL, confirmed INTEGER NOT NULL DEFAULT 1, city TEXT, code TEXT NOT NULL,

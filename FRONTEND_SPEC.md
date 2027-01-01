@@ -99,6 +99,8 @@ New run card, shoe alerts, main target, the distance card, Recent runs.
 - **Month header:** month, then runs, distance and time in three columns, "● Filtered" when filters are on, and the top two zones (the second only from 1 %).
 - **Bar:** Filters on the left, the … menu (or Done) on the right. Never two buttons on one side next to a switch: they push it out of the middle, and it jumps when the side changes.
 - **Search:** typed terms become removable chips. **Filters:** native sheet with groups for type, sub-type, distance and time.
+- **Select runs bar:** floating glass: All / None, the number ticked, Merge (text), Set type (filled). Merge is grey while the runs don't fit; a tap then says why. Closed with Done in the bar at the top.
+- **Merge preview (RA-66):** full page, "Merge 3 runs", Cancel and Merge in the bar. Distance, time, average pace and heart rate; Type and Shoe (both can be changed) and Breaks; structure; splits. Nothing is saved before Merge.
 - **Compare bar:** floating glass, "date vs date", Compare and close.
 
 ### Run
@@ -113,6 +115,7 @@ Order (Bar, 2027-01-01): photo or map with the main numbers, tiles, details, ins
   - **Box** at the bottom left, for a held finger and the replay: distance, then time · pace · heart rate. Ink on a white card, so it reads on satellite too.
 - **Treadmill:** an indoor run without a route shows the treadmill symbol and "Treadmill" where the map would be: a white card of 100 pt here (not tappable), the 84 pt box on a run card, 100 pt in the feed.
 - **How it felt** (the last card): effort chip (44 pt, number on its colour) with name and description, a line, the note in full; a missing part is left out. Empty: one row "How did it feel?". A trainee's: no Edit, no card when empty. The page (full screen) has ten steps to slide or tap (narrow at 1, wide at 10), Clear, and Notes (1,000 characters). It can't be swiped away; Cancel with changes asks.
+- **Merged run (RA-66):** a run inside it without steps of its own is called "Run 1", "Run 2"…, with a small up-down chevron in Tartan: a tap offers Work, Warm-up, Recovery, Cool-down or no label; name and colour follow in the table, the pace chart and the Segments filter. At the very end a card: "Merged from" with the distances, and Undo merge, which asks first. A friend or coach sees neither the chevron nor the card.
 - A run without photo and map has a white card with distance, time, pace and heart rate instead of the header.
 - Run insights: the top fact is a card with a bolt, up to two plain rows below. Then achievements, splits, structure, pace chart, heart rate chart.
 - Splits, Segments, Zones and Sub-type are pages or sheets of their own. The bar or dot carries a colour, text stays ink.

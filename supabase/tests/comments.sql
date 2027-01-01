@@ -12,6 +12,7 @@ declare
   r1 uuid := gen_random_uuid(); r0 uuid := gen_random_uuid(); rb uuid := gen_random_uuid();
   c1 uuid := gen_random_uuid(); c2 uuid := gen_random_uuid(); c3 uuid := gen_random_uuid(); cb uuid := gen_random_uuid();
   tag text := substr(md5(random()::text), 1, 8);
+  rh uuid := gen_random_uuid(); ch uuid := gen_random_uuid(); hide boolean;
   j jsonb; keys text[]; who uuid; i int;
 begin
   insert into auth.users (id, email) values (ann, tag || 'a@example.com'), (bob, tag || 'b@example.com'), (cat, tag || 'c@example.com'), (dan, tag || 'd@example.com'), (eve, tag || 'e@example.com');
@@ -98,6 +99,27 @@ begin
   -- a link ends: comments between the two go, in both directions
   perform pg_temp.as_user(ann);
   assert public.add_comment(cb, bob, rb, 'Nice') = 'ok', 'Ann on Bob''s run';
+  -- RA-66: a run that is part of a merged one is hidden from everybody, with its comments and kudos; undone, all is back
+  reset role;
+  insert into public.runs (id, user_id, name, date, started_at, distance_km, time_sec, source, splits) values (rh, ann, 'Part', '2026-06-04', '2026-06-04T06:00:00Z', 2, 700, 'apple_health', '[]');
+  insert into public.comments (id, owner, run_id, writer, body) values (ch, ann, rh, bob, 'On a part');
+  insert into public.kudos (owner, run_id, giver) values (ann, rh, bob);
+  foreach hide in array array[true, false] loop
+    update public.runs set merged_into = case when hide then r1 end where id = rh;
+    set local role authenticated;
+    foreach who in array array[ann, bob, cat] loop
+      perform pg_temp.as_user(who);
+      assert (public.run_comments(ann, rh) is null) = hide, 'a part: hidden when merged, readable when undone';
+    end loop;
+    perform pg_temp.as_user(ann);
+    assert (public.friends_home() -> 'comments')::text like '%' || rh || '%' <> hide and (public.friends_home() -> 'kudos')::text like '%' || rh || '%' <> hide, 'the bell';
+    perform pg_temp.as_user(bob);
+    if hide then assert public.add_comment(gen_random_uuid(), ann, rh, 'x') = 'gone' and public.friend_run(ann, rh) is null, 'no writing on a part'; end if;
+    reset role;
+  end loop;
+  delete from public.runs where id = rh;
+  set local role authenticated;
+
   perform pg_temp.as_user(bob);
   assert public.add_comment(c1, ann, r1, 'Bye') = 'ok', 'Bob on Ann''s run';
   perform public.remove_friend(ann);

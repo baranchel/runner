@@ -14,9 +14,18 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ## Next session: start here (updated 2027-01-01)
 
-**Branch `feature/ui-ux` is pushed, no PR yet** (Bar can't open one now, 2027-01-01). **The next task starts from this branch, not from `main`**: cut the new branch from `feature/ui-ux`; its PR goes first when Bar opens them. The design work is finished for now; searching people by name (RA-76) was offered and is "not yet". The migration `2027-01-01-search-users.sql` is in Supabase, and the last `eas update` (1.7.0) holds everything on the branch. Bar gave his OK for the last update (2027-01-01); the lists in the specs `2027-01-01-ui-ux` and `2027-01-01-answers` were not ticked off one by one. Jira: RA-74, RA-78, RA-87 Done, RA-76 In Progress with a comment on what is left.
+**Branch `feature/ui-ux` is pushed, no PR yet** (Bar can't open one now, 2027-01-01). `feature/comments` and then `feature/merge-runs` are cut from it. **The next task starts from the newest of them, not from `main`**; the PRs go in that order when Bar opens them. The design work is finished for now; searching people by name (RA-76) was offered and is "not yet". The migration `2027-01-01-search-users.sql` is in Supabase, and the last `eas update` (1.7.0) holds everything on the branch. Bar gave his OK for the last update (2027-01-01); the lists in the specs `2027-01-01-ui-ux` and `2027-01-01-answers` were not ticked off one by one. Jira: RA-74, RA-78, RA-87 Done, RA-76 In Progress with a comment on what is left.
 
 **Still open: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. All four branches of build 1.7.0 are merged: `photo-native`, `avatars`, `run-photo`, `race-cards`.
+
+### 2027-01-01: merge runs (RA-66), `feature/merge-runs` (cut from `feature/comments`)
+
+- Runs recorded in parts become one, with undo: splits and all numbers over the whole run, each run a segment (or its own steps), labels Work / Warm-up / Recovery / Cool-down. Runs → ••• → Select runs → Merge. Spec and plan `2027-01-01-merge-runs`; mockup approved by Bar. JS + one SQL migration, no new build.
+- **Setup (done by Claude, 2027-01-01):** `2027-01-01-merge-runs.sql` is in Supabase; `merge.sql` passed there, and every function, trigger and the view are the same as in the local database where all nine SQL tests passed (the other eight were not run again in Supabase). Then the `eas update` to 1.7.0.
+- tsc, all 49 self-checks and the iOS bundle pass; the nine SQL tests pass on a local Postgres (PGlite), fresh and migrated. An independent review found six points and four small ones: all fixed, except that a run from an app without distance samples leaves the merged run without splits (on purpose).
+- **Not seen on a phone yet.** First the three runs of 28 December: 8.56 km, 58:08, km times against Apple Fitness. Then: every chart and the map, a label, undo; a run with a Watch workout inside; a friend's and the coach's view; aeroplane mode; miles; VoiceOver; the page opening after Merge.
+- **PRs:** `feature/ui-ux`, `feature/comments`, then this.
+- **Jira:** RA-66 is still To Do; its text fits what was built, except best times (only across breaks under 1 minute) and race results (can't be merged).
 
 ### 2027-01-01: comments on runs (RA-52 + RA-75), `feature/comments` (cut from `feature/ui-ux`)
 
