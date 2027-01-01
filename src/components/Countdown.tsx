@@ -1,19 +1,18 @@
-// RA-67: Home counts down to my races, first to last. The one thing in the app that moves all the time (FRONTEND_SPEC → Motion).
-import { useCallback, useEffect, useRef, useState } from 'react'
+// RA-67: Home counts down to my races, first to last: one card each, to swipe through. The one thing in the app that moves all the time (FRONTEND_SPEC → Motion).
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import Animated, { Easing, Keyframe, useReducedMotion } from 'react-native-reanimated'
+import Animated, { Easing, interpolateColor, Keyframe, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { left, moment } from '../races/countdown'
 import { coming, distName, guessRun, type Mine } from '../races/races'
 import { useUnits } from '../store/useProfileStore'
 import { useMine } from '../store/useRaceStore'
 import { useRunStore } from '../store/useRunStore'
 import { fmtDateFull } from '../utils/format'
+import { stacked, textScale } from '../utils/motion'
 import { font, palette, shape } from '../utils/tokens'
-import { Icon } from './Icon'
 import { RacePicture } from './RacePicture'
-import { Result } from './RaceCard'
+import { Result, Shade } from './RaceCard'
 
 const MAX_TEXT = 1.3, ROLL = 260
 
@@ -77,62 +76,95 @@ export function RaceCountdown() {
   )
 }
 
+/** One page per race in a frame that stands still, like the iPhone's widget stack; iOS (and VoiceOver) turns exactly one at a time. */
 function Clock({ all }: { all: Mine[] }) {
-  const router = useRouter()
-  const { dist } = useUnits()
-  const now = useNow(true)
+  const now = useNow(true), still = useReducedMotion()
+  const { width: screen, fontScale } = useWindowDimensions()
+  const width = screen - 32, height = CARD_H * textScale(fontScale)
   const list = coming(all, now)
-  const [id, setId] = useState<string | null>(null)
-  const i = Math.max(0, list.findIndex(m => m.row.id === id)), m = list[i]
-  const go = (n: 1 | -1) => { const next = list[i + n]; if (next) setId(next.row.id) }
-  const swipe = Gesture.Pan().runOnJS(true).activeOffsetX([-20, 20]).failOffsetY([-12, 12]).enabled(list.length > 1)
-    .onEnd(e => { if (Math.abs(e.translationX) > 40 || Math.abs(e.velocityX) > 500) go(e.translationX < 0 ? 1 : -1) })
-  if (!m) return null   // the last one ended while the screen was open
+  const [near, setNear] = useState(0)
+  const x = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler(e => { x.value = e.contentOffset.x })
+  useAnimatedReaction(() => Math.round(x.value / width), (i, was) => { if (was != null && i !== was) runOnJS(setNear)(i) }, [width])
+  // the frame shows only between two cards
+  const ground = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(x.value / width - Math.round(x.value / width)) * 12) }), [width])
+  if (!list.length) return null   // the last one ended while the screen was open
 
-  const l = left(moment(m.date, m.start, m.tz), now), km = m.row.distance_km
-  const about = [fmtDateFull(m.date), km && distName(km, dist), m.start].filter(Boolean).join(' · ')
-  const arrow = (n: 1 | -1) => {
-    const off = !list[i + n]
-    return (
-      <TouchableOpacity style={s.arrow} disabled={off} onPress={() => go(n)} accessibilityRole="button" accessibilityLabel={n > 0 ? 'Next race' : 'Previous race'} accessibilityState={{ disabled: off }}>
-        <Icon name={n > 0 ? 'chevron.right' : 'chevron.left'} size={15} color={off ? palette.inkQuaternary : palette.inkSecondary} weight="semibold" />
-      </TouchableOpacity>
-    )
-  }
+  const at = Math.max(0, Math.min(near, list.length - 1))
   return (
-    <GestureDetector gesture={swipe}>
-      <View style={s.card}>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => router.push(`/race/${m.race?.id ?? m.row.id}`)} accessibilityRole="button" accessibilityHint="Opens the race"
-          accessibilityLabel={[m.name, about, l ? `${l.days} days, ${l.h} hours to go` : 'Race day'].join(', ')}>
-          <RacePicture race={m.race} code={m.code} height={110} />
-          <View style={s.body}>
-            <Text style={[font.section, s.middle]}>{m.name}</Text>
-            <Text style={[font.support, s.middle]}>{about}</Text>
-            {m.race && !m.confirmed && <Text style={font.caption}>Date not confirmed yet</Text>}
-            {l ? (
-              <>
-                <Part n={l.days} label={l.days === 1 ? 'day' : 'days'} size={52} />
-                <View style={s.clock}>
-                  <Part n={l.h} label="hours" size={28} pad /><Part n={l.m} label="min" size={28} pad /><Part n={l.s} label="sec" size={28} pad />
-                </View>
-              </>
-            ) : <Text style={[font.hero, { color: palette.runningStrong, marginVertical: 12 }]}>Race day!</Text>}
-          </View>
-        </TouchableOpacity>
-        {list.length > 1 && <View style={s.foot}>{arrow(-1)}<Text style={font.caption}>Race {i + 1} of {list.length}</Text>{arrow(1)}</View>}
+    <View>
+      <View style={[s.frame, { width, height }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, s.ground, ground]} />
+        <Animated.ScrollView horizontal pagingEnabled scrollEnabled={list.length > 1} onScroll={onScroll} scrollEventThrottle={16} showsHorizontalScrollIndicator={false}>
+          {list.map((m, i) => <Page key={m.row.id} i={i} x={x} width={width} still={still}><RaceFace m={m} now={now} width={width} height={height} /></Page>)}
+        </Animated.ScrollView>
       </View>
-    </GestureDetector>
+      {list.length > 1 && (
+        <View style={s.dots} accessible accessibilityLabel={`Race ${at + 1} of ${list.length}`}>
+          {list.map((m, i) => <Dot key={m.row.id} i={i} x={x} width={width} />)}
+        </View>
+      )}
+    </View>
   )
 }
 
+function Page({ i, x, width, still, children }: { i: number; x: SharedValue<number>; width: number; still: boolean; children: ReactNode }) {
+  const moved = useAnimatedStyle(() => {
+    if (still) return {}
+    const p = stacked(i - x.value / width, width)
+    return { transform: [{ translateX: p.shift }, { scale: p.scale }] }
+  }, [i, width, still])
+  return <Animated.View style={[{ width }, moved]}>{children}</Animated.View>
+}
+
+function Dot({ i, x, width }: { i: number; x: SharedValue<number>; width: number }) {
+  const look = useAnimatedStyle(() => {
+    const on = Math.max(0, 1 - Math.abs(i - x.value / width))
+    return { width: 6 + on * 12, backgroundColor: interpolateColor(on, [0, 1], [palette.inkQuaternary, palette.ink]) }
+  }, [i, width])
+  return <Animated.View style={[s.dot, look]} />
+}
+
+/** The city fills the card; the text stands on the dark lower part. */
+function RaceFace({ m, now, width, height }: { m: Mine; now: number; width: number; height: number }) {
+  const router = useRouter()
+  const { dist } = useUnits()
+  const l = left(moment(m.date, m.start, m.tz), now), km = m.row.distance_km
+  const about = [fmtDateFull(m.date), km && distName(km, dist), m.start].filter(Boolean).join(' · ')
+  const white = palette.onRunning
+  return (
+    <TouchableOpacity style={[s.card, { width, height }]} activeOpacity={0.85} onPress={() => router.push(`/race/${m.race?.id ?? m.row.id}`)} accessibilityRole="button" accessibilityHint="Opens the race"
+      accessibilityLabel={[m.name, about, m.race && !m.confirmed && 'Date not confirmed yet', l ? `${l.days} days, ${l.h} hours to go` : 'Race day'].filter(Boolean).join(', ')}>
+      <View style={[StyleSheet.absoluteFill, s.plain]}>{m.race?.photo && <RacePicture race={m.race} code="" height={height} />}</View>
+      <Shade id={`race-${m.row.id}`} color={palette.ink} from={0} to={0.86} end={0.42} />
+      <View style={s.face}>
+        <Text style={[font.section, s.white]} numberOfLines={2} maxFontSizeMultiplier={MAX_TEXT}>{m.name}</Text>
+        <Text style={[font.support, s.white]} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT}>{about}</Text>
+        {m.race && !m.confirmed && <Text style={[font.caption, s.white]} maxFontSizeMultiplier={MAX_TEXT}>Date not confirmed yet</Text>}
+        {l ? (
+          <View style={s.clock}>
+            <Part n={l.days} label={l.days === 1 ? 'day' : 'days'} size={48} ink={white} />
+            <View style={s.hours}><Part n={l.h} label="hours" size={26} pad ink={white} /><Part n={l.m} label="min" size={26} pad ink={white} /><Part n={l.s} label="sec" size={26} pad ink={white} /></View>
+          </View>
+        ) : <Text style={[font.hero, s.white, { marginTop: 10 }]} maxFontSizeMultiplier={MAX_TEXT}>Race day!</Text>}
+      </View>
+    </TouchableOpacity>
+  )
+}
+
+const CARD_H = 236
 const s = StyleSheet.create({
-  card:   { ...shape.card, padding: 0, overflow: 'hidden' },
-  body:   { alignItems: 'center', gap: 2, padding: 16 },
-  middle: { textAlign: 'center' },
+  frame:  { borderRadius: 20, overflow: 'hidden' },
+  ground: { backgroundColor: palette.fill },
+  card:   { borderRadius: 20, overflow: 'hidden', justifyContent: 'flex-end' },
+  face:   { padding: 16, gap: 2 },
+  plain:  { backgroundColor: palette.runningStrong },   // a race without a photo
+  white:  { color: palette.onRunning },
   part:   { alignItems: 'center' },
   digits: { flexDirection: 'row' },
   digit:  { ...font.hero },
-  clock:  { flexDirection: 'row', gap: 26, marginTop: 6 },
-  foot:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, paddingBottom: 6, marginTop: -8 },
-  arrow:  { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  clock:  { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 6 },
+  hours:  { flexDirection: 'row', gap: 18 },
+  dots:   { flexDirection: 'row', justifyContent: 'center', gap: 5, paddingTop: 10 },
+  dot:    { height: 6, borderRadius: 3 },
 })

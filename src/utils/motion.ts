@@ -29,6 +29,17 @@ export function tilt(away: number): { turn: number; down: number; scale: number 
   return { turn: a * 8, down: far * 14, scale: 1 - far * 0.07 }
 }
 
+const STACK_GAP = 12
+/** The race cards on Home move like the iPhone's widget stack, sideways: inside a frame that stands still, one slides out at
+ *  nearly full size, the next follows close behind it, smaller, and grows into the frame. `away` = pages from the middle
+ *  (right = positive), width = the frame's. shift is added to where the page lies in the row anyway. */
+export function stacked(away: number, width: number): { shift: number; scale: number } {
+  'worklet'
+  const a = Math.max(-1, Math.min(1, away)), far = Math.abs(a)
+  const scale = a > 0 ? 1 - 0.16 * Math.sqrt(far) : 1 - 0.05 * far, side = width * (1 - scale) / 2   // side = what the page loses on each side
+  return { shift: a > 0 ? STACK_GAP * Math.min(1, far * 8) - side : side, scale }
+}
+
 /** The next picture to make: the chosen card's, then its neighbours'. null = nothing to do. */
 export function nextToMake<T>(at: number, cards: readonly (T | null)[], made: { has(t: T): boolean }): T | null {
   for (const i of [at, at + 1, at - 1]) {

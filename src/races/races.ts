@@ -125,6 +125,17 @@ export function skyOf(start: string | null): Sky {
 /** "Marathon" · "Half marathon" · "10 km". */
 export const distName = (km: number, u: DistUnit): string =>
   Math.abs(km - 42.195) < 0.05 ? 'Marathon' : Math.abs(km - 21.0975) < 0.05 ? 'Half marathon' : fmtDistance(km, u)
+// The distance filter of the calendar. A race belongs to every group it has a distance of.
+export const GROUPS = ['5', '10', 'half', 'marathon', 'ultra', 'other'] as const
+export type Group = typeof GROUPS[number]
+export const groupOf = (km: number): Group =>
+  Math.abs(km - 5) <= 0.15 ? '5' : Math.abs(km - 10) <= 0.15 ? '10' : Math.abs(km - 21.0975) <= 0.15 ? 'half' : Math.abs(km - 42.195) <= 0.25 ? 'marathon' : km > 42.195 ? 'ultra' : 'other'
+export const groupName = (g: Group, u: DistUnit): string =>
+  ({ 5: distName(5, u), 10: distName(10, u), half: 'Half marathon', marathon: 'Marathon', ultra: 'Ultra', other: 'Other' })[g]
+/** km = the distance of a race by hand. null = no filter. */
+export const inGroup = (g: Group | null, race: Race | null, km: number | null): boolean =>
+  !g || (race ? race.distances.some(d => groupOf(d.km) === g) : km != null && groupOf(km) === g)
+
 /** "83 days" · "5 hours" · "12 minutes". */
 export const inWords = (l: Left): string => {
   const [n, w] = l.days ? [l.days, 'day'] : l.h ? [l.h, 'hour'] : [Math.max(1, l.m), 'minute']
@@ -162,6 +173,14 @@ export function addMonths(ym: string, n: number): string {
   return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`
 }
 
+/** For "Go to month": from this month on one by one, the past by year, last year first. */
+export function monthList(min: string, max: string, now: string): { ahead: string[]; past: { year: string; months: string[] }[] } {
+  const all: string[] = []
+  for (let m = min; m <= max; m = addMonths(m, 1)) all.push(m)
+  const before = all.filter(m => m < now), years = [...new Set(before.map(m => m.slice(0, 4)))].reverse()
+  return { ahead: all.filter(m => m >= now), past: years.map(year => ({ year, months: before.filter(m => m.startsWith(year)) })) }
+}
+
 /** Six weeks, so the page always has the same height. null = a day of another month. */
 export function month(ym: string, d: Shown, ws: WeekStart): (Cell | null)[] {
   const first = `${ym}-01`, [y, m] = ym.split('-').map(Number)
@@ -184,14 +203,17 @@ export function month(ym: string, d: Shown, ws: WeekStart): (Cell | null)[] {
   })
 }
 
-/** The big number over the page. */
-export type Top = { kind: 'km'; km: number; runs: number } | { kind: 'left'; left: Left; name: string } | { kind: 'races'; n: number }
+/** The big number over the page. ran = what I ran so far, in this month only. */
+export type Ran = { km: number; runs: number }
+export type Top = { kind: 'km' } & Ran | ({ kind: 'left'; left: Left; name: string } | { kind: 'races'; n: number }) & { ran?: Ran }
+/** A past month: what I ran. This one and later: the time to my next race from that month on, or how many races are still to come in it. */
 export function top(ym: string, d: Shown): Top {
-  if (ym <= monthOf(d.today)) {
-    const runs = d.runs.filter(r => monthOf(r.date) === ym)
-    return { kind: 'km', km: runs.reduce((s, r) => s + r.distanceKm, 0), runs: runs.length }
+  const now = monthOf(d.today), runs = d.runs.filter(r => monthOf(r.date) === ym), all: Ran = { km: runs.reduce((s, r) => s + r.distanceKm, 0), runs: runs.length }
+  if (ym < now) return { kind: 'km', ...all }
+  const ran = ym === now && all.km > 0 ? { ran: all } : {}
+  for (const m of coming(d.mine, d.now)) {
+    const l = monthOf(m.date) >= ym ? leftTo(m, d.now) : null   // null: before this month, or started already
+    if (l) return { kind: 'left', left: l, name: m.name, ...ran }
   }
-  const next = coming(d.mine, d.now)[0], l = next && leftTo(next, d.now)
-  if (l) return { kind: 'left', left: l, name: next.name }
-  return { kind: 'races', n: d.races.filter(r => monthOf(r.date) === ym && !r.cancelled).length }
+  return { kind: 'races', n: d.races.filter(r => monthOf(r.date) === ym && r.date >= d.today && !r.cancelled).length, ...ran }
 }

@@ -1,4 +1,4 @@
-// RA-67: add a race by hand, or change one of mine. For a race from the list only status, distance and target time are the user's.
+// RA-67: add a race by hand, or change one of mine: a short sheet over the calendar that grows with "More details". For a race from the list only status, distance and target time are the user's.
 import { useState, type ReactNode } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
@@ -34,6 +34,7 @@ export default function EditRace() {
   const [date, setDate] = useState(old?.date ?? day ?? isoDate(new Date()))
   const [start, setStart] = useState(old?.start_time ?? null)
   const [site, setSite] = useState(old?.website ?? '')
+  const [more, setMore] = useState(!!(old?.start_time || old?.target_sec || old?.city || old?.website))   // by hand: what is rarely needed
 
   const save = () => {
     const distance_km = race ? km : typed.trim() === '' ? null : typed === shownKm ? old!.distance_km : parseDist(typed, u)
@@ -55,9 +56,15 @@ export default function EditRace() {
   if (id && !m) return null   // removed meanwhile
 
   const at = new Date(`${date}T${start ?? '07:00'}:00`)
+  const targetField = (
+    <>
+      <Label>Target time (optional)</Label>
+      <TextInput style={s.input} value={target} onChangeText={setTarget} keyboardType="numbers-and-punctuation" placeholder="3:45:00" placeholderTextColor={palette.inkTertiary} />
+    </>
+  )
   return (
     <ScrollView style={shape.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <Stack.Screen options={{ title: race ? race.name : id ? 'Edit race' : 'Add a race' }} />
+      <Stack.Screen options={{ title: race ? race.name : id ? 'Edit race' : 'Add a race', sheetAllowedDetents: more ? [1] : [0.62, 1] }} />
       <Stack.Toolbar placement="left"><Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button></Stack.Toolbar>
       <Stack.Toolbar placement="right"><Stack.Toolbar.Button variant="done" onPress={save}>Save</Stack.Toolbar.Button></Stack.Toolbar>
 
@@ -69,20 +76,8 @@ export default function EditRace() {
             <Text style={[font.body, { flex: 1 }]}>Date</Text>
             <DateTimePicker mode="date" display="compact" themeVariant="light" accentColor={palette.running} value={at} onChange={(_, d) => { if (d) setDate(isoDate(d)) }} />
           </View>
-          <View style={s.pickers}>
-            <Text style={[font.body, { flex: 1 }]}>Start time</Text>
-            {start ? (
-              <>
-                <DateTimePicker mode="time" display="compact" themeVariant="light" accentColor={palette.running} value={at} onChange={(_, d) => { if (d) setStart(`${two(d.getHours())}:${two(d.getMinutes())}`) }} />
-                <TouchableOpacity hitSlop={14} onPress={() => setStart(null)} accessibilityRole="button" accessibilityLabel="Remove the start time"><Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" /></TouchableOpacity>
-              </>
-            ) : <TouchableOpacity hitSlop={12} onPress={() => setStart('07:00')} accessibilityRole="button"><Text style={font.link}>Add</Text></TouchableOpacity>}
-          </View>
         </>
       )}
-
-      <Label>Status</Label>
-      <Segmented options={STATUS} value={status} onChange={setStatus} />
 
       {race ? race.distances.length > 0 && (
         <>
@@ -105,17 +100,34 @@ export default function EditRace() {
         </>
       )}
 
-      <Label>Target time (optional)</Label>
-      <TextInput style={s.input} value={target} onChangeText={setTarget} keyboardType="numbers-and-punctuation" placeholder="3:45:00" placeholderTextColor={palette.inkTertiary} />
+      <Label>Status</Label>
+      <Segmented options={STATUS} value={status} onChange={setStatus} />
 
-      {!race && (
+      {race && targetField}
+
+      {!race && (more ? (
         <>
+          <View style={s.pickers}>
+            <Text style={[font.body, { flex: 1 }]}>Start time</Text>
+            {start ? (
+              <>
+                <DateTimePicker mode="time" display="compact" themeVariant="light" accentColor={palette.running} value={at} onChange={(_, d) => { if (d) setStart(`${two(d.getHours())}:${two(d.getMinutes())}`) }} />
+                <TouchableOpacity hitSlop={14} onPress={() => setStart(null)} accessibilityRole="button" accessibilityLabel="Remove the start time"><Icon name="xmark" size={13} color={palette.inkTertiary} weight="semibold" /></TouchableOpacity>
+              </>
+            ) : <TouchableOpacity hitSlop={12} onPress={() => setStart('07:00')} accessibilityRole="button"><Text style={font.link}>Add</Text></TouchableOpacity>}
+          </View>
+          {targetField}
           <Label>City (optional)</Label>
           <TextInput style={s.input} value={city} onChangeText={setCity} maxLength={80} placeholder="Tel Aviv" placeholderTextColor={palette.inkTertiary} />
           <Label>Website (optional)</Label>
           <TextInput style={s.input} value={site} onChangeText={setSite} maxLength={300} keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="race.com" placeholderTextColor={palette.inkTertiary} />
         </>
-      )}
+      ) : (
+        <TouchableOpacity style={s.more} onPress={() => setMore(true)} accessibilityRole="button" accessibilityHint="Start time, target time, city and website">
+          <Text style={[font.body, { flex: 1 }]}>More details</Text>
+          <Icon name="chevron.down" size={13} color={palette.inkTertiary} weight="semibold" />
+        </TouchableOpacity>
+      ))}
     </ScrollView>
   )
 }
@@ -128,6 +140,7 @@ const s = StyleSheet.create({
   field:    { ...font.body, flex: 1, minHeight: 42 },
   unit:     { ...font.body, color: palette.inkSecondary },
   pickers:  { ...shape.field, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 6, marginTop: 10 },
+  more:     { ...shape.field, flexDirection: 'row', alignItems: 'center', minHeight: 50, marginTop: 16 },
   pills:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill:     { backgroundColor: palette.fill, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn:   { backgroundColor: palette.runningStrong },

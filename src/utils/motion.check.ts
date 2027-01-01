@@ -1,6 +1,6 @@
 // Run: node src/utils/motion.check.ts
 import assert from 'node:assert/strict'
-import { confetti, nextToMake, STEP_AT, STEP_H, stepHeight, tilt, rollAt } from './motion.ts'
+import { confetti, stacked, nextToMake, STEP_AT, STEP_H, stepHeight, tilt, rollAt } from './motion.ts'
 
 // podium: gold is the tallest and the last to rise
 assert.ok(STEP_H[1] > STEP_H[2] && STEP_H[2] > STEP_H[3], 'heights follow the places')
@@ -24,6 +24,16 @@ assert.equal(tilt(-1).turn, -8)
 assert.equal(tilt(3).turn, 8, 'far cards turn no further')
 assert.equal(tilt(1).scale, tilt(-1).scale)
 assert.ok(tilt(1).scale < 1 && tilt(1).down > 0)
+
+// race cards on Home: edges of a page in a frame 361 wide
+const edges = (a: number) => { const p = stacked(a, 361), mid = a * 361 + p.shift + 361 / 2, half = 361 * p.scale / 2; return [mid - half, mid + half] }
+assert.ok(stacked(0, 361).scale === 1 && Math.abs(stacked(0, 361).shift) < 1e-9, 'the card in the middle fills the frame')
+for (let n = 1; n < 20; n++) {
+  const a = n / 20, next = edges(a), last = edges(a - 1)
+  assert.ok(next[0] - last[1] > 0 && next[0] - last[1] <= 12 + 1e-9, 'the next card follows close behind and never lies on the last one')
+  assert.ok(stacked(a, 361).scale < stacked(a - 0.05, 361).scale, 'and grows on its way in')
+}
+assert.deepEqual(stacked(3, 361), stacked(1, 361))
 
 // which picture next: the chosen card, then right, then left; Video uses the Map picture
 const map = {}, sticker = {}, numbers = {}, cards = [map, sticker, numbers, map]

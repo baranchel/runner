@@ -16,7 +16,7 @@ const ZONE = {
 }
 const PLACE = {
   CHI: 'America/Chicago', HOU: 'America/Chicago', LA: 'America/Los_Angeles', SF: 'America/Los_Angeles', BSR: 'America/Los_Angeles', SAC: 'America/Los_Angeles', WS: 'America/Los_Angeles', HNL: 'Pacific/Honolulu',
-  YVR: 'America/Vancouver', GC: 'Australia/Brisbane', MEL: 'Australia/Melbourne', LPA: 'Atlantic/Canary', FNC: 'Atlantic/Madeira',
+  TVC: 'Atlantic/Canary', YVR: 'America/Vancouver', GC: 'Australia/Brisbane', MEL: 'Australia/Melbourne', LPA: 'Atlantic/Canary', FNC: 'Atlantic/Madeira',
 }
 const country = new Intl.DisplayNames('en', { type: 'region' })
 const slug = t => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

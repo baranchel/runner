@@ -20,6 +20,7 @@ type State = {
   /** A race from the list: adds it, or changes the one already there. */
   choose: (raceId: string, status: Status, distanceKm: number | null) => void
   addOwn: (r: OwnRace) => void
+  fresh: string | null   // added by hand just now: the calendar goes there and lets it appear, then clears this
   update: (id: string, patch: Partial<Omit<MyRaceRow, 'id' | 'race_id' | 'added_at'>>) => void
   remove: (id: string) => void
   loadHome: () => Promise<void>
@@ -38,18 +39,22 @@ export const useRaceStore = create<State>((set, get) => {
     await syncNow()
     if (e === epoch && home && home.invites.length + home.people.length) get().loadHome()   // a race I add or remove can answer an invitation
   }
-  const insert = (r: Partial<MyRaceRow>) => writeChange('my_races', 'insert', { ...r, id: Crypto.randomUUID(), added_at: new Date().toISOString(), deleted: false })
+  const insert = (r: Partial<MyRaceRow>) => {
+    const id = Crypto.randomUUID()
+    writeChange('my_races', 'insert', { ...r, id, added_at: new Date().toISOString(), deleted: false })
+    return id
+  }
   return {
-    races: [], rows: [], home: null,
+    races: [], rows: [], home: null, fresh: null,
     load: () => set(s => ({ races: keepList(s.races, loadRaces()), rows: keepList(s.rows, loadMyRaces()) })),
-    reset: () => { epoch++; set({ races: [], rows: [], home: null }) },
+    reset: () => { epoch++; set({ races: [], rows: [], home: null, fresh: null }) },
     choose: (race_id, status, distance_km) => {
       const has = mine(get().rows, get().races).find(m => m.race?.id === race_id)
       if (has) writeChange('my_races', 'update', { id: has.row.id, status, distance_km })
       else insert({ race_id, status, distance_km })
       done()
     },
-    addOwn: r => { insert(r); done() },
+    addOwn: r => { set({ fresh: insert(r) }); done() },
     update: (id, patch) => { writeChange('my_races', 'update', { id, ...patch }); done() },
     remove: id => {
       const race = get().rows.find(r => r.id === id)?.race_id   // with its double from another phone, which would show up otherwise

@@ -1,13 +1,13 @@
-// RA-67: a race in the calendar. RaceRow = in the list of a month; DayCard = on its day. Both open the race page (app/race/[id].tsx), which shares the small parts here.
+// RA-67: a race in the calendar. RaceRow = in the list of a month, its day in a circle on a line; DayCard = on its day. Both open the race page (app/race/[id].tsx), which shares the small parts here.
 import { ActionSheetIOS, Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg'
 import { left, moment } from '../races/countdown'
-import { creditOf, distName, guessRun, inWords, skyOf, type Mine, type Race } from '../races/races'
+import { creditOf, distName, groupOf, guessRun, inWords, skyOf, type Group, type Mine, type Race } from '../races/races'
 import { useUnits } from '../store/useProfileStore'
 import { useRaceStore } from '../store/useRaceStore'
 import { useRunStore } from '../store/useRunStore'
-import { fmtDateFull, fmtDistance, fmtMMSS } from '../utils/format'
+import { fmtDateFull, fmtDistance, fmtMMSS, MONTHS } from '../utils/format'
 import { tapFeel } from '../utils/haptics'
 import { buttons, font, listDigits, palette, shape, skies } from '../utils/tokens'
 import { RacePicture } from './RacePicture'
@@ -32,18 +32,31 @@ function Tag({ mine }: { mine: Mine }) {
 /** What is not as usual with this race. */
 export const note = ({ race }: Item) => (race?.cancelled ? 'Cancelled' : race && !race.confirmed ? 'Date not confirmed yet' : null)
 
-export function RaceRow({ item, onPress }: { item: Item; onPress: () => void }) {
+/** first / last: the line between the circles starts and ends there. full = the list goes over years, so the whole date is written. only = the filter: just those distances, with their start. */
+export function RaceRow({ item, first, last, full, only, onPress }: { item: Item; first: boolean; last: boolean; full?: boolean; only?: Group | null; onPress: () => void }) {
   const { dist } = useUnits(), extra = note(item), row = item.mine?.row
+  const signed = row?.status === 'signed', ink = signed ? palette.onRunning : item.mine ? palette.runningStrong : palette.ink
+  const some = only && item.race?.distances.filter(d => groupOf(d.km) === only).map(d => [distName(d.km, dist), d.start].filter(Boolean).join(' at ')).join(' · ')
   const run = useRunStore(x => (row?.run_id ? x.runs.find(r => r.id === row.run_id) : undefined))
   return (
-    <TouchableOpacity style={s.row} activeOpacity={0.7} onPress={onPress} accessibilityRole="button">
-      <RacePicture race={item.race} code={item.mine?.code ?? item.race!.code} width={64} height={64} />
+    <TouchableOpacity style={s.line} activeOpacity={0.7} onPress={onPress} accessibilityRole="button">
+      <View style={s.when}>
+        <View style={[s.thread, first && { top: '50%' }, last && { bottom: '50%' }]} />
+        <View style={[s.circle, signed ? s.circleOn : item.mine && s.circleMine]}>
+          <Text style={[s.month, { color: ink }]} maxFontSizeMultiplier={1.1}>{MONTHS[Number(item.date.slice(5, 7)) - 1].slice(0, 3)}</Text>
+          <Text style={[s.dayNo, { color: ink }]} maxFontSizeMultiplier={1.1}>{Number(item.date.slice(8))}</Text>
+        </View>
+      </View>
+      <View style={s.row}>
       <View style={s.fill}>
         <Text style={font.bodyStrong} numberOfLines={2}>{item.name}</Text>
-        <Text style={font.support}>{[fmtDateFull(item.date), placeOf(item)].filter(Boolean).join(' · ')}</Text>
-        {item.mine ? <Tag mine={item.mine} /> : kms(item).length > 0 && <Text style={[font.caption, listDigits]} numberOfLines={1}>{kms(item).map(k => distName(k, dist)).join(' · ')}</Text>}
+        {(full || !!placeOf(item)) && <Text style={font.support}>{[full && fmtDateFull(item.date), placeOf(item)].filter(Boolean).join(' · ')}</Text>}
+        {some ? <Text style={[font.caption, listDigits]}>{some}</Text> : null}
+        {item.mine ? <Tag mine={item.mine} /> : !only && kms(item).length > 0 && <Text style={[font.caption, listDigits]} numberOfLines={1}>{kms(item).map(k => distName(k, dist)).join(' · ')}</Text>}
         {run && <Text style={font.bodyStrong}>{fmtMMSS(run.timeSec)}{row?.target_sec ? <Text style={font.caption}>  Target {fmtMMSS(row.target_sec)}</Text> : null}</Text>}
         {extra && <Text style={font.caption}>{extra}</Text>}
+      </View>
+      <RacePicture race={item.race} code={item.mine?.code ?? item.race!.code} width={64} height={64} />
       </View>
     </TouchableOpacity>
   )
@@ -71,12 +84,12 @@ export function DayCard({ item, onPress }: { item: Item; onPress: () => void }) 
 }
 const DAY_H = 156
 
-/** One colour fading over a picture: downwards, or across from the left. The first quarter keeps its strength when across, for the text. */
-export const Shade = ({ id, color, from, to, across, height }: { id: string; color: string; from: number; to: number; across?: boolean; height?: number }) => (
+/** One colour fading over a picture: downwards, or across from the left. The first quarter keeps its strength when across, for the text. end = where (0–1) it reaches `to` on the way down. */
+export const Shade = ({ id, color, from, to, across, end = 1, height }: { id: string; color: string; from: number; to: number; across?: boolean; end?: number; height?: number }) => (
   <Svg style={StyleSheet.absoluteFill} width="100%" height={height ?? '100%'}>
     <Defs>
       <LinearGradient id={id} x1="0" y1="0" x2={across ? '1' : '0'} y2={across ? '0' : '1'}>
-        <Stop offset={across ? 0.3 : 0} stopColor={color} stopOpacity={from} /><Stop offset={across ? 0.9 : 1} stopColor={color} stopOpacity={to} />
+        <Stop offset={across ? 0.3 : 0} stopColor={color} stopOpacity={from} /><Stop offset={across ? 0.9 : end} stopColor={color} stopOpacity={to} />
       </LinearGradient>
     </Defs>
     <Rect width="100%" height="100%" fill={`url(#${id})`} />
@@ -129,7 +142,15 @@ export const Link = ({ label, onPress }: { label: string; onPress: () => void })
 
 const s = StyleSheet.create({
   fill:    { flex: 1, gap: 2 },
-  row:     { ...shape.card, padding: 12, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  line:    { flexDirection: 'row', gap: 10 },
+  when:    { width: 46, justifyContent: 'center' },
+  thread:  { position: 'absolute', left: 22, width: 2, top: -6, bottom: -6, backgroundColor: palette.fill },   // 6 = half the gap of the list
+  circle:  { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.fill },
+  circleOn:   { backgroundColor: palette.runningStrong },
+  circleMine: { backgroundColor: palette.card, borderWidth: 1.5, borderColor: palette.runningStrong },
+  month:   { ...font.chart, fontWeight: '600', lineHeight: 13 },
+  dayNo:   { ...font.bodyStrong, lineHeight: 20 },
+  row:     { ...shape.card, flex: 1, padding: 12, flexDirection: 'row', gap: 12, alignItems: 'center' },
   tag:     { alignSelf: 'flex-start', marginTop: 4, borderRadius: 8, borderWidth: 1.5, borderColor: palette.runningStrong, paddingHorizontal: 8, paddingVertical: 2 },
   tagOn:   { backgroundColor: palette.runningStrong },
   tagText: { ...font.caption, fontWeight: '600', color: palette.runningStrong },
