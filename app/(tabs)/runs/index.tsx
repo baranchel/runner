@@ -1,27 +1,26 @@
 // Runs tab: Runs | Progress. Runs = all runs with the native search bar, Filters on the left of the bar and a … menu on the right.
 // Progress = Targets + Achievements. Each side is built when first shown, then stays mounted, so each keeps its scroll position.
-import { Alert, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TouchableOpacity, View, type ViewProps } from 'react-native'
+import { Alert, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View, type ViewProps } from 'react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import type { SearchBarCommands } from 'react-native-screens'
 import { SafeAreaView } from 'react-native-screens/experimental'
 import { ROW_LIST, RunCard } from '../../../src/components/RunCard'
-import { MonthHeader, SORTS, buildSections, pickRunType, type RunSection, type SortKey } from '../../../src/components/RunPickerList'
+import { MonthHeader, SORTS, pickRunType, type RunSection } from '../../../src/components/RunPickerList'
+import { RunSearchChips } from '../../../src/components/RunSearchChips'
 import { useNews } from '../../../src/achievements/useAchievements'
 import { FiltersSheet } from '../../../src/components/FiltersSheet'
 import { Icon } from '../../../src/components/Icon'
 import { ProgressView } from '../../../src/components/ProgressView'
 import { Segmented } from '../../../src/components/Segmented'
 import { Side } from '../../../src/components/Side'
-import { activeCount, chips as filterChips, clearGroup, keep, NO_FILTERS, subOptions, UNCLASSIFIED, type RunFilters } from '../../../src/runs/filters'
+import { NO_FILTERS } from '../../../src/runs/filters'
+import { useRunSearch } from '../../../src/runs/useRunSearch'
 import { importNewRuns } from '../../../src/healthkit/importRuns'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useRunTypeStore, useTypeMap } from '../../../src/store/useRunTypeStore'
-import { matchedValue, matches, search, splitDraft, suggest, textToken, type Ctx, type Token } from '../../../src/search/search'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
-import { key, label } from '../../../src/subtypes/subtypes'
 import type { Run } from '../../../src/types'
 import { fmtDate } from '../../../src/utils/format'
 import { buttons, font, palette } from '../../../src/utils/tokens'
@@ -41,74 +40,12 @@ export default function Runs() {
   const runs = useRunStore(s => s.runs)
   const units = useUnits()
   const [view, setView] = useState<'runs' | 'progress'>('runs')  // the tab keeps its side while the app is open
-  const [sort, setSort] = useState<SortKey>('newest')
   const eff = useEffectiveSubTypes()
-  // RA-17: one Filters sheet + All time; nothing stored (resets on restart)
   const types = useRunTypeStore(s => s.types)
-  const [picked, setFilters] = useState<RunFilters>(NO_FILTERS)
-  const [sheet, setSheet] = useState(false)
-  const [allTime, setAllTime] = useState(false)
-  // picks that no longer exist (type deleted, sub-type unticked / re-saved) drop out here, so none can get stuck
-  const pickedTypes = picked.types.filter(t => t === UNCLASSIFIED || types.some(x => x.id === t))
-  const subs = subOptions(runs, eff, pickedTypes)
-  const filters: RunFilters = { ...picked, types: pickedTypes, subKeys: picked.subKeys.filter(k => subs.some(o => key(o) === k)) }
-  const active = activeCount(filters)
-  // RA-35 search: every pill must match; the term being typed counts too, through its first chip.
   const typeMap = useTypeMap()
-  const uctx = { dist: units.dist, temp: units.temp }
-  const ctx: Ctx = {
-    typeName: id => (id ? typeMap[id]?.name ?? null : null),
-    subLabel: id => label(eff[id] ?? null, units.dist),
-  }
-  const [pills, setPills] = useState<Token[]>([])
-  const [draft, setDraft] = useState('')
-  const searchRef = useRef<SearchBarCommands>(null)  // the native field is uncontrolled; this sets / clears its text
-  const base = search(runs, pills, ctx)
-  const chips = draft.trim() ? suggest(draft, base, ctx, uctx) : []
-  const draftToken = draft.trim() ? chips[0]?.token ?? textToken(draft) : null
-  const tokens = draftToken ? [...pills, draftToken] : pills
-  const searched = draftToken ? base.filter(r => matches(r, draftToken, ctx)) : base
-  const searching = tokens.length > 0
-  const showChips = chips.length > 1 || chips.some(c => c.token.metric !== 'text')
-
-  function commit(terms: string[], first?: Token) {
-    let next = pills
-    terms.forEach((term, i) => {
-      const tok = i === 0 && first ? first : suggest(term, search(runs, next, ctx), ctx, uctx)[0]?.token ?? textToken(term)
-      if (!next.some(p => p.metric === tok.metric && p.label === tok.label)) next = [...next, tok]  // a late key event can send the same term twice
-    })
-    setPills(next)
-  }
-  function onType(text: string) {
-    const { commits, rest } = splitDraft(text)
-    // the term just finished keeps the chip it showed while typing, also when iOS autocorrected it on the space (the native field can't turn that off)
-    if (commits.length) {
-      const same = commits[0] === draft.trim() || (commits.length === 1 && rest === '')
-      commit(commits, same && draftToken ? draftToken : undefined)
-      searchRef.current?.setText(rest)  // may fire onType(rest) again: it has no finished term, so nothing is added twice
-    }
-    setDraft(rest)
-  }
-  function pickChip(tok: Token) {
-    setPills([...pills, tok])
-    setDraft('')
-    searchRef.current?.clearText()
-  }
-  function onSubmit() {  // the keyboard's Search key
-    if (draftToken) pickChip(draftToken)
-  }
-  function clearSearch() {
-    setPills([])
-    setDraft('')
-    searchRef.current?.clearText()
-  }
-
-  const subKeyOf = (r: Run) => key(eff[r.id] ?? null)
-  const sections = buildSections(searched, active ? r => keep(r, filters, subKeyOf) : null, sort, allTime)
-  const chipList = filterChips(filters, {
-    typeName: id => (id === UNCLASSIFIED ? 'Unclassified' : typeMap[id]?.name ?? '—'),
-    subLabel: k => label(subs.find(o => key(o) === k) ?? null, units.dist) ?? '1 sub-type',
-  }, units.dist)
+  const q = useRunSearch({ runs, types, typeMap, eff })  // RA-35 search + RA-17 filters
+  const { sections, active } = q
+  const [sheet, setSheet] = useState(false)
 
   useEffect(() => useNews.setState({ hold: sheet }), [sheet])  // RA-37: no full-screen moment over the open sheet
 
@@ -148,9 +85,9 @@ export default function Runs() {
     if (!bulk) return
     setView('runs')
     setMode('bulk')
-    setFilters(NO_FILTERS)
-    setAllTime(false)
-    clearSearch()
+    q.setFilters(NO_FILTERS)
+    q.setAllTime(false)
+    q.clearSearch()
     setSelectedIds(useRunStore.getState().runs.filter(r => r.needsType).map(r => r.id))
     router.setParams({ bulk: undefined })
   }, [bulk])
@@ -162,7 +99,7 @@ export default function Runs() {
   const exitSelection = () => enterMode('none')
   function switchView(v: 'runs' | 'progress') {
     exitSelection()
-    if (v === 'progress') setDraft('')  // the search field leaves with its side; pills stay
+    if (v === 'progress') q.dropDraft()  // the search field leaves with its side; pills stay
     setView(v)
   }
 
@@ -214,15 +151,15 @@ export default function Runs() {
       <Stack.Screen options={bar} />
       {view === 'runs' && (
         <Stack.SearchBar
-          ref={searchRef}
+          ref={q.searchRef}
           placeholder="Search your runs"
           placement="stacked"
           hideWhenScrolling={false}
           hideNavigationBar={false}  // Filters and the menu stay reachable while searching
           autoCapitalize="none"
-          onChangeText={e => onType(e.nativeEvent.text)}
-          onSearchButtonPress={onSubmit}
-          onCancelButtonPress={clearSearch}
+          onChangeText={e => q.onType(e.nativeEvent.text)}
+          onSearchButtonPress={q.onSubmit}
+          onCancelButtonPress={q.clearSearch}
         />
       )}
       {/* Children come and go with the side and the mode; an empty toolbar clears the bar.
@@ -244,10 +181,10 @@ export default function Runs() {
             <Stack.Toolbar.MenuAction icon="arrow.left.arrow.right" onPress={() => enterMode('compare')}>Compare two runs</Stack.Toolbar.MenuAction>
             <Stack.Toolbar.Menu title="Sort by" icon="arrow.up.arrow.down">
               {SORTS.map(x => (
-                <Stack.Toolbar.MenuAction key={x.key} isOn={sort === x.key} onPress={() => setSort(x.key)}>{x.label}</Stack.Toolbar.MenuAction>
+                <Stack.Toolbar.MenuAction key={x.key} isOn={q.sort === x.key} onPress={() => q.setSort(x.key)}>{x.label}</Stack.Toolbar.MenuAction>
               ))}
             </Stack.Toolbar.Menu>
-            <Stack.Toolbar.MenuAction isOn={allTime} onPress={() => setAllTime(v => !v)}>All time</Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction isOn={q.allTime} onPress={() => q.setAllTime(v => !v)}>All time</Stack.Toolbar.MenuAction>
           </Stack.Toolbar.Menu>
         )}
         {view === 'runs' && mode !== 'none' && (
@@ -256,39 +193,7 @@ export default function Runs() {
       </Stack.Toolbar>
 
       <Side on={view === 'runs'}>
-        {(pills.length > 0 || showChips || chipList.length > 0) && (
-          <View style={s.top}>
-            {pills.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={s.chips}>
-                {pills.map((p, i) => (
-                  <TouchableOpacity key={`${i}-${p.label}`} style={s.pill} hitSlop={CHIP_SLOP} accessibilityLabel={`Remove ${p.label}`} onPress={() => setPills(pills.filter((_, j) => j !== i))}>
-                    <Text style={s.pillText}>{p.label}</Text>
-                    <Icon name="xmark" size={10} color={palette.inkSecondary} weight="bold" />
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-            {showChips && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={s.chips}>
-                {chips.map((c, i) => (
-                  <TouchableOpacity key={c.token.label} style={[s.pill, i === 0 && s.chipOn]} hitSlop={CHIP_SLOP} onPress={() => pickChip(c.token)}>
-                    <Text style={[s.pillText, i === 0 && s.chipTextOn]}>{c.token.label} · {c.count}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-            {chipList.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-                {chipList.map(c => (
-                  <TouchableOpacity key={c.group} style={s.pill} hitSlop={CHIP_SLOP} accessibilityLabel={`Remove ${c.label}`} onPress={() => setFilters(clearGroup(filters, c.group))}>
-                    <Text style={s.pillText}>{c.label}</Text>
-                    <Icon name="xmark" size={10} color={palette.inkSecondary} weight="bold" />
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
-          </View>
-        )}
+        <RunSearchChips q={q} />
 
         <SectionList
           {...ROW_LIST}
@@ -299,25 +204,25 @@ export default function Runs() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.inkSecondary} />}
-          renderSectionHeader={({ section }) => (allTime ? null : (
+          renderSectionHeader={({ section }) => (q.allTime ? null : (
             <MonthHeader section={section as RunSection} badge={active ? { name: 'Filtered', color: palette.runningStrong } : null} />
           ))}
           renderSectionFooter={() => <View style={{ height: 14 }} />}
-          extraData={[mode, selectedIds, tokens, units.dist, units.temp]}
+          extraData={[mode, selectedIds, q.tokens, units.dist, units.temp]}
           renderItem={({ item }) => (
             <RunCard
               run={item}
               unit={units.dist}
               checked={mode !== 'none' ? selectedIds.includes(item.id) : undefined}
               onPress={pressRow}
-              extra={searching ? matchedValue(item, tokens, units.temp) : null}
+              extra={q.extra(item)}
             />
           )}
           ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
           contentContainerStyle={[s.listContent, barShown && { paddingBottom: 32 + BAR_SPACE }]}
           ListEmptyComponent={
             <View style={s.empty}>
-              <Text style={font.support}>{searching ? 'No runs match your search.' : active ? 'No runs match these filters.' : 'No runs yet.'}</Text>
+              <Text style={font.support}>{q.searching ? 'No runs match your search.' : active ? 'No runs match these filters.' : 'No runs yet.'}</Text>
             </View>
           }
         />
@@ -370,22 +275,12 @@ export default function Runs() {
 
       <Side on={view === 'progress'}><ProgressView /></Side>
 
-      <FiltersSheet visible={sheet} filters={filters} types={types} subs={subs} onChange={setFilters} onClose={() => setSheet(false)} />
+      <FiltersSheet visible={sheet} filters={q.filters} types={types} subs={q.subs} onChange={q.setFilters} onClose={() => setSheet(false)} />
     </>
   )
 }
 
-// The row is 44 pt high: a horizontal ScrollView cuts off touches outside itself, so the space is inside it.
-const CHIP_SLOP = { top: 8, bottom: 8, left: 4, right: 4 }
-
 const s = StyleSheet.create({
-  top:         { paddingHorizontal: 16 },
-  chips:       { gap: 8, paddingVertical: 8 },
-  pill:        { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: palette.fill },
-  pillText:    { ...font.caption, fontWeight: '600', color: palette.ink },
-  chipOn:      { backgroundColor: palette.runningTint },
-  chipTextOn:  { color: palette.ink },
-
   listContent: { paddingHorizontal: 16, paddingBottom: 32 },
   empty:       { alignItems: 'center', paddingTop: 60 },
 

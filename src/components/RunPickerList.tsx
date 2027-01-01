@@ -7,7 +7,8 @@ import { useRunTypeStore, useTypeMap } from '../store/useRunTypeStore'
 import type { Run } from '../types'
 import { fmtDistance, fmtDuration } from '../utils/format'
 import { buttons, font, palette, runTypeColor, zoneColor } from '../utils/tokens'
-import { useUnits, useZoneStarts } from '../store/useProfileStore'
+import { useSourceStarts } from '../run/RunSource'
+import { useUnits } from '../store/useProfileStore'
 import type { DistUnit } from '../utils/units'
 import { sumZoneTimes, topZones, type HrHist } from '../utils/zones'
 
@@ -96,7 +97,7 @@ export function typeBadge(typeId: string | null, typeMap: Record<string, { name:
 }
 
 export function MonthHeader({ section, badge }: { section: RunSection; badge: Badge | null }) {
-  const starts = useZoneStarts()
+  const starts = useSourceStarts()  // RA-88: a trainee's zones on their page, else the user's own
   const { dist } = useUnits()
   const zsec = sumZoneTimes(section.zoneHists, starts)
   const top = zsec ? topZones(zsec) : []

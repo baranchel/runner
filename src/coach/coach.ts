@@ -3,6 +3,7 @@ import { rowToRun, type RunRow } from '../db/merge.ts'
 import type { Person } from '../friends/friends.ts'
 import type { ColorKey } from '../shoes/shoes.ts'
 import type { TargetRow } from '../targets/targets.ts'
+import { inOrder } from '../runtypes/runTypes.ts'
 import { effectiveAll, fartlekIds } from '../subtypes/subtypes.ts'
 import type { Run, RunType, SubType } from '../types/index.ts'
 import { effectiveHrMax } from '../utils/profile.ts'
@@ -47,7 +48,7 @@ export interface TraineeSet {
 
 export function fromServer(d: TraineeData, today: Date): TraineeSet {
   const runs = d.runs.map(rowToRun)
-  const types: RunType[] = d.types.map(t => ({ ...t, defaultShoeId: null }))
+  const types: RunType[] = inOrder(d.types).map(t => ({ ...t, defaultShoeId: null }))
   return {
     runs, types, typeMap: Object.fromEntries(types.map(t => [t.id, t])), shoes: d.shoes, eff: effectiveAll(runs, fartlekIds(types)), kudos: d.kudos ?? {},  // none from a server without the people-links migration
     maps: d.maps ?? false, targets: d.targets ?? [], weekStart: d.weekStart ?? null,

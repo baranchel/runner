@@ -16,6 +16,12 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 **Next: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. Something to fix → new branch from `main`, e.g. `feature/notification-fixes`. All four branches of build 1.7.0 are merged, in this order: `photo-native`, `avatars`, `run-photo`, `race-cards`. Their migrations and the race data are already in Supabase; the last `eas update` holds everything.
 
+### 2027-01-01: coach searches a trainee's runs (RA-88), `feature/coach-search` (merged)
+
+- A magnifier on the trainee page opens "Dana's runs": search, filters, Sort by and All time as in the Runs tab, on the trainee's types, sub-types and zones. Bar chose a page of its own; the trainee page keeps its list. Spec and plan `2027-01-01-coach-search`. JS only, no migration, no new build.
+- The search and filter state moved out of the Runs tab into `src/runs/useRunSearch.ts`, so the phone test covered both places.
+- tsc, all 44 self-checks and the iOS bundle pass; an independent review found three small points, all fixed. Published to build 1.7.0 by `eas update`; phone test: all good (Bar, 2027-01-01).
+
 ### 2026-12-31: profile picture (RA-71), `feature/avatars` (merged)
 
 - Photo or initials; ready-made avatars dropped for now (RA-71's text still lists them). Spec and plan `2026-12-31-profile-picture`. Built from `feature/photo-native` (merge that first, with a merge commit).

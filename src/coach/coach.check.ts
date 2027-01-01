@@ -40,6 +40,7 @@ const set = fromServer({ runs: [row('a', '2026-06-10', 10, 3000, { '130': 600, '
   types: [{ id: 't1', name: 'Easy', hue: 170 }], shoes: [], zoneStarts: null, kudos: { a: { kudos: 2, mine: false } } }, new Date(2026, 5, 10))
 eq(set.runs.map(r => [r.id, r.distanceKm, r.edits]), [['a', 10, {}], ['b', 5, {}]], 'rows → runs')
 eq(set.typeMap.t1, { id: 't1', name: 'Easy', hue: 170, defaultShoeId: null }, 'run types')
+eq(fromServer({ runs: [], types: [{ id: 'a', name: 'Parkrun', hue: 1 }, { id: 'b', name: 'Easy', hue: 2 }, { id: 'c', name: 'Race', hue: 3 }], shoes: [], zoneStarts: null, kudos: {} }, new Date()).types.map(t => t.name), ['Race', 'Easy', 'Parkrun'], 'run types in the usual order')
 eq(set.starts.length, 4, 'no saved zone starts → default ones')
 eq(Object.keys(set.eff).sort(), ['a', 'b'], 'sub-types worked out for every run')
 eq(fromServer({ runs: [], types: [], shoes: [], zoneStarts: [120, 140, 160, 180], kudos: {} }, new Date()).starts, [120, 140, 160, 180], 'saved zone starts win')
