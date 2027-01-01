@@ -10,12 +10,15 @@ export type Bests = Partial<Record<BestKey, number>>   // seconds
 /** A point of the distance-over-time line: km and active seconds since the start, both never decreasing. */
 export type Pt = readonly [km: number, sec: number]
 
+/** RA-66, s: a shorter stop between two parts of a merged run was an accident, so a best time may cross it. */
+export const SAME_RUN = 60
+
 const round2 = (n: number) => Math.round(n * 100) / 100
 /** The run is long enough for D, at the two decimals we store. */
 export const reaches = (distanceKm: number, d: number) => distanceKm >= round2(d) - 1e-9
 
 /** Seconds at a distance. Standing still gives several times for one km: 'first' = on arrival, 'last' = when leaving. */
-function secAt(p: readonly Pt[], km: number, side: 'first' | 'last'): number {
+export function secAt(p: readonly Pt[], km: number, side: 'first' | 'last'): number {
   let lo = 0, hi = p.length               // first index with p.km >= km ('first') or > km ('last')
   while (lo < hi) {
     const m = (lo + hi) >> 1

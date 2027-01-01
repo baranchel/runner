@@ -1,6 +1,7 @@
 // Sends the routes that a friend or coach may see, and nothing else. The server says what is missing, so nothing is
 // remembered here and nothing goes through the outbox. It deletes them itself when nobody may see them any more.
 import { routesMissing, saveRoutes, type RouteRow } from '../api/routes'
+import { healthIds, rowToRun } from '../db/merge'
 import { getEpoch, loadRuns, readRoute, routeState } from '../db/queries'
 import { fineRoute } from './readRoutes'
 import { capped, pack } from './timed'
@@ -32,7 +33,7 @@ async function once() {
   const { need } = res.data, timed = need === 'track'
   if (!timed) noTimes.clear()
   if (need === 'none') return
-  const { done } = routeState(), uuids = new Map(loadRuns().map(r => [r.id, r.healthkit_uuid]))
+  const { done } = routeState(), uuids = new Map(loadRuns().map(rowToRun).map(r => [r.id, healthIds(r)]))
   // only runs this phone has looked up: for the others it can't say whether there is a route
   const todo = res.data.runs.filter(id => done.has(id) && uuids.has(id) && !(timed && noTimes.has(id)))
   const size = timed ? TIMED : LINES
@@ -40,9 +41,9 @@ async function once() {
   for (let i = 0; i < todo.length; i += size) {
     const rows: RouteRow[] = []
     for (const run of todo.slice(i, i + size)) {
-      const line = readRoute(run), uuid = uuids.get(run)
+      const line = readRoute(run), ids = uuids.get(run)
       if (!line) { rows.push({ run, line: null, track: null, full: true }); continue }
-      const fine = timed && uuid && errors < MAX_ERRORS ? await fineRoute(uuid) : null
+      const fine = timed && ids?.length && errors < MAX_ERRORS ? await fineRoute(ids) : null
       if (stale()) return
       if (fine === undefined) errors++   // not for a workout that is gone from Health: the others can still be read
       rows.push({ run, line: capped(line), track: fine ? pack(fine) : null, full: !!fine })

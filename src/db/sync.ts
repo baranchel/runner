@@ -26,12 +26,18 @@ export function syncNow(): Promise<void> {
 // epoch: clearAll() (logout) bumps it; a sync that started earlier must not write into the next user's data.
 async function syncOnce() {
   const start = getEpoch()
+  const refused = new Set<string>()
   for (const op of pendingOps()) {
+    if (op.tbl === 'runs' && refused.has(op.row_id)) { deleteOp(op.seq); continue }   // meant for a merged run that there isn't
     const res = await pushOp(op.tbl, op.kind, op.row_id, JSON.parse(op.patch))
     if (getEpoch() !== start) return
     if (res === 'retry') return  // offline or temporary: keep this op and the rest for next time
     if (res === 'ok') deleteOp(op.seq)
-    else markOpFailed(op.seq)
+    else if (op.tbl === 'runs' && 'merge' in JSON.parse(op.patch)) {   // RA-66: merged or undone on another phone meanwhile: take all runs as the cloud has them
+      deleteOp(op.seq)
+      setMeta('pulled:runs', '')
+      refused.add(op.row_id)
+    } else markOpFailed(op.seq)
   }
 
   let changed = false

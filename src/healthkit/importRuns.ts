@@ -1,8 +1,8 @@
 // HealthKit → local DB. Read-only on the Health side. Rows are insert-if-missing,
 // so a re-import never touches the user's type, needs_type, notes or edits.
-import { rowToRun, runToRow } from '../db/merge'
+import { rowToRun, runToRow, type RunRow } from '../db/merge'
 import { useNews } from '../achievements/useAchievements'
-import { getEpoch, getMeta, loadRuns, setMeta, writeChange } from '../db/queries'
+import { getEpoch, getMeta, getRunRow, hiddenRuns, loadRuns, setMeta, writeChange } from '../db/queries'
 import { syncNow } from '../db/sync'
 import { useRunStore } from '../store/useRunStore'
 import { useProfileStore } from '../store/useProfileStore'
@@ -11,6 +11,8 @@ import { BEST_KM, reaches } from './bests'
 import { pickNew, type Candidate } from './dedupe'
 import { indoor, mapWorkout, meters, needsType, parseIso, seconds, withStepKm, type Q, type Sample } from './mapWorkout'
 import { isoDate } from '../utils/profile'
+import { joinParts, type Part } from './joinParts'
+import { sameLabels } from '../merge/merge'
 import { canon, isLate, latePatch, type Late } from './late'
 import { getPlan, getStepKm, hasPlanModule, hk } from './native'
 import { applyPlan, historyFor } from './plan'
@@ -108,11 +110,13 @@ async function run(f: Flight): Promise<number> {
     uuid: w.uuid.toLowerCase(), start: w.startDate.getTime(), end: w.endDate.getTime(),
     isWatch: w.sourceRevision.productType?.startsWith('Watch') ?? false,
   }))
-  const saved = useRunStore.getState().runs.map(r => ({
-    id: r.id.toLowerCase(),
-    start: r.startedAt ? Date.parse(r.startedAt) : null,
-    end: r.startedAt ? Date.parse(r.startedAt) + r.timeSec * 1000 : null,
-  }))
+  const saved = [
+    ...useRunStore.getState().runs.map(r => ({ id: r.id, startedAt: r.startedAt, sec: r.timeSec })),
+    ...hiddenRuns().map(r => ({ id: r.id, startedAt: r.started_at, sec: r.time_sec })),   // RA-66: parts of merged runs
+  ].map(r => {
+    const start = r.startedAt ? parseIso(r.startedAt) : null
+    return { id: r.id.toLowerCase(), start, end: start == null ? null : start + r.sec * 1000 }
+  })
   const todo = pickNew(cands, saved)  // oldest first: each run's effort history holds the runs before it
   // effort levels: every saved run + each run imported below (a first import still judges a run by its own 8 weeks)
   const past = useRunStore.getState().runs.map(r => ({ startedAt: r.startedAt, segments: r.segments }))
@@ -166,15 +170,29 @@ async function readAgain(m: HK, list: Late[], stale: () => boolean) {
   const started = Date.now(), all = loadRuns()
   const failed = new Set<string>()  // locked phone: next time
   let changed = false
+  const seen = new Set<string>()
   for (const { id } of list) {
-    const row = all.find(r => r.id === id)
-    if (!row) continue  // deleted
+    const into = getRunRow(id)?.merged_into   // RA-66: a part → the merged run is read again as a whole
+    const row = all.find(r => r.id === (into ?? id))
+    if (!row || seen.has(row.id)) continue    // deleted, or done with another part
+    seen.add(row.id)
     try {
-      const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [id.toUpperCase()] } })
-      const patch = w ? latePatch(row, runToRow(await readWithPlan(m, w, all.map(rowToRun)))) : {}
+      let patch: Partial<RunRow> = {}
+      if (row.merge) {
+        const parts = await readParts(row.merge.parts.map(p => p.uuid))
+        if (!parts) throw new Error('merged run not readable')
+        const fresh = joinParts(parts)
+        patch = latePatch(row, runToRow({ ...fresh, segments: sameLabels(fresh.segments, row.segments) }))
+        if (patch.distance_km != null) patch.time_sec = fresh.timeSec
+      } else {
+        const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [id.toUpperCase()] } })
+        if (w) patch = latePatch(row, runToRow(await readWithPlan(m, w, all.map(rowToRun))))
+      }
       if (stale()) return
+      if (canon(getRunRow(row.id)?.merge ?? null) !== canon(row.merge ?? null)) { failed.add(id); continue }   // merged or undone while it was read: next time
+      if (patch.segments) patch.segments = sameLabels(patch.segments, getRunRow(row.id)?.segments ?? null)   // labelled meanwhile
       if (Object.keys(patch).length === 0) continue
-      writeChange('runs', 'update', { id, ...patch })
+      writeChange('runs', 'update', { id: row.id, ...patch })
       changed = true
     } catch (e) { failed.add(id); console.warn('[healthkit] second read failed', e) }
     if (stale()) return
@@ -185,6 +203,9 @@ async function readAgain(m: HK, list: Late[], stale: () => boolean) {
   useProfileStore.getState().bumpAutoHrMax(useRunStore.getState().runs)
   syncNow()
 }
+
+/** What a backfill writes. Not into a run that was merged while its one workout was read (RA-66). */
+const fill = (id: string, values: Partial<RunRow>) => { if (!getRunRow(id)?.merge) writeChange('runs', 'update', { id, ...values }) }
 
 /** RA-40, once per login: Watch step distances and plans for runs saved before this feature. Only segments change (HealthKit-derived);
  *  type, notes, shoe, edits and the saved sub-type aren't written. Interrupted → runs again next start.
@@ -198,7 +219,7 @@ async function backfillPlans(stale: () => boolean) {
   try {
     const all = loadRuns().map(rowToRun)
     // oldest first, so each run's effort history (the runs before it) already has its new levels
-    const todo = all.filter(r => r.source === 'apple_health' && (r.segments?.length ?? 0) >= 2)
+    const todo = all.filter(r => r.source === 'apple_health' && !r.merge && (r.segments?.length ?? 0) >= 2)
       .sort((a, b) => (a.startedAt ? parseIso(a.startedAt) : 0) - (b.startedAt ? parseIso(b.startedAt) : 0))
     let changed = 0, gotData = false, noUnit = false
     for (const r of todo) {
@@ -208,7 +229,7 @@ async function backfillPlans(stale: () => boolean) {
       if (plan && [plan.warmup, plan.cooldown, ...plan.blocks.flatMap(x => x.steps)].some(s => s && 'km' in s.goal && s.goal.unit == null)) noUnit = true
       const real = withStepKm(r.segments, kms)
       const segments = applyPlan(real, plan, historyFor(all, r.startedAt))
-      if (canon(segments) !== canon(r.segments)) { writeChange('runs', 'update', { id: r.id, segments }); changed++ }
+      if (canon(segments) !== canon(r.segments)) { fill(r.id, { segments }); changed++ }
       r.segments = segments  // the later runs' history sees the new levels
     }
     // nothing came back (iOS 16, failed queries) → try again next start. RA-6 (_6): also while a distance goal comes back
@@ -229,7 +250,7 @@ async function backfillStride(stale: () => boolean) {
   if (strideFilling || !m || stale()) return  // stale: logged out meanwhile, loadRuns() would see the next login's table
   strideFilling = true
   try {
-    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid)
+    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.merge)
     let changed = 0, gotStride = false
     for (const r of todo) {
       const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [r.healthkitUuid.toUpperCase()] } })
@@ -241,7 +262,7 @@ async function backfillStride(stale: () => boolean) {
       // Fewer splits now (distance access off, samples missing on this phone) → keep the saved ones
       const splits = mapped.splits.length >= r.splits.length ? mapped.splits : r.splits
       if (canon(splits) !== canon(r.splits) || mapped.strideM !== r.strideM || mapped.cadence !== r.cadence) {
-        writeChange('runs', 'update', { id: r.id, splits, stride_m: mapped.strideM, cadence: mapped.cadence })
+        fill(r.id, { splits, stride_m: mapped.strideM, cadence: mapped.cadence })
         changed++
       }
     }
@@ -261,7 +282,7 @@ async function backfillMiles(stale: () => boolean) {
   if (milesFilling || !m || stale()) return
   milesFilling = true
   try {
-    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.splitsMi)
+    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.merge && !r.splitsMi)
     let changed = 0, got = false
     for (const r of todo) {
       const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [r.healthkitUuid.toUpperCase()] } })
@@ -271,7 +292,7 @@ async function backfillMiles(stale: () => boolean) {
       if (stale()) return
       if (!mapped.splitsMi) continue
       got = true
-      writeChange('runs', 'update', { id: r.id, splits_mi: mapped.splitsMi })
+      fill(r.id, { splits_mi: mapped.splitsMi })
       changed++
     }
     const tries = Number(getMeta(MILE_TRIES_KEY) ?? 0) + 1
@@ -290,7 +311,7 @@ async function backfillBests(stale: () => boolean) {
   bestsFilling = true
   try {
     const todo = loadRuns().map(rowToRun)
-      .filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.bests && reaches(r.distanceKm, BEST_KM['5']))
+      .filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.merge && !r.bests && reaches(r.distanceKm, BEST_KM['5']))
     let changed = 0, got = false
     for (const r of todo) {
       const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [r.healthkitUuid.toUpperCase()] } })
@@ -300,7 +321,7 @@ async function backfillBests(stale: () => boolean) {
       if (stale()) return
       if (!bests) continue
       got = true
-      writeChange('runs', 'update', { id: r.id, bests })
+      fill(r.id, { bests })
       changed++
     }
     const tries = Number(getMeta(BESTS_TRIES_KEY) ?? 0) + 1
@@ -318,12 +339,12 @@ async function backfillIndoor(stale: () => boolean) {
   if (indoorFilling || !m || stale()) return
   indoorFilling = true
   try {
-    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid && r.indoor == null)
+    const todo = loadRuns().map(rowToRun).filter(r => r.source === 'apple_health' && r.healthkitUuid && !r.merge && r.indoor == null)
     const found = todo.length === 0 ? [] : await m.queryWorkoutSamples({ limit: 0, filter: { uuids: todo.map(r => r.healthkitUuid.toUpperCase()) } })
     if (stale()) return
     const inside = new Set(found.filter(w => indoor(w.metadata?.HKIndoorWorkout)).map(w => w.uuid.toLowerCase()))
     const mark = todo.filter(r => inside.has(r.healthkitUuid.toLowerCase()))
-    for (const r of mark) writeChange('runs', 'update', { id: r.id, indoor: true })
+    for (const r of mark) fill(r.id, { indoor: true })
     const tries = Number(getMeta(INDOOR_TRIES_KEY) ?? 0) + 1
     if (todo.length === 0 || found.length > 0 || tries >= INDOOR_TRIES) setMeta(INDOOR_BACKFILL, '1')
     else setMeta(INDOOR_TRIES_KEY, String(tries))
@@ -339,15 +360,47 @@ const quantity = (v: unknown): Q | undefined =>
 type HK = NonNullable<Awaited<ReturnType<typeof hk>>>
 type Workout = Awaited<ReturnType<HK['queryWorkoutSamples']>>[number]
 
-/** RA-40: readWorkout() + the Watch's own step distances, then real step names / goals from its plan (each unchanged when missing). */
-async function readWithPlan(m: HK, w: Workout, past: Parameters<typeof historyFor>[0]) {
-  const mapped = await readWorkout(m, w)
+/** RA-40: one workout as read, with real step names / goals from its plan and the Watch's own step distances (each unchanged when missing). */
+async function readPart(m: HK, w: Workout, past: Parameters<typeof historyFor>[0]): Promise<Part> {
+  const x = await readInput(m, w)
+  const mapped = mapWorkout(x.w, x.hr, x.dist, x.steps, x.stride)
   const [plan, kms] = (w.activities?.length ?? 0) >= 2 ? await Promise.all([getPlan(w.uuid), getStepKm(w.uuid)]) : [null, null]
-  return { ...mapped, segments: applyPlan(withStepKm(mapped.segments, kms), plan, historyFor(past, mapped.startedAt)) }
+  return { ...x, run: { ...mapped, segments: applyPlan(withStepKm(mapped.segments, kms), plan, historyFor(past, mapped.startedAt)) } }
+}
+const readWithPlan = async (m: HK, w: Workout, past: Parameters<typeof historyFor>[0]) => (await readPart(m, w, past)).run
+
+/** RA-66: these workouts as parts, oldest first. null = Health can't be read, or one isn't on this phone. */
+export async function readParts(uuids: string[]): Promise<Part[] | null> {
+  try {
+    const m = await hk()
+    if (!m) return null
+    const past = loadRuns().map(rowToRun), out: Part[] = []
+    for (const u of uuids) {
+      const [w] = await m.queryWorkoutSamples({ limit: 1, filter: { uuids: [u.toUpperCase()] } })
+      if (!w) return null
+      out.push(await readPart(m, w, past))
+    }
+    return out.sort((a, b) => a.w.start.getTime() - b.w.start.getTime())
+  } catch (e) { console.warn('[merge] not read', e); return null }
+}
+
+/** RA-66, after an undo: read these once more at the next import, in case the Watch had sent more while they were merged. */
+export const readAgainLater = (ids: string[]) =>
+  setMeta(LATE, JSON.stringify([...lateRuns().filter(x => !ids.includes(x.id)), ...ids.map(id => ({ id, end: Date.now() }))]))
+
+/** RA-66: a merged or undone run needs its route again, here and where someone may see it. */
+export function routesAgain() {
+  const epoch = getEpoch()
+  readRoutes(() => getEpoch() !== epoch).catch(e => console.warn('[routes] failed', e)).then(() => syncNow()).then(() => uploadRoutes())
 }
 
 /** One workout + its samples → Run (import and the RA-43 / RA-6 backfills). */
 async function readWorkout(m: HK, w: Workout) {
+  const x = await readInput(m, w)
+  return mapWorkout(x.w, x.hr, x.dist, x.steps, x.stride)
+}
+
+async function readInput(m: HK, w: Workout): Promise<Omit<Part, 'run'>> {
   const range = { filter: { date: { startDate: w.startDate, endDate: w.endDate } }, limit: 0, ascending: true }
   const src = w.sourceRevision.source.bundleIdentifier
   const [hr, dist, steps, stride, hrStat] = await Promise.all([
@@ -362,8 +415,8 @@ async function readWorkout(m: HK, w: Workout) {
   // ponytail: a third-party workout whose app wrote no samples gets no splits/cadence; RA-12 may refine.
   const own = <T extends { sourceRevision: { source: { bundleIdentifier: string } } }>(ss: readonly T[]) =>
     ss.filter(s => s.sourceRevision.source.bundleIdentifier === src)
-  return mapWorkout(
-    {
+  return {
+    w: {
       uuid: w.uuid, start: w.startDate, end: w.endDate, duration: w.duration, totalDistance: w.totalDistance,
       totalEnergyBurned: w.totalEnergyBurned,
       events: (w.events ?? []).map(e => ({ type: e.type, start: e.startDate, end: e.endDate })),
@@ -379,8 +432,8 @@ async function readWorkout(m: HK, w: Workout) {
         HKIndoorWorkout: w.metadata?.HKIndoorWorkout,
       },
     },
-    toSamples(hr), toSamples(own(dist)), toSamples(own(steps)), toSamples(own(stride)),
-  )
+    hr: toSamples(hr), dist: toSamples(own(dist)), steps: toSamples(own(steps)), stride: toSamples(own(stride)),
+  }
 }
 
 const toSamples = (ss: readonly { startDate: Date; endDate: Date; quantity: number }[]): Sample[] =>

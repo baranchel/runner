@@ -1,8 +1,8 @@
 // Pure data logic for the DB layer (no React Native imports, so `node src/db/sync.check.ts` can run it).
-import type { Run, RunEdits, SubType } from '../types/index.ts'
+import type { Merge, Run, RunEdits, SubType } from '../types/index.ts'
 
 /** Columns holding JSON: TEXT in SQLite, jsonb in Postgres. */
-export const JSON_COLS = ['splits', 'splits_mi', 'segments', 'hr_hist', 'hr_curve', 'weather', 'edits', 'sub_type', 'bests'] as const
+export const JSON_COLS = ['splits', 'splits_mi', 'segments', 'hr_hist', 'hr_curve', 'weather', 'edits', 'sub_type', 'bests', 'merge'] as const
 
 /** A run as stored (same snake_case columns locally and in the cloud), JSON columns parsed. */
 export interface RunRow {
@@ -36,6 +36,8 @@ export interface RunRow {
   indoor?: boolean | null     // RA-77: HealthKit-derived
   weather: Run['weather']
   photo?: string | null       // RA-70: never in HealthKit inserts
+  merge?: Merge | null        // RA-66: made from several runs; never in HealthKit inserts
+  merged_into?: string | null // RA-66: part of that run, hidden; never in HealthKit inserts
   edits: RunEdits
   updated_at?: string | null
 }
@@ -52,6 +54,7 @@ export function rowToRun(r: RunRow): Run {
     subType: r.sub_type ?? null,
     rpe: r.rpe ?? null,
     photo: r.photo ?? null,
+    merge: r.merge ?? null,
     indoor: r.indoor == null ? null : Boolean(r.indoor),  // SQLite: 1 / 0
     ...r.edits,
     edits: r.edits,
@@ -69,6 +72,10 @@ export function runToRow(r: Run): RunRow {
     edits: {},
   }
 }
+
+/** The Apple Health workouts a run is made of, oldest first: one, or the parts of a merged run (RA-66). */
+export const healthIds = (r: Pick<Run, 'healthkitUuid' | 'merge'>): string[] =>
+  r.merge ? r.merge.parts.map(p => p.uuid) : r.healthkitUuid ? [r.healthkitUuid] : []
 
 /** New edits after saving `patch`: a field equal to the HealthKit value is dropped (= not edited). */
 export function diffEdits(raw: Run, current: RunEdits, patch: RunEdits): RunEdits {

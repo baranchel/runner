@@ -21,6 +21,7 @@ export interface Segment {
    *  block = [blockIndex, iteration, iterations, stepsPerIteration]; kind = the plan step's purpose
    *  (absent on runs saved before effort levels, until the plan backfill rewrites them). */
   goal?: { km?: number; sec?: number; paceSec?: number; effort: Effort; kind?: 'work' | 'recovery'; block: [number, number, number, number]; planned?: PlannedDist }
+  part?: number   // RA-66: this step is a whole run of a merged one (its place, from 1); the user can label it
 }
 
 export interface Split {
@@ -40,6 +41,10 @@ export interface SubType { blocks: SubBlock[] }  // blocks: [] = the user chose 
 /** Fields the Edit Run modal can change. Stored in runs.edits, applied on top of HealthKit values. */
 export type EditFields = 'name' | 'distanceKm' | 'timeSec' | 'avgHr' | 'minHr' | 'maxHr' | 'elevGain'
 export type RunEdits = Partial<Pick<Run, EditFields>>
+
+/** RA-66: what a merged run was made from, oldest first (the first one is the run itself), and its own row from before.
+ *  rest = seconds stood still before this part. A coach gets only km, sec and rest. */
+export interface Merge { parts: { id: string; uuid: string; km: number; sec: number; rest: number }[]; before: Record<string, unknown> }
 
 export interface Run {
   id: string
@@ -72,6 +77,7 @@ export interface Run {
   rpe?: number | null       // RA-79: how hard it felt, 1–10, set by the user; null / absent = not rated
   indoor?: boolean | null   // RA-77: Apple Health's indoor flag; null / absent = unknown, treated as outdoor
   photo?: string | null     // RA-70: path in the bucket run-photos
+  merge?: Merge | null      // RA-66: this run was made from several; null / absent = a normal run
   edits?: RunEdits        // manual edits; the other fields already include them
 }
 

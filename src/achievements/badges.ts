@@ -1,6 +1,6 @@
 // RA-37: the 28 badges, when each was earned and its podium. Pure — `node src/achievements/achievements.check.ts`.
 // Everything is computed from the runs; nothing here is stored. Spec: docs/superpowers/specs/2026-12-15-achievements-design.md
-import { BEST_KEYS, BEST_KM, fastest, reaches, type BestKey, type Pt } from '../healthkit/bests.ts'
+import { BEST_KEYS, BEST_KM, fastest, reaches, type BestKey, type Pt, SAME_RUN } from '../healthkit/bests.ts'
 import { addDays, bucketKey } from '../insights/summary.ts'
 import type { Run } from '../types/index.ts'
 import type { WeekStart } from '../utils/units.ts'
@@ -65,12 +65,34 @@ export function timeForKm(r: Run, km: number): number | null {
   const k = badgeKm(km), d = k ? BEST_KM[k] : km
   if (r.timeSec <= 0 || !reaches(r.distanceKm, d)) return null
   // edited distance / time: the measured stretches no longer fit → average pace
-  if (r.edits?.distanceKm != null || r.edits?.timeSec != null) return Math.round((r.timeSec * d) / r.distanceKm)
-  if (k && r.bests) return r.bests[k] ?? null
-  if (r.splits.length === 0) return r.distanceKm <= d * 1.01 ? r.timeSec : null   // the whole run is that distance
+  const edited = r.edits?.distanceKm != null || r.edits?.timeSec != null
+  if (!edited && k && r.bests) return r.bests[k] ?? null
   let sec = 0
   const line: Pt[] = [[0, 0], ...r.splits.map((s): Pt => [s.km, (sec += s.timeSec)])]
-  return Math.min(r.timeSec, Math.round(fastest(line, d) ?? r.timeSec))
+  const times = stretches(r).filter(s => reaches(s.km, d)).flatMap(s => {
+    if (edited) return [Math.round((s.sec * d) / s.km)]
+    if (r.splits.length === 0) return s.km <= d * 1.01 ? [s.sec] : []   // the whole stretch is that distance
+    const a = s.fromKm, b = s.fromKm + s.km
+    const mine: Pt[] = r.merge ? [[a, s.fromSec], ...line.filter(p => p[0] > a && p[0] < b), [b, s.fromSec + s.sec]] : line
+    return [Math.min(s.sec, Math.round(fastest(mine, d) ?? s.sec))]
+  })
+  return times.length ? Math.min(...times) : null
+}
+/** What was run in one go: the whole run, or for a merged one (RA-66) the parts with less than a minute between them. */
+function stretches(r: Run): { fromKm: number; fromSec: number; km: number; sec: number }[] {
+  const out = [{ fromKm: 0, fromSec: 0, km: r.distanceKm, sec: r.timeSec }]
+  if (!r.merge) return out
+  out.length = 0
+  const sum = (k: 'km' | 'sec') => r.merge!.parts.reduce((n, p) => n + p[k], 0)
+  const fk = r.distanceKm / sum('km'), fs = r.timeSec / sum('sec')   // not 1 only when the merged run itself was corrected
+  let km = 0, sec = 0
+  for (const p of r.merge.parts) {
+    const last = out[out.length - 1]
+    if (last && p.rest < SAME_RUN) { last.km += p.km * fk; last.sec += p.sec * fs }
+    else out.push({ fromKm: km, fromSec: sec, km: p.km * fk, sec: p.sec * fs })
+    km += p.km * fk; sec += p.sec * fs
+  }
+  return out
 }
 /** The badge distance this is (21.1 → half marathon), if any. */
 export const badgeKm = (km: number): BestKey | undefined => BEST_KEYS.find(k => Math.abs(BEST_KM[k] - km) <= 0.01)

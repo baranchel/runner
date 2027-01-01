@@ -2,7 +2,7 @@
 /// <reference types="node" />
 import type { Run } from '../types/index.ts'
 import { readFileSync } from 'node:fs'
-import { cloudKey, diffEdits, filterPulled, fromCloud, rowToRun, runToRow } from './merge.ts'
+import { cloudKey, diffEdits, filterPulled, fromCloud, healthIds, rowToRun, runToRow } from './merge.ts'
 
 function eq(actual: unknown, expected: unknown, msg: string) {
   const a = JSON.stringify(actual), e = JSON.stringify(expected)
@@ -96,7 +96,7 @@ eq(/\brpe\b/.test(src('../healthkit/importRuns.ts')), false, 'the import never w
 eq(/update'[^\n]*\bnotes\b/.test(src('../healthkit/importRuns.ts')), false, 'no backfill writes the notes')
 eq(src('./queries.ts').includes("'rpe', 'indoor'"), true, 'rpe and indoor are synced runs columns')
 eq(src('./schema.ts').includes("key = 'pulled:runs'"), true, 'runs are pulled again after the update')
-eq(src('./queries.ts').includes("'weather', 'photo', 'edits'"), true, 'run photo is a synced column')
+eq(src('./queries.ts').includes("'weather', 'photo', 'merge', 'merged_into', 'edits'"), true, 'run photo is a synced column')
 eq(/\bphoto\b/.test(src('../healthkit/importRuns.ts')), false, 'the import never writes the photo')
 eq(rowToRun({ ...runToRow(raw), photo: 'a/b.jpg' }).photo, 'a/b.jpg', 'photo → photo')
 eq('photo' in runToRow({ ...raw, photo: 'a/b.jpg' }), false, 'photo left out of the insert')
@@ -120,5 +120,19 @@ eq(src('../api/sync.ts').includes('ignoreDuplicates: true'), true, 'cloud insert
 eq(src('./sync.ts').includes("'races', 'my_races'"), true, 'races are pulled before my races')
 eq(src('./queries.ts').includes('DELETE FROM races; DELETE FROM my_races;'), true, 'logout clears the races')
 eq(src('../store/useRaceStore.ts').includes("writeChange('races'"), false, 'the shared list is never written by the app')
+
+// RA-66: merged runs. An import never writes these two, and a part stays out of every list
+eq(['merge', 'merged_into'].some(k => k in runToRow(raw)), false, 'merge columns left out of the insert')
+eq(src('./queries.ts').includes("'photo', 'merge', 'merged_into', 'edits'"), true, 'merge columns are synced')
+eq(src('./queries.ts').includes('merged_into IS NULL'), true, 'loadRuns leaves the parts out')
+eq(src('./schema.ts').includes("ADD COLUMN merged_into TEXT; DELETE FROM sync_state WHERE key = 'pulled:runs'"), true, 'runs are pulled again: an older app version may have dropped the two columns')
+eq(src('../healthkit/importRuns.ts').includes('...hiddenRuns()'), true, 'parts of merged runs are never imported again')
+eq(src('../healthkit/importRuns.ts').match(/!r\.merge\b/g)?.length, 5, 'no backfill reads a merged run')
+eq(src('../healthkit/importRuns.ts').match(/fill\(r\.id, /g)?.length, 5, 'nor writes into one that was merged meanwhile')
+const two = { parts: [{ id: 'a', uuid: 'a', km: 1, sec: 300, rest: 0 }, { id: 'b', uuid: 'b', km: 1, sec: 300, rest: 9 }], before: {} }
+eq([healthIds({ healthkitUuid: 'a', merge: null }), healthIds({ healthkitUuid: 'a', merge: two }), healthIds({ healthkitUuid: '' })], [['a'], ['a', 'b'], []], 'the workouts a run is made of')
+
+eq(src('./sync.ts').includes("setMeta('pulled:runs', '')"), true, 'a refused merge takes the runs from the cloud')
+eq(src('./queries.ts').includes("{ id, merged_into"), false, 'a part is never sent: the cloud hides it with the merged run')
 
 console.log('sync.check: all passed')
