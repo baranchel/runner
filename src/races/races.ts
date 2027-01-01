@@ -203,14 +203,17 @@ export function month(ym: string, d: Shown, ws: WeekStart): (Cell | null)[] {
   })
 }
 
-/** The big number over the page. */
-export type Top = { kind: 'km'; km: number; runs: number } | { kind: 'left'; left: Left; name: string } | { kind: 'races'; n: number }
+/** The big number over the page. ran = what I ran so far, in this month only. */
+export type Ran = { km: number; runs: number }
+export type Top = { kind: 'km' } & Ran | ({ kind: 'left'; left: Left; name: string } | { kind: 'races'; n: number }) & { ran?: Ran }
+/** A past month: what I ran. This one and later: the time to my next race from that month on, or how many races are still to come in it. */
 export function top(ym: string, d: Shown): Top {
-  if (ym <= monthOf(d.today)) {
-    const runs = d.runs.filter(r => monthOf(r.date) === ym)
-    return { kind: 'km', km: runs.reduce((s, r) => s + r.distanceKm, 0), runs: runs.length }
+  const now = monthOf(d.today), runs = d.runs.filter(r => monthOf(r.date) === ym), all: Ran = { km: runs.reduce((s, r) => s + r.distanceKm, 0), runs: runs.length }
+  if (ym < now) return { kind: 'km', ...all }
+  const ran = ym === now && all.km > 0 ? { ran: all } : {}
+  for (const m of coming(d.mine, d.now)) {
+    const l = monthOf(m.date) >= ym ? leftTo(m, d.now) : null   // null: before this month, or started already
+    if (l) return { kind: 'left', left: l, name: m.name, ...ran }
   }
-  const next = coming(d.mine, d.now)[0], l = next && leftTo(next, d.now)
-  if (l) return { kind: 'left', left: l, name: next.name }
-  return { kind: 'races', n: d.races.filter(r => monthOf(r.date) === ym && !r.cancelled).length }
+  return { kind: 'races', n: d.races.filter(r => monthOf(r.date) === ym && r.date >= d.today && !r.cancelled).length, ...ran }
 }

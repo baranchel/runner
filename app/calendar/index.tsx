@@ -96,7 +96,7 @@ export default function Calendar() {
     router.push({ pathname: '/race/[id]', params: { id: i.race?.id ?? i.key, ...(km ? { km: String(km) } : {}) } })   // opens on the distance looked for
   }
   const onPick = useCallback((d: string) => { setLanded(null); setPicked(p => (p === d ? null : d)) }, [])
-  const head = top(ym, { ...shown, mine: all }), monthName = MONTHS[Number(ym.slice(5)) - 1]
+  const head = top(ym, { ...shown, mine: all, now: Date.now() }), monthName = MONTHS[Number(ym.slice(5)) - 1]
   const [big, line] = head.kind === 'km' ? [fmtDistance(head.km, unit), `${head.runs} ${head.runs === 1 ? 'run' : 'runs'} in ${monthName}`]
     : head.kind === 'left' ? [inWords(head.left).split(' ')[0], `${inWords(head.left).split(' ')[1]} to ${head.name}`]
     : [String(head.n), `${head.n === 1 ? 'race' : 'races'} in ${monthName}`]
@@ -126,6 +126,7 @@ export default function Calendar() {
         <View style={s.top}>
           <RollingNumber roll={turns} style={s.big} text={big} />
           <Text style={[font.support, s.middle]}>{line}</Text>
+          {head.kind !== 'km' && head.ran && <Text style={[font.caption, s.middle]}>{fmtDistance(head.ran.km, unit)} in {head.ran.runs} {head.ran.runs === 1 ? 'run' : 'runs'} so far this month</Text>}
         </View>
 
         <WallCalendar ym={ym} min={min} max={max} onMonth={to} cells={cells} look={look} say={say} weekStart={weekStart} today={today} picked={picked} pop={landed?.date ?? null} onPick={onPick} />
