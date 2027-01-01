@@ -95,6 +95,8 @@ export default function RootLayout() {
           <Stack.Screen name="friend-run/[owner]/[id]" options={detail} />
           <Stack.Screen name="friend-run/[owner]/[id]/map" options={liveMap} />
           <Stack.Screen name="trainee/[tid]" options={detail} />
+          {/* solid: the search chips sit fixed under the bar */}
+          <Stack.Screen name="trainee/[tid]/runs" options={{ ...solidHeader, title: '' }} />
           <Stack.Screen name="trainee/[tid]/run/[id]" options={detail} />
           <Stack.Screen name="trainee/[tid]/run/[id]/map" options={liveMap} />
           <Stack.Screen name="trainee/[tid]/run/[id]/segments" options={sheet('Segments')} />

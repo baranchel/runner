@@ -105,6 +105,12 @@ export default function TraineePage() {
   return (
     <>
       <Stack.Screen options={{ title: under ? name : '' }} />
+      <Stack.Toolbar placement="right">
+        {source && source.runs.length > 0 && (
+          <Stack.Toolbar.Button icon="magnifyingglass" accessibilityLabel={`Search ${first}'s runs`}
+            onPress={() => router.push({ pathname: '/trainee/[tid]/runs', params: { tid, name } })} />
+        )}
+      </Stack.Toolbar>
       {source ? (
         <RunSourceProvider value={source}>
           <Animated.FlatList
