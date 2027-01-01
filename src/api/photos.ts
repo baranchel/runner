@@ -30,7 +30,15 @@ async function clear(store: Bucket, folder: string, keep?: string | null, search
   }
 }
 export const deletePhotos = (userId: string, keep?: string | null) => clear(bucket(), userId, keep)
-export const deleteRunPhotos = (userId: string) => clear(runBucket(), userId)
+/** For account deletion. The rows first: if the deletion fails afterwards, no run points at a file that is gone. */
+export async function deleteRunPhotos(userId: string): Promise<boolean> {
+  try {
+    const res = await within(supabase.from('runs').update({ photo: null }).eq('user_id', userId).not('photo', 'is', null))
+    return !!res && !res.error && clear(runBucket(), userId)
+  } catch {
+    return false
+  }
+}
 
 /** Upload, then point the row at the file. false = the server didn't confirm. */
 async function swap(store: Bucket, path: string | null, uri: string | null,
