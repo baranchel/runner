@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { Stack, useFocusEffect, useRouter } from 'expo-router'
+import { Bell } from '../../../src/components/Bell'
+import { MeButton } from '../../../src/components/MeButton'
 import { Icon, type IconName } from '../../../src/components/Icon'
 import { Section } from '../../../src/components/ui'
 import { RaceCountdown } from '../../../src/components/Countdown'
@@ -522,7 +524,10 @@ function RecapInvite({ router }: { router: ReturnType<typeof useRouter> }) {
 export default function Dashboard() {
   const router = useRouter()
   return (
-    // the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view
+    <>
+    <Stack.Toolbar placement="left"><Stack.Toolbar.View><Bell /></Stack.Toolbar.View></Stack.Toolbar>
+    <Stack.Toolbar placement="right"><Stack.Toolbar.View hidesSharedBackground><MeButton /></Stack.Toolbar.View></Stack.Toolbar>
+    {/* the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view */}
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={shape.screen} contentContainerStyle={s.content}>
       <NewRunCard router={router} />
       <RaceInvites />
@@ -534,6 +539,7 @@ export default function Dashboard() {
       <WeekCard />
       <RecentRuns router={router} />
     </ScrollView>
+    </>
   )
 }
 

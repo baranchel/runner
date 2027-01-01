@@ -6,13 +6,11 @@ import { useNews } from '../../src/achievements/useAchievements'
 import { DrawDotIcon, type DotIcon } from '../../src/components/TabDot'
 import { syncNow } from '../../src/db/sync'
 import { reloadPeople } from '../../src/friends/endLinks'
-import { waiting } from '../../src/friends/friends'
+import { useWaiting } from '../../src/friends/useWaiting'
 import { onMessages } from '../../src/notify/native'
 import { press } from '../../src/notify/buttons'
-import { useFriendsStore } from '../../src/store/useFriendsStore'
-import { useCoachStore } from '../../src/store/useCoachStore'
 import { unitsNow, useProfileStore, useZoneStarts } from '../../src/store/useProfileStore'
-import { useNewTargets, useTargetStore } from '../../src/store/useTargetStore'
+import { useTargetStore } from '../../src/store/useTargetStore'
 import { palette } from '../../src/utils/tokens'
 
 // Spec: docs/superpowers/specs/2026-12-18-design-refresh-design.md §1 — opens on Home.
@@ -73,9 +71,7 @@ export default function TabLayout() {
   useTaps()
   useSavedZones()
   useSavedWeek()
-  const newTargets = useNewTargets()
-  const coachRequests = useCoachStore(s => s.home?.received.length ?? 0)  // RA-49
-  const news = useFriendsStore(s => waiting(s.home, coachRequests, newTargets))
+  const news = useWaiting()
   const [dotIcon, setDotIcon] = useState<DotIcon | null>(null)  // People with a small red dot; until it is drawn, iOS's own badge
   return (
     <>

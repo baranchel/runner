@@ -7,10 +7,6 @@ import { FriendsList } from '../../../src/components/FriendsList'
 import { Segmented } from '../../../src/components/Segmented'
 import { Side } from '../../../src/components/Side'
 import { TraineesList } from '../../../src/components/TraineesList'
-import { waiting } from '../../../src/friends/friends'
-import { useCoachStore } from '../../../src/store/useCoachStore'
-import { useFriendsStore } from '../../../src/store/useFriendsStore'
-import { useNewTargets } from '../../../src/store/useTargetStore'
 
 const VIEWS = [{ key: 'friends', label: 'Friends' }, { key: 'trainees', label: 'Trainees' }] as const
 
@@ -20,16 +16,13 @@ export default function People() {
   const { side } = useLocalSearchParams<{ side?: string }>()  // RA-59: a tapped daily review
   useEffect(() => { if (side === 'trainees') { setView('trainees'); router.setParams({ side: undefined }) } }, [side])
   const [list, setList] = useState(false)  // Friends as a list of people; opens on the feed
-  const coachRequests = useCoachStore(s => s.home?.received.length ?? 0)
-  const newTargets = useNewTargets()
-  const news = useFriendsStore(s => waiting(s.home, coachRequests, newTargets))
   const bar = useMemo(() => ({ headerTitle: () => <Segmented options={VIEWS} value={view} onChange={setView} width={220} /> }), [view])  // same object between renders, so the bar isn't re-set every time
   return (
     <>
       <Stack.Screen options={bar} />
       {/* one button on each side, the same for Friends and Trainees: the switch between them must not move (Bar, 2026-12-19) */}
       <Stack.Toolbar placement="left">
-        <Stack.Toolbar.View><Bell news={news} onPress={() => router.push('/friends/waiting')} /></Stack.Toolbar.View>
+        <Stack.Toolbar.View><Bell /></Stack.Toolbar.View>
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button icon="person.badge.plus" accessibilityLabel="Add a friend or a runner" onPress={() => router.push('/friends')} />
