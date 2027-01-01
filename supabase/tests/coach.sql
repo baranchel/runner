@@ -24,6 +24,7 @@ begin
   insert into public.runs (id, user_id, name, date, started_at, distance_km, time_sec, source, splits)
     values (r0, ann, 'Old', '2025-06-01', '2025-06-01T06:00:00Z', 5, 1500, 'apple_health', '[]'),
            (r2, ann, 'Later', '2026-06-03', '2026-06-03T07:00:00Z', 4, 1300, 'apple_health', '[]');
+  update public.runs set photo = ann || '/' || r1 || '_a.jpg' where id = r1;
 
   set local role authenticated;
 
@@ -69,9 +70,10 @@ begin
   assert run ->> 'notes' = 'secret note' and (run ->> 'calories')::float8 = 600 and run -> 'weather' ->> 'tempC' = '20'
     and run -> 'splits' -> 0 ->> 'avgHr' = '149' and run -> 'hr_hist' ->> '180' = '40' and run ->> 'shoe_id' = shoe::text, 'every running field';
   assert (run ->> 'rpe')::int = 7 and not run ? 'indoor', 'effort always, the treadmill only with maps (routes.sql)';
+  assert run ->> 'photo' = ann || '/' || r1 || '_a.jpg' and public.can_see_run_photo(run ->> 'photo'), 'the coach sees the photo';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(run) k;
   assert keys = array['avg_hr', 'bests', 'cadence', 'calories', 'date', 'distance_km', 'edits', 'elev_gain', 'healthkit_uuid', 'hr_curve', 'hr_hist',
-    'id', 'max_hr', 'min_hr', 'name', 'needs_type', 'notes', 'rpe', 'segments', 'shoe_id', 'source', 'splits', 'splits_mi', 'started_at',
+    'id', 'max_hr', 'min_hr', 'name', 'needs_type', 'notes', 'photo', 'rpe', 'segments', 'shoe_id', 'source', 'splits', 'splits_mi', 'started_at',
     'stride_m', 'sub_type', 'time_sec', 'type_id', 'weather'], format('run fields %s', keys);
   assert j -> 'zoneStarts' = '[120,140,160,180]' and jsonb_array_length(j -> 'types') = 7 and j -> 'shoes' -> 0 ->> 'model' = 'Pegasus', 'types, shoes, zones';
   select array_agg(k order by k collate "C") into keys from jsonb_object_keys(j) k;
@@ -106,6 +108,7 @@ begin
   assert jsonb_array_length(public.coach_home('2026-06-01') -> 'sent') = 1, 'the other direction stays';
   perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
   assert public.trainee_data(ann) is null and public.coach_home('2026-06-01') -> 'trainees' = '[]', 'removed coach sees nothing';
+  assert not public.can_see_run_photo(ann || '/' || r1 || '_a.jpg'), 'and not after';
   assert jsonb_array_length(public.coach_home('2026-06-01') -> 'received') = 1, 'the request the other way waits';
 
   reset role;

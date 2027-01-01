@@ -109,6 +109,7 @@ if (!hasColumn('runs', 'indoor')) db.execSync('ALTER TABLE runs ADD COLUMN indoo
 if (!hasColumn('profiles', 'notify')) db.execSync("ALTER TABLE profiles ADD COLUMN notify TEXT; DELETE FROM sync_state WHERE key = 'pulled:profiles';")
 // RA-71: profile photo. Pull the profile again: an older app version may have dropped it.
 if (!hasColumn('profiles', 'photo')) db.execSync("ALTER TABLE profiles ADD COLUMN photo TEXT; DELETE FROM sync_state WHERE key = 'pulled:profiles';")
+if (!hasColumn('runs', 'photo')) db.execSync("ALTER TABLE runs ADD COLUMN photo TEXT; DELETE FROM sync_state WHERE key = 'pulled:runs';")  // RA-70
 // RA-67: the shared list of races (only ever pulled) and the user's own ones.
 db.execSync(`CREATE TABLE IF NOT EXISTS races (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, date TEXT NOT NULL, confirmed INTEGER NOT NULL DEFAULT 1, city TEXT, code TEXT NOT NULL,

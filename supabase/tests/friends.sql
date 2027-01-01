@@ -34,6 +34,11 @@ begin
     update public.profiles set photo = 'https://example.com/x.jpg' where user_id = bob;
     raise exception 'web address accepted as photo';
   exception when check_violation then null; end;
+  update public.runs set photo = ann || '/' || r1 || '_a.jpg' where id = r1;
+  begin
+    update public.runs set photo = bob || '/' || r1 || '_a.jpg' where id = r1;
+    raise exception 'run photo from another folder accepted';
+  exception when check_violation then null; end;
 
   set local role authenticated;
 
@@ -73,6 +78,16 @@ begin
   -- Bob, now a friend
   perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
   assert public.friends_home() -> 'friends' -> 0 -> 'shares' = '["route", "notes"]', 'the other side keeps its own sharing';
+  assert not public.can_see_run_photo(ann || '/' || r1 || '_a.jpg') and not public.friend_run(ann, r1) ? 'photo', 'no photo without the share';
+  perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+  assert public.set_shares(bob, array['route', 'photo']), 'share the photo';
+  perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
+  assert public.can_see_run_photo(ann || '/' || r1 || '_a.jpg') and public.friend_run(ann, r1) ->> 'photo' = ann || '/' || r1 || '_a.jpg'
+    and public.friend_feed() -> 0 ->> 'photo' is not null, 'photo with the share';
+  assert not public.can_see_run_photo(ann || '/' || r1 || '_old.jpg') and not public.can_see_run_photo('junk'), 'only the current file';
+  perform set_config('request.jwt.claims', json_build_object('sub', ann, 'role', 'authenticated')::text, true);
+  assert public.set_shares(bob, array['route']), 'back to the map';
+  perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
   j := public.friend_feed();
   assert jsonb_array_length(j) = 1, 'feed: the run before the start date is hidden';
   assert j -> 0 -> 'person' ->> 'name' = 'Ann Archer' and (j -> 0 ->> 'distanceKm')::float8 = 10.5, 'feed: full name, corrected distance';

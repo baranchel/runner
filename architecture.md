@@ -543,6 +543,16 @@ Spec `docs/superpowers/specs/2026-12-31-profile-picture-design.md`. Needs build 
 - **Saving:** server first (`savePhoto()`, `src/api/photos.ts`): upload, set the column, delete every other file in the folder, then write the phone's copy with `setLocalPhoto()` (never the outbox). Delete account removes the files before `delete_account()`; a user removed by hand in the dashboard leaves files behind.
 - **Screens:** `Face` in `Person.tsx` draws initials with the photo on top. A person passed between pages carries `photo` next to `name`. Choosing: `pickPhoto()` (iOS square crop, 512 px JPEG), from the circle on More.
 
+## Run photo (RA-70)
+
+Spec `docs/superpowers/specs/2027-01-01-run-photo-design.md`, plan `docs/superpowers/plans/2027-01-01-run-photo.md`. Needs build 1.7.0 and `supabase/migrations/2027-01-01-run-photo.sql`.
+
+- **Data:** `runs.photo` = `<user id>/<run id>_<random>.jpg` in the private bucket `run-photos` (a check ties the path to the row), null = none. One photo per run. An import never writes it.
+- **Who reads:** the owner; `public.can_see_run_photo(path)` lets in a friend whose shares include `photo` and the coach. `photo` travels in `shared_run()`, `friend_feed()` (with the share only) and `coached_run()`.
+- **Saving:** `syncNow()`, then `saveRunPhoto()` (`src/api/photos.ts`): upload, set the column, delete the run's other files; then `setLocalRunPhoto()`, never the outbox. Delete account removes the files first; logout clears the picture cache.
+- **Showing:** `RunPhoto.tsx`: the cached file by path, else a signed address (1 hour, asked for in batches). A friend who stops sharing stops new addresses; a picture already on a phone stays until logout.
+- **Screens:** `RunHeader.tsx` (own, trainee's and friend's run): photo, else the map framed between the bar and the numbers (`frame()` top / bottom). Under a header the map card is last. Run cards show the photo in place of the map.
+
 ## Coach (RA-49)
 
 Spec `docs/superpowers/specs/2026-12-18-coach-design.md`, plan `docs/superpowers/plans/2026-12-18-coach.md`. First version, covers the coach parts of RA-49 / RA-51 / RA-52. Not yet: coach code (RA-50, Bar still decides who may coach and how), a trainee asking for a coach, comments, groups.

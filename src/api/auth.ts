@@ -5,7 +5,7 @@ import * as Crypto from 'expo-crypto'
 import * as Linking from 'expo-linking'
 import { AppState } from 'react-native'
 import { supabase } from './supabase'
-import { deletePhotos, savePhoto } from './photos'
+import { deletePhotos, deleteRunPhotos, savePhoto } from './photos'
 import { authErrorMessage, type AuthErrorLike } from './authErrors'
 import { splitName } from '../utils/profile'
 
@@ -132,7 +132,7 @@ export async function deleteAccount(): Result {
     // The files first: deleting the account in SQL would leave them in storage (RA-71).
     const { data } = await supabase.auth.getSession()
     const id = data.session?.user.id
-    if (id && !((await savePhoto(id, null)) && (await deletePhotos(id)))) return "Couldn't delete your photo. Check your internet and try again."
+    if (id && !((await savePhoto(id, null)) && (await deletePhotos(id)) && (await deleteRunPhotos(id)))) return "Couldn't delete your photos. Check your internet and try again."
     const { error } = await supabase.rpc('delete_account')
     if (error) return authErrorMessage(error)
     await supabase.auth.signOut({ scope: 'local' })  // user no longer exists server-side; just clear the device

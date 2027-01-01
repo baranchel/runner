@@ -7,12 +7,13 @@ import { HrRangeBarsChart } from '../../../src/components/Chart'
 import { EffortLine } from '../../../src/components/FeelCard'
 import { MapCard } from '../../../src/components/MapCard'
 import { PersonRow } from '../../../src/components/Person'
+import { RunHeader } from '../../../src/components/RunHeader'
 import { Reactions } from '../../../src/components/Reactions'
 import { SegmentsTable } from '../../../src/components/SegmentsTable'
 import { SplitsTable } from '../../../src/components/SplitsTable'
 import { Treadmill } from '../../../src/components/Treadmill'
 import { asRun, withKudos, type FriendRun } from '../../../src/friends/friends'
-import { theirPicture } from '../../../src/routes/picture'
+import { hasLiveMap, theirPicture } from '../../../src/routes/picture'
 import { asLine } from '../../../src/routes/timed'
 import { useFriendsStore } from '../../../src/store/useFriendsStore'
 import { useUnits } from '../../../src/store/useProfileStore'
@@ -83,12 +84,24 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
   if (run.cadence != null) stats.push(['Cadence', `${Math.round(run.cadence)} spm`])
   if (run.strideM != null) stats.push(['Stride length', `${run.strideM.toFixed(2)} m`])
 
+  // RA-70: like the own run screen, with what they share
+  const header = !!(run.photo || route)
+  const toMap = () => router.push(`/friend-run/${run.owner}/${run.id}/map`)
+  const color = run.typeHue != null ? runTypeColor(run.typeHue) : palette.running
+  const map = route && <MapCard picture={theirPicture(run.owner, run.id)} route={route} color={color} onPress={toMap} />
+  const top: [string, string][] = stats.slice(1, run.avgHr != null ? 4 : 3)   // time, pace, and HR when shared
+
   return (
     <>
-      <PersonRow name={run.person.name} photo={run.person.photo} sub={fmtDateFull(run.date)} />
+      {header && (
+        <RunHeader photo={run.photo} route={route} picture={theirPicture(run.owner, run.id)} color={color}
+          title={run.name} sub={fmtDateFull(run.date)} distance={fmtDistance(run.distanceKm, dist)} stats={top}
+          onMap={hasLiveMap ? toMap : undefined} />
+      )}
+      <PersonRow name={run.person.name} photo={run.person.photo} sub={header ? undefined : fmtDateFull(run.date)} />
       {run.name !== undefined && (
         <View style={{ gap: 6 }}>
-          <Text style={s.title}>{run.name}</Text>
+          {!header && <Text style={s.title}>{run.name}</Text>}
           <View style={s.typeRow}>
             <View style={[s.typeDot, { backgroundColor: typeColor }]} />
             <Text style={s.type}>{run.typeName ?? 'Unclassified'}</Text>
@@ -96,13 +109,9 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
           {sub && <Text style={[s.type, listDigits]}>{sub}</Text>}
         </View>
       )}
-      {route && (
-        <MapCard picture={theirPicture(run.owner, run.id)} route={route} color={run.typeHue != null ? runTypeColor(run.typeHue) : palette.running}
-          onPress={() => router.push(`/friend-run/${run.owner}/${run.id}/map`)} />
-      )}
-      {!route && run.indoor && <Treadmill height={100} radius={14} card />}
+      {!header && run.indoor && <Treadmill height={100} radius={14} card />}
       <View style={s.grid}>
-        {stats.map(([k, v]) => (
+        {(header ? stats.slice(top.length + 1) : stats).map(([k, v]) => (
           <View key={k} style={s.stat}><Text style={s.statLabel}>{k}</Text><Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{v}</Text></View>
         ))}
       </View>
@@ -128,6 +137,7 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
           </View>
         </Section>
       ) : null}
+      {header && map}
     </>
   )
 }

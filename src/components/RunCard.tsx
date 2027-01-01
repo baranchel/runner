@@ -10,6 +10,7 @@ import { fmtDate, fmtDistance, fmtDuration, fmtPace } from '../utils/format'
 import { font, listDigits, palette, runTypeColor, shape } from '../utils/tokens'
 import { Badge, placeColor } from './Badge'
 import { RouteMap } from './RouteMap'
+import { RunPhoto } from './RunPhoto'
 import { Treadmill } from './Treadmill'
 import { Check } from './ui'
 
@@ -49,13 +50,14 @@ export const RunCard = memo(function RunCard({ run, unit, checked, onPress, disa
       style={[s.card, checked && s.cardChecked, disabled && { opacity: 0.35 }]}
       activeOpacity={0.7}
       disabled={disabled}
-      accessibilityLabel={[isNew && 'New', run.name, typeName, sub, fmtDate(run.date), treadmill && 'Treadmill', ...stats(fmtDuration(run.timeSec)), extra, won.length > 0 && `${won.length} achievement${won.length > 1 ? 's' : ''}`].filter(Boolean).join('. ')}
+      accessibilityLabel={[isNew && 'New', run.name, typeName, sub, fmtDate(run.date), treadmill && 'Treadmill', run.photo && 'Photo', ...stats(fmtDuration(run.timeSec)), extra, won.length > 0 && `${won.length} achievement${won.length > 1 ? 's' : ''}`].filter(Boolean).join('. ')}
       accessibilityState={checked === undefined ? undefined : { selected: checked }}
       onPress={() => (onPress ? onPress(run) : router.push(`${base}/${run.id}`))}
     >
-      {maps && (   // a trainee who wasn't told yet that a coach sees maps: no empty boxes
+      {(maps || run.photo) && (   // a trainee who wasn't told yet that a coach sees maps: no empty boxes
         <View>
-          {treadmill ? <Treadmill width={MAP} height={MAP} />
+          {run.photo ? <RunPhoto path={run.photo} style={{ width: MAP, height: MAP, borderRadius: 10 }} />
+            : treadmill ? <Treadmill width={MAP} height={MAP} />
             : <RouteMap runId={picture} route={route} color={typeColor} width={MAP} height={MAP} />}
           {checked !== undefined && <View style={s.check}><Check on={checked} /></View>}
         </View>

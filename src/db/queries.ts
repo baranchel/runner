@@ -1,5 +1,6 @@
 // All local reads/writes. Every user change goes through writeChange (local row + outbox, one transaction).
 import type { SQLiteBindValue } from 'expo-sqlite'
+import { Image } from 'expo-image'
 import { db } from './schema'
 import { JSON_COLS, filterPulled, type RunRow } from './merge'
 import type { ProfileRow } from '../utils/profile'
@@ -16,7 +17,7 @@ export type OpKind = 'insert' | 'update' | 'delete'
 
 const COLS: Record<Table, readonly string[]> = {
   runs: ['id', 'healthkit_uuid', 'type_id', 'name', 'date', 'started_at', 'distance_km', 'time_sec', 'avg_hr', 'max_hr',
-    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'rpe', 'indoor', 'weather', 'edits', 'updated_at'],
+    'min_hr', 'elev_gain', 'cadence', 'stride_m', 'calories','source', 'notes', 'splits', 'splits_mi', 'bests', 'segments', 'hr_hist', 'hr_curve', 'needs_type', 'shoe_id', 'sub_type', 'rpe', 'indoor', 'weather', 'photo', 'edits', 'updated_at'],
   run_types: ['id', 'name', 'hue', 'deleted', 'default_shoe_id', 'updated_at'],
   profiles: ['id', 'unit', 'temp_unit', 'weight_unit', 'height_unit', 'week_start', 'first_name', 'last_name', 'dob', 'sex', 'height_cm', 'weight_kg', 'resting_hr',
     'vo2max', 'hr_max', 'hr_max_manual', 'zone_method', 'lthr', 'zone_bounds', 'insights_layout', 'badges_seen', 'runs_from', 'username', 'zone_starts', 'notify', 'photo', 'updated_at'],
@@ -108,6 +109,12 @@ export const ensureProfileRow = (userId: string) =>
 export function setLocalPhoto(userId: string, path: string | null) {
   ensureProfileRow(userId)
   db.runSync('UPDATE profiles SET photo = ? WHERE id = ?', [path, userId])
+}
+
+/** RA-70: like setLocalPhoto, the server already has it. */
+export function setLocalRunPhoto(id: string, path: string | null) {
+  forget('runs', id)
+  db.runSync('UPDATE runs SET photo = ? WHERE id = ?', [path, id])
 }
 
 function upsertLocal(tbl: Table, row: Record<string, unknown>) {
@@ -212,4 +219,5 @@ export function clearAll() {
   parsed.clear()
   db.execSync('DELETE FROM runs; DELETE FROM run_types; DELETE FROM profiles; DELETE FROM shoes; DELETE FROM targets; DELETE FROM races; DELETE FROM my_races; DELETE FROM routes; DELETE FROM pending_ops; DELETE FROM sync_state;')
   clearPictures()
+  Image.clearDiskCache().catch(() => {})  // RA-70: other people's run photos
 }

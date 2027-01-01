@@ -35,6 +35,7 @@ export interface RunRow {
   rpe?: number | null         // RA-79: never in HealthKit inserts
   indoor?: boolean | null     // RA-77: HealthKit-derived
   weather: Run['weather']
+  photo?: string | null       // RA-70: never in HealthKit inserts
   edits: RunEdits
   updated_at?: string | null
 }
@@ -50,6 +51,7 @@ export function rowToRun(r: RunRow): Run {
     shoeId: r.shoe_id ?? null,
     subType: r.sub_type ?? null,
     rpe: r.rpe ?? null,
+    photo: r.photo ?? null,
     indoor: r.indoor == null ? null : Boolean(r.indoor),  // SQLite: 1 / 0
     ...r.edits,
     edits: r.edits,

@@ -22,6 +22,7 @@ eq(toggleShare(['shoe', 'route'], 'splits'), ['route', 'splits', 'shoe'], 'on, i
 eq(toggleShare(['shoe', 'notes'], 'effort'), ['notes', 'effort', 'shoe'], 'effort is its own switch')
 eq(sharesText(['effort']), 'date, distance, time, pace, effort', 'effort by name')
 eq(sharesText([]), 'date, distance, time, pace', 'basics are always shared')
+eq(sharesText(['photo']), 'date, distance, time, pace, photos', 'the photo switch')
 eq(sharesText(['splits', 'route']), 'date, distance, time, pace, map, splits', 'what a request offers')
 
 // names

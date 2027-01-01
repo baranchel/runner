@@ -10,11 +10,11 @@ import { Icon } from './Icon'
 const SETTLE_MS = 250   // rows that only fly past while scrolling don't ask for a new map
 
 /** `detail`: the big map on the run screen, with the full Apple Maps look and start / finish dots. */
-export function RouteMap({ runId, route, color, width, height, radius = 10, line = 4, detail = false }: {
-  runId: string; route: Pt[] | null; color: string; width: number; height: number; radius?: number; line?: number; detail?: boolean
+export function RouteMap({ runId, route, color, width, height, radius = 10, line = 4, detail = false, top = 0, bottom = 0 }: {
+  runId: string; route: Pt[] | null; color: string; width: number; height: number; radius?: number; line?: number; detail?: boolean; top?: number; bottom?: number
 }) {
-  const f = useMemo(() => route && frame(route, width, height, line * 3), [route, width, height, line])
-  const name = `${runId}-${Math.round(width)}x${Math.round(height)}${detail ? '-full' : ''}`
+  const f = useMemo(() => route && frame(route, width, height, line * 3, top, bottom), [route, width, height, line, top, bottom])
+  const name = `${runId}-${Math.round(width)}x${Math.round(height)}${top || bottom ? `-${Math.round(top)}-${Math.round(bottom)}` : ''}${detail ? '-full' : ''}`
   const saved = useMemo(() => (f ? savedPicture(name) : null), [f, name])
   const [made, setMade] = useState<{ name: string; uri: string } | null>(null)
   const uri = saved ?? (made?.name === name ? made.uri : null)

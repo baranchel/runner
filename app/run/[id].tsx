@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { runKudos } from '../../src/api/friends'
 import { Icon, type IconName } from '../../src/components/Icon'
@@ -36,6 +36,13 @@ import { useAchievements } from '../../src/achievements/useAchievements'
 import { runBadgeText } from '../../src/achievements/words'
 import { Badge, placeColor } from '../../src/components/Badge'
 import { Chevron, Group, Row, Section } from '../../src/components/ui'
+import { RunHeader } from '../../src/components/RunHeader'
+import { pickPhoto } from '../../src/components/pickPhoto'
+import { saveRunPhoto } from '../../src/api/photos'
+import { useAuthStore } from '../../src/store/useAuthStore'
+import { setLocalRunPhoto } from '../../src/db/queries'
+import { syncNow } from '../../src/db/sync'
+import { hasLiveMap } from '../../src/routes/picture'
 
 const SOURCE_LABEL: Record<string, string> = {
   apple_health: 'Apple Health',
@@ -464,7 +471,7 @@ export default function RunDetail() {
   const headerH = useHeaderHeight()  // the transparent bar: scroll targets must land below it
   const [editing, setEditing] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const { runs, typeMap, shoes, eff, readOnly, base } = useRunSource()  // RA-49: a trainee's run is read-only
+  const { runs, typeMap, shoes, eff, readOnly, base, maps } = useRunSource()  // RA-49: a trainee's run is read-only
   const run = runs.find(r => r.id === id)
   const editRun = useRunStore(s => s.editRun)
   const setType = useRunStore(s => s.setType)
@@ -476,6 +483,9 @@ export default function RunDetail() {
   const achievements = useAchievements()
   const won = readOnly ? [] : achievements.byRun[id] ?? []  // RA-37: the user's own badges only
   const jumped = useRef(false)
+  const { route, picture } = useSourceRoute(run?.id ?? '')
+  const userId = useAuthStore(s => s.session?.user.id)
+  const [savingPhoto, setSavingPhoto] = useState(false)
 
   if (!run) {
     return (
@@ -501,6 +511,36 @@ export default function RunDetail() {
     })
   }
 
+  // RA-70: one photo per run. The server first (so it needs a connection), then the phone.
+  const setPhoto = async (from: 'camera' | 'library' | null) => {
+    if (!userId || savingPhoto) return
+    setSavingPhoto(true)
+    try {
+      const uri = from ? await pickPhoto(from, false) : null
+      if (from && !uri) return
+      await syncNow()   // a new run may not be on the server yet
+      const saved = await saveRunPhoto(userId, run.id, uri)
+      if (useAuthStore.getState().session?.user.id !== userId) return  // logged out meanwhile: write nothing
+      if (!saved) return Alert.alert("Couldn't save the photo", 'Check your internet and try again.')
+      setLocalRunPhoto(run.id, saved.path)
+      useRunStore.getState().load()
+    } catch (e) {
+      console.warn('[run photo]', e)
+      Alert.alert("Couldn't save the photo", 'Try again.')
+    } finally {
+      setSavingPhoto(false)
+    }
+  }
+  const photoMenu = () => {
+    const has = !!run.photo
+    const options = ['Take photo', 'Choose from library', ...(has ? ['Remove photo'] : []), 'Cancel']
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options, cancelButtonIndex: options.length - 1, destructiveButtonIndex: has ? 2 : undefined },
+      i => { if (i === 0) setPhoto('camera'); else if (i === 1) setPhoto('library'); else if (i === 2 && has) setPhoto(null) },
+    )
+  }
+  const header = !!(run.photo || (maps && route))  // neither (a treadmill run): the screen as before
+
   return (
     <>
       {/* disable swipe-back so scrubbing the HR chart doesn't pop the screen;
@@ -512,9 +552,19 @@ export default function RunDetail() {
           {canShare && <Stack.Toolbar.Button icon="square.and.arrow.up" accessibilityLabel="Share" onPress={() => router.push(`/run/${run.id}/share`)} />}
           <Stack.Toolbar.Button icon="arrow.left.arrow.right" accessibilityLabel="Compare" onPress={() => setSheetOpen(true)} />
           <Stack.Toolbar.Button icon="pencil" accessibilityLabel="Edit" onPress={() => setEditing(true)} />
+          <Stack.Toolbar.Button icon="camera" accessibilityLabel="Photo" disabled={savingPhoto} onPress={photoMenu} />
         </Stack.Toolbar>
       )}
       <ScrollView ref={scroll} style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
+        {header && (
+          <RunHeader photo={run.photo} route={route} picture={picture} color={typeColor}
+            title={run.name} sub={fmtDateFull(run.date)} distance={fmtDistance(run.distanceKm, units.dist)}
+            stats={[['Time', fmtMMSS(run.timeSec)], ['Avg pace', fmtPace(run.timeSec / run.distanceKm, units.dist)],
+              ['Avg HR', run.avgHr != null ? `${run.avgHr} bpm` : '—']]}
+            onMap={hasLiveMap ? () => router.push(`${base}/${run.id}/map`) : undefined} />
+        )}
+        {savingPhoto && <ActivityIndicator color={palette.inkSecondary} />}
+
         {/* header */}
         <View style={s.header}>
           <View style={s.kickerRow}>
@@ -537,7 +587,7 @@ export default function RunDetail() {
                 {!readOnly && <Icon name="chevron.down" size={10} color={palette.ink} weight="semibold" />}
               </TouchableOpacity>
             )}
-            <Text style={font.caption}>{fmtDateFull(run.date)}</Text>
+            {!header && <Text style={font.caption}>{fmtDateFull(run.date)}</Text>}
           </View>
           {(!readOnly || shoe) && (
             <TouchableOpacity style={[s.pill, s.pillWhite, { alignSelf: 'flex-start' }]} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6 }} disabled={readOnly} onPress={chooseShoe}>
@@ -545,16 +595,16 @@ export default function RunDetail() {
               {!readOnly && <Icon name="chevron.down" size={10} color={palette.ink} weight="semibold" />}
             </TouchableOpacity>
           )}
-          <Text style={font.number}>{run.name}</Text>
+          {!header && <Text style={font.number}>{run.name}</Text>}
           <Text style={font.caption}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
           {readOnly ? <TraineeKudos run={run.id} /> : <KudosLine id={run.id} />}
         </View>
 
-        <RunMapCard run={run} color={typeColor} />
+        {!header && <RunMapCard run={run} color={typeColor} />}
 
         {/* summary */}
         <View style={s.summary}>
-          <Hero run={run} unit={units.dist} />
+          {!header && <Hero run={run} unit={units.dist} />}
           <FeelCard run={run} onEdit={readOnly ? undefined : () => router.push(`/run/${run.id}/feel`)} />
           <StatGrid run={run} unit={units.dist} />
           {facts.map((f, i) => (
@@ -614,6 +664,9 @@ export default function RunDetail() {
 
         {/* charts */}
         <ChartsSection run={run} typeColor={typeColor} unit={units.dist} onHrY={y => { hrY.current = y }} />
+
+        {/* RA-70: under a header the map card is last */}
+        {header && maps && route && <RunMapCard run={run} color={typeColor} />}
       </ScrollView>
 
       {!readOnly && <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />}

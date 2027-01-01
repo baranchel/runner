@@ -92,6 +92,8 @@ create table public.runs (
   rpe            smallint check (rpe between 1 and 10),  -- RA-79: how hard it felt, set by the user; null = not rated
   indoor         boolean,          -- RA-77: Apple Health's indoor flag; null = unknown
   weather        jsonb,
+  photo          text            -- RA-70: path in the private bucket run-photos; null = none
+    constraint runs_photo_own check (photo ~ ('^' || user_id::text || '/' || id::text || '_[a-z0-9-]+\.jpg$')),
   edits          jsonb not null default '{}',    -- manual edits on top of HealthKit values
   updated_at     timestamptz not null default now(),
   primary key (user_id, id),
@@ -326,9 +328,9 @@ create table public.friendships (
   requester        uuid not null references auth.users on delete cascade,
   addressee        uuid not null references auth.users on delete cascade,
   requester_shares text[]
-    check (requester_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'effort', 'shoe']),
+    check (requester_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'effort', 'shoe', 'photo']),
   addressee_shares text[] default '{}'
-    check (addressee_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'effort', 'shoe']),
+    check (addressee_shares <@ array['route', 'type', 'splits', 'hr', 'elevation', 'cadence', 'notes', 'effort', 'shoe', 'photo']),
   accepted_at      timestamptz,
   requester_notify boolean,                          -- RA-59: that side hears about the other's runs; null = as in their settings
   addressee_notify boolean,
@@ -543,6 +545,7 @@ language sql stable set search_path = '' as $$
     || case when 'cadence' = any(shares) then jsonb_build_object('cadence', r.cadence, 'strideM', r.stride_m) else '{}' end
     || case when 'notes' = any(shares) then jsonb_build_object('notes', r.notes) else '{}' end
     || case when 'effort' = any(shares) then jsonb_build_object('rpe', r.rpe) else '{}' end
+    || case when 'photo' = any(shares) then jsonb_build_object('photo', r.photo) else '{}' end
     || case when 'shoe' = any(shares) then jsonb_build_object('shoe', (
          select jsonb_build_object('brand', s.brand, 'model', s.model, 'name', s.name)
          from public.shoes s where s.id = r.shoe_id and s.user_id = r.user_id)) else '{}' end
@@ -680,6 +683,7 @@ language sql stable security definer set search_path = '' as $$
          'typeName', (select t.name from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id),
          'typeHue', (select t.hue from public.run_types t where t.id = (x.run).type_id and t.user_id = (x.run).user_id)) else '{}' end
     || case when 'route' = any(x.shares) then jsonb_build_object('route', private.route_line((x.run).user_id, x.id), 'indoor', (x.run).indoor) else '{}' end
+    || case when 'photo' = any(x.shares) then jsonb_build_object('photo', (x.run).photo) else '{}' end
     || private.kudos_of((x.run).user_id, x.id) order by x.at desc, x.id desc), '[]')
   from (
     select v.run, v.shares, (v.run).started_at as at, (v.run).id as id
@@ -762,7 +766,7 @@ language sql immutable set search_path = '' as $$
     'elev_gain', private.edited(r.edits, 'elevGain', to_jsonb(r.elev_gain)),
     'cadence', r.cadence, 'stride_m', r.stride_m, 'calories', r.calories, 'source', r.source, 'notes', r.notes, 'rpe', r.rpe, 'indoor', r.indoor,
     'splits', r.splits, 'splits_mi', r.splits_mi, 'segments', r.segments, 'hr_hist', r.hr_hist, 'hr_curve', r.hr_curve,
-    'shoe_id', r.shoe_id, 'sub_type', r.sub_type, 'weather', r.weather,
+    'shoe_id', r.shoe_id, 'sub_type', r.sub_type, 'weather', r.weather, 'photo', r.photo,
     'needs_type', false, 'bests', r.bests,
     -- only that these two were corrected (their values are above): the measured stretches don't count then (timeForKm)
     'edits', (select coalesce(jsonb_object_agg(e.key, e.value), '{}') from jsonb_each(r.edits) e where e.key in ('distanceKm', 'timeSec')))
@@ -774,6 +778,33 @@ language sql stable set search_path = '' as $$
   select r.* from public.runs r join public.profiles p on p.user_id = r.user_id
   where r.user_id = who and r.date >= coalesce(p.runs_from, '-infinity'::date)
 $$;
+
+-- ─── Run photos (RA-70) ──────────────────────────────────────────────────────
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('run-photos', 'run-photos', false, 2097152, array['image/jpeg'])
+  on conflict (id) do nothing;
+
+-- Someone else's photo: a friend whose shares include it, or the coach. The same rules that decide who sees the run.
+create function public.can_see_run_photo(path text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case when path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}_[a-z0-9-]+\.jpg$' then
+    exists (select 1 from private.friend_runs v
+            where (v.run).user_id = split_part(path, '/', 1)::uuid and (v.run).id = split_part(split_part(path, '/', 2), '_', 1)::uuid
+              and (v.run).photo = path and 'photo' = any(v.shares))
+    or (private.coaches(auth.uid(), split_part(path, '/', 1)::uuid)
+        and exists (select 1 from private.trainee_runs(split_part(path, '/', 1)::uuid) r
+                    where r.id = split_part(split_part(path, '/', 2), '_', 1)::uuid and r.photo = path))
+  else false end
+$$;
+revoke execute on function public.can_see_run_photo(text) from public, anon;
+grant execute on function public.can_see_run_photo(text) to authenticated;
+
+create policy "run photos own add" on storage.objects for insert to authenticated
+  with check (bucket_id = 'run-photos' and name ~ ('^' || auth.uid()::text || '/[0-9a-f-]{36}_[a-z0-9-]+\.jpg$'));
+create policy "run photos read" on storage.objects for select to authenticated
+  using (bucket_id = 'run-photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.can_see_run_photo(name)));
+create policy "run photos own delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'run-photos' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- This week's distance and runs (week_from = first day of the coach's week) and the latest run, for the Trainees list.
 create function private.trainee_week(who uuid, week_from date) returns jsonb
