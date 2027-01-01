@@ -2,7 +2,7 @@
 // Progress = Targets + Achievements. Each side is built when first shown, then stays mounted, so each keeps its scroll position.
 import { Alert, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View, type ViewProps } from 'react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { SafeAreaView } from 'react-native-screens/experimental'
 import { ROW_LIST, RunCard } from '../../../src/components/RunCard'
@@ -17,7 +17,10 @@ import { Side } from '../../../src/components/Side'
 import { NO_FILTERS } from '../../../src/runs/filters'
 import { useRunSearch } from '../../../src/runs/useRunSearch'
 import { importNewRuns } from '../../../src/healthkit/importRuns'
+import { prepare, useDraft } from '../../../src/merge/actions'
+import { problem } from '../../../src/merge/merge'
 import { useUnits } from '../../../src/store/useProfileStore'
+import { useMine } from '../../../src/store/useRaceStore'
 import { useRunStore } from '../../../src/store/useRunStore'
 import { useRunTypeStore, useTypeMap } from '../../../src/store/useRunTypeStore'
 import { useEffectiveSubTypes } from '../../../src/subtypes/useSubTypes'
@@ -93,7 +96,9 @@ export default function Runs() {
     router.setParams({ bulk: undefined })
   }, [bulk])
 
+  const asked = useRef(0)   // RA-66: changes when a merge that is being read is not wanted any more
   function enterMode(m: 'none' | 'compare' | 'bulk') {
+    asked.current++
     setMode(m)
     setSelectedIds([])
   }
@@ -137,6 +142,22 @@ export default function Runs() {
   const press = useRef(onPressRun)
   press.current = onPressRun
   const pressRow = useCallback((run: Run) => press.current(run), [])   // stable, so RunCard's memo works
+
+  const races = useMine()
+  const [reading, setReading] = useState(false)   // RA-66: Apple Health is being read
+  useFocusEffect(useCallback(() => () => { asked.current++ }, []))
+  const why = mode === 'bulk' ? problem(chosen, runs, id => races.find(m => m.row.run_id === id)?.name ?? null) : null
+  const merge = async () => {
+    if (why) return Alert.alert("Can't merge", why)
+    const mine = ++asked.current
+    setReading(true)
+    const failed = await prepare(chosen)
+    setReading(false)
+    if (mine !== asked.current) { useDraft.setState({ draft: null }); return }   // Done was tapped, or the page was left
+    if (failed) return Alert.alert("Can't merge", failed)
+    exitSelection()
+    router.push('/merge')
+  }
 
   // newer run first → A, older → B
   const pair = mode === 'compare' && selectedIds.length === 2
@@ -249,10 +270,14 @@ export default function Runs() {
                 </>
               ) : (
                 <>
-                  <TouchableOpacity hitSlop={12} onPress={() => setSelectedIds(allChecked ? [] : visibleIds)}>
-                    <Text style={s.barLink}>{allChecked ? 'Deselect all' : 'Select all'}</Text>
+                  <TouchableOpacity hitSlop={12} onPress={() => setSelectedIds(allChecked ? [] : visibleIds)} accessibilityRole="button" accessibilityLabel={allChecked ? 'Deselect all' : 'Select all'}>
+                    <Text style={s.barLink}>{allChecked ? 'None' : 'All'}</Text>
                   </TouchableOpacity>
                   <Text style={[s.barText, { textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit>{chosen.length} selected</Text>
+                  <TouchableOpacity style={[buttons.link, (!!why || reading) && { opacity: 0.4 }]} hitSlop={8} disabled={reading} onPress={merge}
+                    accessibilityRole="button" accessibilityLabel="Merge runs" accessibilityHint={why ?? undefined}>
+                    <Text style={s.barLink}>{reading ? 'Reading…' : 'Merge'}</Text>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={[s.barBtn, chosen.length === 0 && { opacity: 0.4 }]}
                     disabled={chosen.length === 0}
@@ -263,9 +288,6 @@ export default function Runs() {
                       })}
                   >
                     <Text style={s.barBtnText}>Set type</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={exitSelection} hitSlop={14} accessibilityLabel="Stop selecting">
-                    <Icon name="xmark" size={15} color={palette.inkSecondary} weight="semibold" />
                   </TouchableOpacity>
                 </>
               )}

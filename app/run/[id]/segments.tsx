@@ -4,7 +4,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useRunSource } from '../../../src/run/RunSource'
-import { SEGMENT_DISPLAY, StepLabel } from '../../../src/components/SegmentsTable'
+import { askLabel, PartName, SEGMENT_DISPLAY, StepLabel } from '../../../src/components/SegmentsTable'
+import { setLabel } from '../../../src/merge/actions'
 import { fmtDistance, fmtMMSS, fmtPace } from '../../../src/utils/format'
 import { shownStep } from '../../../src/utils/step'
 import { applyFilter, KIND_LABEL, kindsIn, NO_FILTER, totals, userEfforts, workOptions, type SegFilter } from '../../../src/utils/segFilter'
@@ -22,7 +23,7 @@ export default function SegmentsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { runs, typeMap } = useRunSource()  // RA-49: own or a trainee's
+  const { runs, typeMap, readOnly } = useRunSource()  // RA-49: own or a trainee's
   const run = runs.find(r => r.id === id)
   const units = useUnits()
   const [filter, setFilter] = useState<SegFilter>(NO_FILTER)  // RA-47: not saved, resets on open
@@ -85,8 +86,10 @@ export default function SegmentsScreen() {
               return (
                 <View key={n} style={[s.pinRow, i > 0 && s.sep]}>
                   <Text style={s.idx}>{n}</Text>
-                  <View style={[s.dot, { backgroundColor: dotColor }]} />
-                  <StepLabel seg={seg} unit={units.dist} />
+                  <PartName seg={seg} onLabel={readOnly ? undefined : x => askLabel(x, t => setLabel(run.id, x.part!, t))}>
+                    <View style={[s.dot, { backgroundColor: dotColor }]} />
+                    <StepLabel seg={seg} unit={units.dist} />
+                  </PartName>
                 </View>
               )
             })}

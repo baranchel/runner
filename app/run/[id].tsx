@@ -13,6 +13,7 @@ import { RunCard } from '../../src/components/RunCard'
 import { names, type Person } from '../../src/friends/friends'
 import { pick, pickRunType } from '../../src/components/RunPickerList'
 import { useHeaderHeight } from 'expo-router/react-navigation'
+import { useMine } from '../../src/store/useRaceStore'
 import { useRunStore } from '../../src/store/useRunStore'
 import { useUnits } from '../../src/store/useProfileStore'
 import { useTypeMap } from '../../src/store/useRunTypeStore'
@@ -30,12 +31,13 @@ import { RunTiles } from '../../src/components/RunTiles'
 import { Segmented } from '../../src/components/Segmented'
 import { SplitBars } from '../../src/components/SplitBars'
 import { SplitsTable } from '../../src/components/SplitsTable'
-import { SegmentsTable } from '../../src/components/SegmentsTable'
+import { askLabel, SegmentsTable } from '../../src/components/SegmentsTable'
 import { useEffectiveSubTypes } from '../../src/subtypes/useSubTypes'
 import { key, targetVsActual, workoutKey, workoutRows } from '../../src/subtypes/subtypes'
 import { shownPace, shownStep } from '../../src/utils/step'
 import { distIn, parseDist, splitsIn, type DistUnit } from '../../src/utils/units'
 import { useRemembered } from '../../src/utils/useRemembered'
+import { setLabel, undoMerge } from '../../src/merge/actions'
 import { runInsights } from '../../src/runinsights/index'
 import { useAchievements } from '../../src/achievements/useAchievements'
 import { runBadgeText } from '../../src/achievements/words'
@@ -251,12 +253,13 @@ function TargetSection({ run }: { run: Run }) {
 
 function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string; unit: DistUnit }) {
   const router = useRouter()
-  const { base } = useRunSource()
+  const { base, readOnly } = useRunSource()
   if (!run.segments) return null
   return (
-    <TouchableOpacity style={s.block} activeOpacity={0.7} onPress={() => router.push(`${base}/${run.id}/segments`)}>
+    <TouchableOpacity style={s.block} activeOpacity={0.7} accessible={readOnly || !run.segments.some(x => x.part)}   // else VoiceOver can't reach the labels
+      onPress={() => router.push(`${base}/${run.id}/segments`)}>
       <Section title="Structure" link="See all" onLink={() => router.push(`${base}/${run.id}/segments`)} />
-      <SegmentsTable run={run} typeColor={typeColor} unit={unit} limit={5} />
+      <SegmentsTable run={run} typeColor={typeColor} unit={unit} limit={5} onLabel={readOnly ? undefined : seg => askLabel(seg, t => setLabel(run.id, seg.part!, t))} />
     </TouchableOpacity>
   )
 }
@@ -454,7 +457,7 @@ export default function RunDetail() {
   const [editing, setEditing] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const { runs, typeMap, shoes, eff, readOnly, base, maps } = useRunSource()  // RA-49: a trainee's run is read-only
-  const run = runs.find(r => r.id === id)
+  const run = runs.find(r => r.id === id) ?? runs.find(r => r.merge?.parts.some(p => p.id === id))   // RA-66: an old link to a run that was merged
   const editRun = useRunStore(s => s.editRun)
   const setType = useRunStore(s => s.setType)
   const setShoe = useRunStore(s => s.setShoe)
@@ -463,8 +466,9 @@ export default function RunDetail() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const hrY = useRef(0)
   const achievements = useAchievements()
-  const won = readOnly ? [] : achievements.byRun[id] ?? []  // RA-37: the user's own badges only
+  const won = readOnly ? [] : achievements.byRun[run?.id ?? ''] ?? []  // RA-37: the user's own badges only
   const jumped = useRef(false)
+  const race = useMine().find(m => m.row.run_id === run?.id)?.name   // RA-66: undoing a merge changes its result
   const { route, picture } = useSourceRoute(run?.id ?? '')
   const userId = useAuthStore(s => s.session?.user.id)
   const [savingPhoto, setSavingPhoto] = useState(false)
@@ -629,6 +633,16 @@ export default function RunDetail() {
 
         {/* last (Bar, 2027-01-01) */}
         <FeelCard run={run} onEdit={readOnly ? undefined : () => router.push(`/run/${run.id}/feel`)} />
+
+        {run.merge && !readOnly && (
+          <Group>
+            <Row label="Merged from" value={run.merge.parts.map(p => fmtDistance(p.km, units.dist)).join(' + ')} />
+            <Row label="Undo merge" onPress={() => Alert.alert('Undo merge?', `The ${run.merge!.parts.length} runs come back as they were. Type, shoe, effort and notes you changed on the merged run are lost.${race ? ` It's your result for ${race}, so your race time changes too.` : ''}`, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Undo merge', style: 'destructive', onPress: () => { router.dismissTo('/runs'); undoMerge(run.id) } },
+            ])} />
+          </Group>
+        )}
       </ScrollView>
 
       {!readOnly && <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />}
