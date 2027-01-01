@@ -66,7 +66,7 @@ export function RunHeader({ photo, route, picture, color, title, sub, distance, 
   )
 }
 
-/** A run screen while the run loads (RA-87): the header, whose run it is (`named`), four numbers. */
+/** A run screen while the run loads (RA-87): the header, then a friend's four numbers (`named`) or the tiles and details of a trainee's. */
 export function RunScreenBones({ named }: { named?: boolean }) {
   const { width } = useWindowDimensions()
   const bar = useHeaderHeight()
@@ -84,10 +84,21 @@ export function RunScreenBones({ named }: { named?: boolean }) {
             </View>
           </View>
         </View>
-        {named && <PersonBones sub={false} />}
-        <View style={s.grid}>
-          {[0, 1, 2, 3].map(i => <View key={i} style={s.card}><Bone text={font.caption} w={70} /><Bone text={font.stat} w={90} /></View>)}
-        </View>
+        {named ? (
+          <>
+            <PersonBones sub={false} />
+            <View style={s.grid}>
+              {[0, 1, 2, 3].map(i => <View key={i} style={s.card}><Bone text={font.caption} w={70} /><Bone text={font.stat} w={90} /></View>)}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={s.tiles}>{[0, 1, 2].map(i => <View key={i} style={s.tile}><Bone w={16} h={16} r={8} /><Bone text={font.caption} w={40} /><Bone text={font.support} w={64} /></View>)}</View>
+            <View style={s.details}>
+              {[0, 1, 2].map(g => <View key={g} style={{ gap: 8 }}><Bone text={font.bodyStrong} w={110} /><View style={s.stats}>{[0, 1, 2].map(i => <View key={i} style={s.fact}><Bone text={font.caption} w={60} /><Bone text={font.bodyStrong} w={70} /></View>)}</View></View>)}
+            </View>
+          </>
+        )}
       </Skeleton>
     </ScrollView>
   )
@@ -104,6 +115,10 @@ const s = StyleSheet.create({
   bones:  { gap: 12 },
   grid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   card:   { ...shape.card, flexBasis: '47%', flexGrow: 1, padding: 14, gap: 6 },
+  tiles:  { flexDirection: 'row', gap: 8 },
+  tile:   { ...shape.card, flex: 1, padding: 12, gap: 2 },
+  details: { ...shape.card, gap: 16 },
+  fact:   { flex: 1, gap: 2 },
   whole:  { flex: 1, backgroundColor: palette.ink },
   full:   { flex: 1, backgroundColor: palette.ink },
 })
