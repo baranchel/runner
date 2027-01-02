@@ -8,6 +8,7 @@ import { FactGroups, type FactGroup } from '../../../src/components/FactGroups'
 import { EffortLine } from '../../../src/components/FeelCard'
 import { MapCard } from '../../../src/components/MapCard'
 import { PersonRow } from '../../../src/components/Person'
+import { PickMine } from '../../../src/components/PickSheet'
 import { RunHeader, RunScreenBones } from '../../../src/components/RunHeader'
 import { Reactions } from '../../../src/components/Reactions'
 import { SegmentsTable } from '../../../src/components/SegmentsTable'
@@ -28,6 +29,7 @@ export default function FriendRunScreen() {
   const { dist } = useUnits()
   const giveKudos = useFriendsStore(s => s.giveKudos)
   const [run, setRun] = useState<FriendRun | null>(null)
+  const [picking, setPicking] = useState(false)
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'failed'>('loading')
 
   const load = async () => {
@@ -55,6 +57,10 @@ export default function FriendRunScreen() {
     <>
       {/* like the own run screen: scrubbing the HR chart must not swipe back (the native back button stays) */}
       <Stack.Screen options={{ gestureEnabled: false }} />
+      {run && (
+        <Stack.Toolbar placement="right"><Stack.Toolbar.Button onPress={() => setPicking(true)}>Compare</Stack.Toolbar.Button></Stack.Toolbar>
+      )}
+      {run && <PickMine visible={picking} theirs={{ owner, from: 'friend', id: run.id }} km={run.distanceKm} onClose={() => setPicking(false)} />}
       {state === 'loading' && !run ? <RunScreenBones named /> : <ScrollView style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
         {state === 'gone' && <Text style={s.message}>This run isn't available any more.</Text>}
         {state === 'failed' && (

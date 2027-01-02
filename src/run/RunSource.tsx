@@ -25,7 +25,7 @@ export interface RunSource {
   typeMap: Record<string, RunType>
   shoes: (ShoeRow | TraineeShoe)[]
   eff: Record<string, SubType | null>   // saved ?? detected sub-type per run
-  readOnly: boolean                     // a trainee's run: no edit, type, shoe, compare or badges; kudos can be given
+  readOnly: boolean                     // a trainee's run: no edit, type, shoe or badges; kudos can be given, and it can be compared with one of my own
   base: string                          // route of these run screens: '/run' or '/trainee/<id>/run'
   tid: string | null                    // whose runs: null = the user's own
   maps: boolean                         // routes can show: always for own runs, a trainee's once they were told that a coach sees them

@@ -1,17 +1,17 @@
 // One page per person, for coaches and friends: who they are to me, what they see, their runs, and ending it.
 // A trainee has their own page (app/trainee/[tid].tsx). Memory only, like the feed.
-import { useCallback, useRef, useState } from 'react'
-import { Alert, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useCallback, useState } from 'react'
+import { RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import Animated from 'react-native-reanimated'
-import { FEED_PAGE, friendFeed } from '../../src/api/friends'
 import { FeedBones, FeedDay, FeedGap, feedStyles } from '../../src/components/FriendsFeed'
 import { FriendRunCard } from '../../src/components/FriendRunCard'
 import { PersonNotify } from '../../src/components/PersonNotify'
 import { PersonTop, RemoveButton, usePersonScroll } from '../../src/components/Person'
 import { Chevron, Group, Row, Section } from '../../src/components/ui'
 import { askRemoveCoach, askRemoveFriend, reloadPeople } from '../../src/friends/endLinks'
-import { byDay, feedKey, linkMode, mergeFeed, sharedSummary, withKudos, type FeedItem } from '../../src/friends/friends'
+import { byDay, feedKey, linkMode, sharedSummary, type FeedItem } from '../../src/friends/friends'
+import { useRunsOf } from '../../src/friends/useRunsOf'
 import { useCoachStore } from '../../src/store/useCoachStore'
 import { useFriendsStore } from '../../src/store/useFriendsStore'
 import { font, palette, shape } from '../../src/utils/tokens'
@@ -104,41 +104,6 @@ export default function PersonPage() {
     />
     </>
   )
-}
-
-/** One friend's runs, newest first, kept in this page only. Kudos given anywhere (here, the feed, the run) show through `given`. */
-function useRunsOf(id: string) {
-  const [runs, setRuns] = useState<FeedItem[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const now = useRef<FeedItem[] | null>(null)
-  const end = useRef(false), busy = useRef(false), turn = useRef(0)  // turn: an answer from before a reload is dropped
-  const given = useFriendsStore(s => s.given)
-  const show = (x: FeedItem[]) => { now.current = x; setRuns(x) }
-
-  const load = async (again = false) => {
-    if (!again && (now.current?.length ?? 0) > FEED_PAGE) return  // coming back further down keeps the place
-    const t = ++turn.current, known = useFriendsStore.getState().commented
-    const res = await friendFeed(undefined, id)
-    if (t !== turn.current) return
-    if (res) useFriendsStore.getState().freshCounts(known, res.data)
-    setFailed(!res)
-    if (res) { end.current = res.data.length < FEED_PAGE; show(res.data) }
-  }
-  const more = async () => {
-    const last = now.current?.at(-1)
-    if (!last || end.current || busy.current) return
-    busy.current = true
-    const t = turn.current
-    const res = await friendFeed(last, id)
-    busy.current = false
-    if (!res || t !== turn.current) return
-    end.current = res.data.length < FEED_PAGE
-    show(mergeFeed(now.current ?? [], res.data))
-  }
-  const kudos = async (x: FeedItem) => {
-    if ((await useFriendsStore.getState().giveKudos(x, !x.mine)) === false) Alert.alert("Couldn't save", 'Check your connection and try again.')
-  }
-  return { runs: runs?.map(x => withKudos(x, given[feedKey(x)] ?? x.mine)) ?? null, failed, load, more, kudos }
 }
 
 const s = StyleSheet.create({
