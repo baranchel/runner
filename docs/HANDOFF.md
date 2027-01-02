@@ -14,7 +14,16 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 ## Next session: start here (updated 2027-01-02)
 
-`feature/ui-ux`, `feature/comments` and `feature/merge-runs` are merged into `main` (PR 73, 2027-01-02).
+`feature/ui-ux`, `feature/comments` and `feature/merge-runs` are merged into `main` (PR 73, 2027-01-02), `feature/small-ux` (PR 74) and `feature/friend-compare` too.
+
+**Next (Bar, 2027-01-02):** adding a friend to a run, on its own branch from `main`; not designed yet.
+
+### 2027-01-02: compare with a friend (RA-53), `feature/friend-compare` (merged)
+
+- One of my runs with a run of a friend or trainee: from their run (Compare at the top right) or from my own run / the result (switch My runs | People). Bar approved from a clickable mockup. Spec and plan `2027-01-02-friend-compare`. JS only, no migration, no new build.
+- tsc, all 50 self-checks and the iOS bundle pass. An independent review found no leak; one bug (the sheet could get stuck on People) and its small points are fixed. Left as is: a trainee who removes me can still be compared until the app asks the server again, as on their run screen.
+- Published to 1.7.0 by `eas update`; phone test: all good (Bar, 2027-01-02).
+- **Jira:** RA-53 is still To Do; its text says "anyone who shares with me". New text needs Bar's OK.
 
 ### 2027-01-02: small UI changes and share cards, `feature/small-ux` (merged)
 

@@ -84,9 +84,13 @@ export function zoneRangeLabel(i: number, s: Starts): string {
   return `${s[i - 1]}–${s[i] - 1}`
 }
 
-export function computePrimaryZone(hist: HrHist | null, s: Starts): { zone: number; name: string; timeSec: number } | null {
-  const z = zoneTimes(hist, s)
+/** The zone with the most time, 1..5; null without any. */
+export function primaryZone(z: ZoneSeconds | null): number | null {
   if (!z || z.every(v => v === 0)) return null
-  const i = z.reduce((best, v, k) => (v > z[best] ? k : best), 0)
-  return { zone: i + 1, name: ZONE_NAMES[i], timeSec: z[i] }
+  return z.reduce((best, v, k) => (v > z[best] ? k : best), 0) + 1
+}
+
+export function computePrimaryZone(hist: HrHist | null, s: Starts): { zone: number; name: string; timeSec: number } | null {
+  const z = zoneTimes(hist, s), zone = primaryZone(z)
+  return z && zone ? { zone, name: ZONE_NAMES[zone - 1], timeSec: z[zone - 1] } : null
 }

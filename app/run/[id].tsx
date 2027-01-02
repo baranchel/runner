@@ -8,6 +8,7 @@ import { Treadmill } from '../../src/components/Treadmill'
 import { usePlace } from '../../src/routes/usePlace'
 import { TraineeKudos } from '../../src/components/TraineeKudos'
 import { RunCard } from '../../src/components/RunCard'
+import { PickMine, PickSheet } from '../../src/components/PickSheet'
 import { pickRunType } from '../../src/components/RunPickerList'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useMine } from '../../src/store/useRaceStore'
@@ -377,41 +378,36 @@ function CompareSheet({ run, visible, onClose }: { run: Run; visible: boolean; o
   const others = sameType.map(r => ({ r, n: rank(r) })).sort((a, b) => a.n - b.n).map(x => x.r)  // a stable sort keeps the newest first
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={cs.sheet}>
-        <View style={cs.header}>
-          <Text style={font.bodyStrong}>Compare with…</Text>
-          <TouchableOpacity onPress={onClose} hitSlop={14} accessibilityLabel="Close">
-            <Icon name="xmark" size={17} color={palette.inkSecondary} weight="semibold" />
-          </TouchableOpacity>
-        </View>
-        <FlatList
-          data={others}
-          keyExtractor={r => r.id}
-          contentContainerStyle={cs.list}
-          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-          renderItem={({ item }) => (
-            <RunCard
-              run={item}
-              unit={dist}
-              onPress={() => {
-                onClose()
-                router.push({ pathname: '/compare/result', params: { a: run.id, b: item.id } })
-              }}
-            />
-          )}
-          ListEmptyComponent={<Text style={cs.empty}>No other {typeName} runs</Text>}
-        />
-        <View style={cs.all}>
-          <Group>
-            <Row label="Choose from all runs" chevron onPress={() => {
+    <PickSheet visible={visible} title="Compare with…" near={run.distanceKm} onClose={onClose} onTheirs={x => {
+      onClose()
+      router.push({ pathname: '/compare/result', params: { a: run.id, b: x.id, owner: x.owner, from: x.from } })
+    }}>
+      <FlatList
+        data={others}
+        keyExtractor={r => r.id}
+        contentContainerStyle={cs.list}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        renderItem={({ item }) => (
+          <RunCard
+            run={item}
+            unit={dist}
+            onPress={() => {
               onClose()
-              router.dismissTo({ pathname: '/runs', params: { select: run.id } })
-            }} />
-          </Group>
-        </View>
+              router.push({ pathname: '/compare/result', params: { a: run.id, b: item.id } })
+            }}
+          />
+        )}
+        ListEmptyComponent={<Text style={cs.empty}>No other {typeName} runs</Text>}
+      />
+      <View style={cs.all}>
+        <Group>
+          <Row label="Choose from all runs" chevron onPress={() => {
+            onClose()
+            router.dismissTo({ pathname: '/runs', params: { select: run.id } })
+          }} />
+        </Group>
       </View>
-    </Modal>
+    </PickSheet>
   )
 }
 
@@ -423,7 +419,7 @@ export default function RunDetail() {
   const headerH = useHeaderHeight()  // the transparent bar: scroll targets must land below it
   const [editing, setEditing] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const { runs, typeMap, shoes, eff, readOnly, base, maps } = useRunSource()  // RA-49: a trainee's run is read-only
+  const { runs, typeMap, shoes, eff, readOnly, base, maps, tid } = useRunSource()  // RA-49: a trainee's run is read-only
   const run = runs.find(r => r.id === id) ?? runs.find(r => r.merge?.parts.some(p => p.id === id))   // RA-66: an old link to a run that was merged
   const editRun = useRunStore(s => s.editRun)
   const setType = useRunStore(s => s.setType)
@@ -479,7 +475,8 @@ export default function RunDetail() {
       {/* disable swipe-back so scrubbing the HR chart doesn't pop the screen;
           the native back button remains the way out */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      {/* share, and a menu with words: compare, edit bad HealthKit readings, photo (own runs only); a read-only run shows just back */}
+      {/* share, and a menu with words: compare, edit bad HealthKit readings, photo (own runs only); a trainee's: compare with one of mine */}
+      {tid && <Stack.Toolbar placement="right"><Stack.Toolbar.Button onPress={() => setSheetOpen(true)}>Compare</Stack.Toolbar.Button></Stack.Toolbar>}
       {!readOnly && (
         <Stack.Toolbar placement="right">
           {canShare && <Stack.Toolbar.Button icon="square.and.arrow.up" accessibilityLabel="Share" onPress={() => router.push(`/run/${run.id}/share`)} />}
@@ -598,6 +595,7 @@ export default function RunDetail() {
         <Text style={s.synced}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
       </ScrollView>
 
+      {tid && <PickMine visible={sheetOpen} theirs={{ owner: tid, from: 'trainee', id: run.id }} km={run.distanceKm} onClose={() => setSheetOpen(false)} />}
       {!readOnly && <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />}
 
       {editing && (
@@ -660,8 +658,6 @@ const ed = StyleSheet.create({
 })
 
 const cs = StyleSheet.create({
-  sheet:  shape.screen,
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 16 },
   list:   { paddingHorizontal: 16, paddingBottom: 16 },
   empty:  { ...font.support, textAlign: 'center', marginTop: 40 },
   all:    { marginHorizontal: 16, marginBottom: 32 },

@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { ActionSheetIOS, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { Icon } from './Icon'
 import { ROW_LIST, RunCard } from './RunCard'
-import { useRunStore } from '../store/useRunStore'
-import { useRunTypeStore, useTypeMap } from '../store/useRunTypeStore'
+import { useRunTypeStore } from '../store/useRunTypeStore'
 import type { Run } from '../types'
+import { nearest } from '../utils/compare'
 import { fmtDistance, fmtMMSS } from '../utils/format'
 import { buttons, font, palette, runTypeColor, zoneColor } from '../utils/tokens'
-import { useSourceStarts } from '../run/RunSource'
+import { useRunSource, useSourceStarts } from '../run/RunSource'
 import { useUnits } from '../store/useProfileStore'
 import type { DistUnit } from '../utils/units'
 import { sumZoneTimes, topZones, type HrHist } from '../utils/zones'
@@ -159,6 +159,8 @@ export function typeLabel(typeId: string | null) {
   return useRunTypeStore.getState().typeMap[typeId]?.name ?? 'All types'
 }
 
+const NEAR = 'near'
+
 /** RA-39 run-type picker (pill, Dashboard card, bulk; RA-15 "Change"). current undefined = no ✓ (bulk). */
 export function pickRunType(title: string, current: string | null | undefined, onPick: (typeId: string | null) => void) {
   const types = useRunTypeStore.getState().types
@@ -167,30 +169,36 @@ export function pickRunType(title: string, current: string | null | undefined, o
   pick(title, names.map((n, i) => (ids[i] === current ? `✓ ${n}` : n)), i => onPick(ids[i]))
 }
 
-// Picker list for choosing a run (compare). disabledIds = runs that can't be picked.
-export function RunPickerList({ onPressRun, disabledIds = [] }: {
+// Picker list for choosing a run (compare): my own, or a trainee's inside their RunSourceProvider.
+// disabledIds = runs that can't be picked. near = a distance: the three closest runs come first (RA-53). filter = the type filter, which knows only my types.
+export function RunPickerList({ onPressRun, disabledIds = [], near, filter = true }: {
   onPressRun: (run: Run) => void
   disabledIds?: string[]
+  near?: number
+  filter?: boolean
 }) {
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null)
-  const runs = useRunStore(s => s.runs)
-  const typeMap = useTypeMap()
+  const { runs, typeMap } = useRunSource()
   const units = useUnits()
-  const sections = buildSections(runs, selectedTypeId ? r => matchesType(r, selectedTypeId) : null)
+  const keep = selectedTypeId ? (r: Run) => matchesType(r, selectedTypeId) : null
+  const months = buildSections(runs, keep)
+  const close = near == null ? [] : nearest((keep ? runs.filter(keep) : runs).filter(r => !disabledIds.includes(r.id)), near)
+  const sections = close.length ? [{ ...months[0], key: NEAR, title: `Closest to ${fmtDistance(near!, units.dist)}`, data: close }, ...months] : months
 
   return (
     <View style={s.flex}>
-      <View style={s.filters}>
+      {filter && <View style={s.filters}>
         <FilterPill label={typeLabel(selectedTypeId)} onPress={() => pickType(setSelectedTypeId)} />
-      </View>
+      </View>}
       <SectionList
         {...ROW_LIST}
         sections={sections}
         keyExtractor={run => run.id}
         extraData={[disabledIds, units.dist]}
         stickySectionHeadersEnabled
-        renderSectionHeader={({ section }) => (
-          <MonthHeader section={section as RunSection} badge={typeBadge(selectedTypeId, typeMap)} />
+        renderSectionHeader={({ section }) => (section.key === NEAR
+          ? <View style={s.monthHeader}><Text style={font.section}>{section.title}</Text></View>
+          : <MonthHeader section={section as RunSection} badge={typeBadge(selectedTypeId, typeMap)} />
         )}
         renderSectionFooter={() => <View style={{ height: 14 }} />}
         renderItem={({ item }) => (
