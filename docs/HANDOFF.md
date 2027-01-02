@@ -16,12 +16,12 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 
 `feature/ui-ux`, `feature/comments` and `feature/merge-runs` are merged into `main` (PR 73, 2027-01-02).
 
-### 2027-01-02: small UI changes and share cards, `feature/small-ux` (cut from `main`)
+### 2027-01-02: small UI changes and share cards, `feature/small-ux` (merged)
 
 - From two clickable mockups Bar approved: kudos and comments in one line under the numbers, splits bars across or upright, a video that plays in Share, four new share cards (Splits, Achievement, Workout, Race; no photo card, Bar), photos on the full screen, the map on every row, hold a run for a menu, pull down on Home, a comment leads to its run, a friend's run with one Details card, kudos and comment numbers on own rows. Spec `2027-01-02-small-ux-design.md`. JS + one SQL function, no new build.
 - **Setup (done by Claude):** `2027-01-02-my-reactions.sql` is in Supabase; `comments.sql` passed there. It only adds a function that reads, so the other SQL tests were not run again.
 - tsc, all 50 self-checks and the iOS bundle pass. An independent review found six points, all fixed (the worst: two share pictures could get the same file name). Published to 1.7.0 by `eas update` (2027-01-02).
-- **Not seen on a phone yet:** the list is in the spec, §6. Most at risk: the hold menu (`Link.Menu`, first use in the app), the icon switch and the slider (`@expo/ui`), the video preview's smoothness.
+- **Not ticked off one by one on the phone** ("Looks good", Bar): the list is in the spec, §6. Most at risk: the hold menu (`Link.Menu`, first use in the app), the icon switch and the slider (`@expo/ui`), the video preview's smoothness.
 - **After Bar's first look (2027-01-02):** the fade covers only the numbers; all splits in one card without scrolling, few bars wider and in the middle, no "longest bar" line; Change type in the hold menu leaves the run without blocks; the video waits for the play button. "Looks good" from Bar after that (2027-01-02); the distance, time and heart rate under a tapped bar are gone too.
 - The texts on the Achievement card say "My fastest 5K" (the mockup said "Your").
 
