@@ -128,11 +128,13 @@ Order (Bar, 2027-01-01 and 02): photo or map with the main numbers, kudos and co
 - **Map in the feed card:** full card width, 140 pt, between the name and the distance; only runs with a shared route, no empty box. A tap opens the run.
 - **New targets** (under the bell): the target's name, "Set by Dana" or "Changed by Dana"; tap opens Targets.
 - **Maps of your runs** (from the bell, asked once): one sentence on what a map shows, Your coach (text, opens their page), Friends (a switch each, off), Done.
-- **A trainee's run:** the same screen, read-only: the map (title "Route", no place name) once the trainee was told, no menus on the pills, no Edit, Compare, kudos or badges.
-- **A friend's run:** only what they share; what isn't shared isn't mentioned. Its numbers are in one Details card (`FactGroups`), as on the own run screen.
+- **A trainee's run:** the same screen, read-only: the map (title "Route", no place name) once the trainee was told, no menus on the pills, no Edit or badges. Compare at the top right, as on a friend's run.
+- **A friend's run:** Compare at the top right opens "Pick your run"; only what they share; what isn't shared isn't mentioned. Its numbers are in one Details card (`FactGroups`), as on the own run screen.
 
 ### Compare
 Two run slots, pace by kilometre (A solid, B dashed; faster is higher), then a table of ten values. "Highlight better results" is off by default; the better value turns Tartan / 600. Higher is better for distance, elevation and cadence; lower for time, pace and heart rate; never for calories, primary zone and weather. The takeaway states a fact ("Nov 14 was 15 sec/km faster"), never a verdict.
+- **With a friend or trainee (RA-53, Bar, 2027-01-02):** run A is always mine. "You" and the first name, with circles of 22 pt, take the place of the dates in the slots, the legend and the table head. No calories and no weather; only distance, time and pace can be highlighted. What isn't shared is "—", with one line below the table ("Dana doesn't share heart rate."); without splits a sentence takes the chart's place. Last line: "You were 12 sec/km faster than Dana".
+- **The sheet to choose a run** (`PickSheet`): the switch My runs | People (only for run B), people under Friends and Trainees, then their runs. "Closest to 10.10 km" = the three nearest, above the months, for my runs (when the other run is someone else's) and a trainee's.
 
 ### Progress, targets, achievements
 - **Consistency:** a square per day, darker for more distance. Month, 20 weeks (first shown) or Year. Tap a day for its date and distance, tap that row for the run. Below: weeks in a row, longest run, days run. A switch on top, **Distance | Run type** (opens on Distance): by type, a day has the colour of its longest run, the types in the period are listed under the map, and a tapped day also names the type ("Long + 1 more · 26.1 km").
