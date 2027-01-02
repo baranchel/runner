@@ -23,7 +23,8 @@ export const canShare = native != null && 'shareVideo' in native
 export const canFilm = native != null && 'filmStart' in native
 
 /** A new name every time: React Native keeps showing the old picture of a file that was written again. */
-const fresh = () => `soleprint-${Date.now()}`
+let made = 0   // two pictures can be started in the same moment
+const fresh = () => `soleprint-${Date.now()}-${++made}`
 
 /** File URL, or null: the map couldn't be loaded. Throws when it can't be drawn. */
 export const sharePicture = (scene: Scene) => native!.sharePicture(fresh(), scene)
