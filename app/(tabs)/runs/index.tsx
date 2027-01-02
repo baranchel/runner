@@ -19,6 +19,8 @@ import { useRunSearch } from '../../../src/runs/useRunSearch'
 import { importNewRuns } from '../../../src/healthkit/importRuns'
 import { prepare, useDraft } from '../../../src/merge/actions'
 import { problem } from '../../../src/merge/merge'
+import { useRunMenu } from '../../../src/run/useRunMenu'
+import { useFriendsStore } from '../../../src/store/useFriendsStore'
 import { useUnits } from '../../../src/store/useProfileStore'
 import { useMine } from '../../../src/store/useRaceStore'
 import { useRunStore } from '../../../src/store/useRunStore'
@@ -56,7 +58,7 @@ export default function Runs() {
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => {
     setRefreshing(true)
-    await importNewRuns()  // syncs first
+    await Promise.all([importNewRuns(), useFriendsStore.getState().loadMine()])  // the import syncs first
     setRefreshing(false)
   }
 
@@ -143,6 +145,8 @@ export default function Runs() {
   press.current = onPressRun
   const pressRow = useCallback((run: Run) => press.current(run), [])   // stable, so RunCard's memo works
 
+  const menu = useRunMenu()
+  useFocusEffect(useCallback(() => { useFriendsStore.getState().loadMine() }, []))   // kudos and comment numbers in the rows
   const races = useMine()
   const [reading, setReading] = useState(false)   // RA-66: Apple Health is being read
   useFocusEffect(useCallback(() => () => { asked.current++ }, []))
@@ -237,6 +241,7 @@ export default function Runs() {
               unit={units.dist}
               checked={mode !== 'none' ? selectedIds.includes(item.id) : undefined}
               onPress={pressRow}
+              menu={mode === 'none' ? menu : undefined}
               extra={q.extra(item)}
             />
           )}

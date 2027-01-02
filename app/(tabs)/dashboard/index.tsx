@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View, RefreshControl } from 'react-native'
 import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import { Answers, Big } from '../../../src/components/Answers'
 import { Bell } from '../../../src/components/Bell'
@@ -11,6 +11,10 @@ import { Facts, Section } from '../../../src/components/ui'
 import { RaceCountdown } from '../../../src/components/Countdown'
 import { RaceInvites } from '../../../src/components/RaceInvite'
 import { RollingNumber, useArrivals } from '../../../src/components/Rolling'
+import { reloadPeople } from '../../../src/friends/endLinks'
+import { importNewRuns } from '../../../src/healthkit/importRuns'
+import { useRunMenu } from '../../../src/run/useRunMenu'
+import { useFriendsStore } from '../../../src/store/useFriendsStore'
 import { RunCard } from '../../../src/components/RunCard'
 import { matchesType, pickRunType, pickType, typeLabel } from '../../../src/components/RunPickerList'
 import { Segmented } from '../../../src/components/Segmented'
@@ -240,13 +244,14 @@ function ThirtyDays({ zoneType, setZoneType }: { zoneType: string | null; setZon
 
 function RecentRuns({ router }: { router: ReturnType<typeof useRouter> }) {
   const recent = useRunStore(s => s.runs).slice(0, 4)  // store is newest first
+  const menu = useRunMenu()
   const { dist } = useUnits()
   return (
     <View style={{ gap: 12 }}>
       <Section title="Recent runs" link={recent.length > 0 ? 'All runs' : undefined} onLink={() => router.navigate({ pathname: '/runs', params: { mine: '1' } })} />
       {recent.length === 0
         ? <Text style={[font.support, s.emptyRuns]}>Your first run from Apple Health will show up here.</Text>
-        : recent.map(run => <RunCard key={run.id} run={run} unit={dist} />)}
+        : recent.map(run => <RunCard key={run.id} run={run} unit={dist} menu={menu} />)}
     </View>
   )
 }
@@ -533,12 +538,20 @@ function RecapInvite({ router }: { router: ReturnType<typeof useRouter> }) {
 
 export default function Dashboard() {
   const router = useRouter()
+  useFocusEffect(useCallback(() => { useFriendsStore.getState().loadMine() }, []))
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async () => {
+    setRefreshing(true)
+    await Promise.all([importNewRuns(), reloadPeople(), useFriendsStore.getState().loadMine()])  // the import syncs first
+    setRefreshing(false)
+  }
   return (
     <>
     <Stack.Toolbar placement="left"><Stack.Toolbar.View><Bell /></Stack.Toolbar.View></Stack.Toolbar>
     <Stack.Toolbar placement="right"><Stack.Toolbar.View hidesSharedBackground><MeButton /></Stack.Toolbar.View></Stack.Toolbar>
     {/* the large title "Home" comes from the tab's stack (_layout.tsx); the bar sits over this scroll view */}
-    <ScrollView contentInsetAdjustmentBehavior="automatic" style={shape.screen} contentContainerStyle={s.content}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={shape.screen} contentContainerStyle={s.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.inkSecondary} />}>
       <NewRunCard router={router} />
       <RaceInvites />
       <RaceCountdown />

@@ -40,11 +40,11 @@ async function load(tid: string, runs: string[]) {
   useLines.setState(s => ({ lines: { ...s.lines, ...Object.fromEntries(runs.map(r => [keyOf(tid, r), asLine(res.data[r])])) } }))
 }
 
-/** null = none, not here yet, or (tid null) not a trainee's run. */
-export function useTraineeRoute(tid: string | null, run: string): Pt[] | null {
+/** null = none, or (tid null) not a trainee's run; undefined = not here yet. */
+export function useTraineeRoute(tid: string | null, run: string): Pt[] | null | undefined {
   const line = useLines(s => (tid ? s.lines[keyOf(tid, run)] : null)), turn = useLines(s => s.turn)
   useEffect(() => { if (tid) want(tid, run) }, [tid, run, turn])
-  return line ?? null
+  return line
 }
 
 /** Their runs were loaded again: routes may have come since. What is on screen stays until the answer. */
