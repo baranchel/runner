@@ -1,22 +1,22 @@
 // RA-70: the top of a run: its photo (else its map) across the whole screen, fading into the page, with the numbers on it.
 import { useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg'
 import type { Pt } from '../routes/route'
 import { font, palette, shape } from '../utils/tokens'
 import { PersonBones } from './Person'
+import { PhotoView } from './PhotoView'
 import { RouteMap } from './RouteMap'
 import { RunPhoto } from './RunPhoto'
 import { Bone, Skeleton } from './Skeleton'
 
-const Fade = ({ id, height, from, to, style }: { id: string; height: number; from: number; to: number; style: object }) => (
+const RAMP = 44   // pt above the numbers in which the picture fades
+const Fade = ({ id, height, stops, style }: { id: string; height: number; stops: readonly (readonly [at: number, opacity: number])[]; style: object }) => (
   <Svg width="100%" height={height} style={style} pointerEvents="none">
     <Defs>
       <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-        <Stop offset="0" stopColor={palette.page} stopOpacity={from} />
-        <Stop offset="0.45" stopColor={palette.page} stopOpacity={to === 1 ? 0.9 : from * 0.55} />
-        <Stop offset="1" stopColor={palette.page} stopOpacity={to} />
+        {stops.map(([at, opacity]) => <Stop key={at} offset={at} stopColor={palette.page} stopOpacity={opacity} />)}
       </LinearGradient>
     </Defs>
     <Rect width="100%" height={height} fill={`url(#${id})`} />
@@ -34,39 +34,37 @@ export function RunHeader({ photo, route, picture, color, title, sub, distance, 
   const [whole, setWhole] = useState(false)
   const height = Math.round(width * 1.35)
   const [num, unit] = distance.split(' ')
+  const [words, setWords] = useState(116)   // the height of the numbers: only what is under them is covered (Bar, 2027-01-02)
+  const fade = words + RAMP
   return (
     <View style={{ width, height, marginHorizontal: -16, marginTop: -(bar + 12) }}>
       <Pressable style={StyleSheet.absoluteFill} onPress={photo ? () => setWhole(true) : onMap}
         accessibilityRole="button" accessibilityLabel={photo ? 'Run photo' : 'Route map'}>
         {photo ? <RunPhoto path={photo} style={StyleSheet.absoluteFill} />
-          : <RouteMap runId={picture} route={route} color={color} width={width} height={height} radius={0} top={bar} bottom={height * 0.45} detail draw />}
+          : <RouteMap runId={picture} route={route} color={color} width={width} height={height} radius={0} top={bar} bottom={height * 0.3} detail draw />}
       </Pressable>
-      <Fade id="runTop" height={bar} from={0.7} to={0} style={s.top} />
-      <Fade id="runBottom" height={Math.round(height * 0.55)} from={0} to={1} style={s.bottom} />
-      <View style={s.words} pointerEvents="none">
+      <Fade id="runTop" height={bar} stops={[[0, 0.55], [1, 0]]} style={s.top} />
+      <Fade id="runBottom" height={fade} stops={[[0, 0], [RAMP / fade, 0.68], [0.8, 0.9], [1, 1]]} style={s.bottom} />
+      <View style={s.words} pointerEvents="none" onLayout={e => setWords(Math.round(e.nativeEvent.layout.height))}>
         <Text style={[font.support, s.ink]} numberOfLines={1}>{title ? `${title} · ${sub}` : sub}</Text>
-        <Text style={font.hero}>{num} <Text style={font.support}>{unit}</Text></Text>
+        <Text style={font.hero}>{num} <Text style={[font.support, s.ink]}>{unit}</Text></Text>
         <View style={s.stats}>
           {stats.map(([k, v]) => (
             <View key={k} style={s.stat}>
-              <Text style={font.caption} numberOfLines={1}>{k}</Text>
+              <Text style={[font.caption, s.ink]} numberOfLines={1}>{k}</Text>
               <Text style={font.stat} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{v}</Text>
             </View>
           ))}
         </View>
       </View>
       {photo && (
-        <Modal visible={whole} animationType="fade" onRequestClose={() => setWhole(false)}>
-          <Pressable style={s.whole} onPress={() => setWhole(false)} accessibilityRole="button" accessibilityLabel="Close photo">
-            <RunPhoto path={photo} style={s.full} contentFit="contain" />
-          </Pressable>
-        </Modal>
+        <PhotoView visible={whole} onClose={() => setWhole(false)}><RunPhoto path={photo} style={s.full} contentFit="contain" /></PhotoView>
       )}
     </View>
   )
 }
 
-/** A run screen while the run loads (RA-87): the header, then a friend's four numbers (`named`) or the tiles and details of a trainee's. */
+/** A run screen while the run loads (RA-87): the header, then the person (`named`, a friend's) or the tiles (a trainee's), and the details. */
 export function RunScreenBones({ named }: { named?: boolean }) {
   const { width } = useWindowDimensions()
   const bar = useHeaderHeight()
@@ -85,20 +83,13 @@ export function RunScreenBones({ named }: { named?: boolean }) {
           </View>
         </View>
         {named ? (
-          <>
-            <PersonBones sub={false} />
-            <View style={s.grid}>
-              {[0, 1, 2, 3].map(i => <View key={i} style={s.card}><Bone text={font.caption} w={70} /><Bone text={font.stat} w={90} /></View>)}
-            </View>
-          </>
+          <PersonBones sub={false} />
         ) : (
-          <>
-            <View style={s.tiles}>{[0, 1, 2].map(i => <View key={i} style={s.tile}><Bone w={16} h={16} r={8} /><Bone text={font.caption} w={40} /><Bone text={font.support} w={64} /></View>)}</View>
-            <View style={s.details}>
-              {[0, 1, 2].map(g => <View key={g} style={{ gap: 8 }}><Bone text={font.bodyStrong} w={110} /><View style={s.stats}>{[0, 1, 2].map(i => <View key={i} style={s.fact}><Bone text={font.caption} w={60} /><Bone text={font.bodyStrong} w={70} /></View>)}</View></View>)}
-            </View>
-          </>
+          <View style={s.tiles}>{[0, 1, 2].map(i => <View key={i} style={s.tile}><Bone w={16} h={16} r={8} /><Bone text={font.caption} w={40} /><Bone text={font.support} w={64} /></View>)}</View>
         )}
+        <View style={s.details}>
+          {[0, 1, 2].map(g => <View key={g} style={{ gap: 8 }}><Bone text={font.bodyStrong} w={110} /><View style={s.stats}>{[0, 1, 2].map(i => <View key={i} style={s.fact}><Bone text={font.caption} w={60} /><Bone text={font.bodyStrong} w={70} /></View>)}</View></View>)}
+        </View>
       </Skeleton>
     </ScrollView>
   )
@@ -113,12 +104,9 @@ const s = StyleSheet.create({
   stat:   { flex: 1, alignItems: 'center', gap: 2 },
   page:   { ...shape.content, paddingTop: 12 },   // as the run screens
   bones:  { gap: 12 },
-  grid:   { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  card:   { ...shape.card, flexBasis: '47%', flexGrow: 1, padding: 14, gap: 6 },
   tiles:  { flexDirection: 'row', gap: 8 },
   tile:   { ...shape.card, flex: 1, padding: 12, gap: 2 },
   details: { ...shape.card, gap: 16 },
   fact:   { flex: 1, gap: 2 },
-  whole:  { flex: 1, backgroundColor: palette.ink },
   full:   { flex: 1, backgroundColor: palette.ink },
 })

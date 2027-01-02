@@ -97,6 +97,7 @@ export default function RootLayout() {
           <Stack.Screen name="friend-run/[owner]/[id]" options={detail} />
           <Stack.Screen name="friend-run/[owner]/[id]/map" options={liveMap} />
           <Stack.Screen name="comments/[owner]/[run]" options={{ ...solidHeader, title: 'Comments' }} />
+          <Stack.Screen name="kudos/[run]" options={{ ...solidHeader, title: 'Kudos' }} />
           <Stack.Screen name="trainee/[tid]" options={detail} />
           {/* solid: the search chips sit fixed under the bar */}
           <Stack.Screen name="trainee/[tid]/runs" options={{ ...solidHeader, title: '' }} />

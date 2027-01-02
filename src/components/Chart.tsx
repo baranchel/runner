@@ -11,7 +11,7 @@ import { font, palette, runColors } from '../utils/tokens'
 const AXIS = { fill: palette.inkSecondary, fontSize: font.chart.fontSize }
 
 /** Touch and drag to read a chart: the index under the finger, null when it lifts. `indexAt` gets x in points. */
-function useScrub(indexAt: (x: number) => number) {
+export function useScrub(indexAt: (x: number) => number) {
   const [active, setActive] = useState<number | null>(null)
   const read = useRef(indexAt)
   read.current = indexAt   // the responder is made once; this keeps it on the current data and width
