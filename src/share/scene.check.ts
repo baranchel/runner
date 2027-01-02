@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { Pt } from '../routes/route.ts'
 import { toTrack, type Fix } from '../routes/track.ts'
 import { runTypeColor, typePalette } from '../utils/tokens.ts'
-import { mapScene, NO_TYPE, numbersOf, stickerScene, videoOf, type Scene } from './scene.ts'
+import { mapScene, NO_TYPE, numbersOf, stickerScene, videoFrame, videoLength, videoOf, type Scene } from './scene.ts'
 
 const run = { distanceKm: 10.02, timeSec: 3126 }
 const loop = Array.from({ length: 301 }, (_, i): Pt => [3e7 + 4000 * Math.cos(i / 150 * Math.PI), 2e7 + 2500 * Math.sin(i / 150 * Math.PI)])
@@ -59,4 +59,14 @@ assert.ok(v.last.lines[0].pts.length / 2 < 300, 'no more points than can be seen
 const edited = videoOf({ distanceKm: 8, timeSec: 2880 }, ring, track, '#ff0000', 'km')
 assert.deepEqual(edited.numbers.slice(-3), ['8 km', '48:00', '6:00/km'], 'an edited run ends at its edited numbers')
 assert.ok([...v.frames, ...v.path].every(Number.isFinite))
+
+// the preview in the app shows what the file has
+const f0 = videoFrame(v, 0), mid = videoFrame(v, 450), end = videoFrame(v, 900)
+assert.deepEqual(mid.texts.map(t => t.text), v.numbers.slice(1350, 1353))
+assert.equal(mid.lines[0].pts.length, 2 * v.frames[1350] + 2, 'the passed part, up to the runner')
+assert.deepEqual(mid.lines.at(-1)!.pts.slice(0, 2), [v.frames[1351], v.frames[1352]], 'the runner is on top')
+assert.deepEqual([end.lines[0].pts, end.lines.length], [v.path, 5], 'finished: the whole route, start and end, no runner')
+assert.deepEqual(end.texts.map(t => t.text), ['10 km', '50:00', '5:00/km'])
+assert.deepEqual([videoFrame(v, -5), videoFrame(v, 5000)], [f0, end], 'never outside')
+assert.deepEqual(videoLength(v), { pictures: 945, sec: 31.5 })
 console.log('scene.check: all passed')

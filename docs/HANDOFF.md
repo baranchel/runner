@@ -12,9 +12,18 @@ Read this first, together with `CLAUDE.md` and `architecture.md`. It captures th
 - Bar works on Windows (no Mac), tests in the installed preview build on his iPhone (JS changes via `eas update --branch preview --environment preview`), not `expo start` (Bar, 2026-12-16). Explain concepts alongside technical decisions.
 - Never generate image assets — ask Bar for them.
 
-## Next session: start here (updated 2027-01-01)
+## Next session: start here (updated 2027-01-02)
 
-**Branch `feature/ui-ux` is pushed, no PR yet** (Bar can't open one now, 2027-01-01). `feature/comments` and then `feature/merge-runs` are cut from it. **The next task starts from the newest of them, not from `main`**; the PRs go in that order when Bar opens them. The design work is finished for now; searching people by name (RA-76) was offered and is "not yet". The migration `2027-01-01-search-users.sql` is in Supabase, and the last `eas update` (1.7.0) holds everything on the branch. Bar gave his OK for the last update (2027-01-01); the lists in the specs `2027-01-01-ui-ux` and `2027-01-01-answers` were not ticked off one by one. Jira: RA-74, RA-78, RA-87 Done, RA-76 In Progress with a comment on what is left.
+`feature/ui-ux`, `feature/comments` and `feature/merge-runs` are merged into `main` (PR 73, 2027-01-02).
+
+### 2027-01-02: small UI changes and share cards, `feature/small-ux` (merged)
+
+- From two clickable mockups Bar approved: kudos and comments in one line under the numbers, splits bars across or upright, a video that plays in Share, four new share cards (Splits, Achievement, Workout, Race; no photo card, Bar), photos on the full screen, the map on every row, hold a run for a menu, pull down on Home, a comment leads to its run, a friend's run with one Details card, kudos and comment numbers on own rows. Spec `2027-01-02-small-ux-design.md`. JS + one SQL function, no new build.
+- **Setup (done by Claude):** `2027-01-02-my-reactions.sql` is in Supabase; `comments.sql` passed there. It only adds a function that reads, so the other SQL tests were not run again.
+- tsc, all 50 self-checks and the iOS bundle pass. An independent review found six points, all fixed (the worst: two share pictures could get the same file name). Published to 1.7.0 by `eas update` (2027-01-02).
+- **Not ticked off one by one on the phone** ("Looks good", Bar): the list is in the spec, §6. Most at risk: the hold menu (`Link.Menu`, first use in the app), the icon switch and the slider (`@expo/ui`), the video preview's smoothness.
+- **After Bar's first look (2027-01-02):** the fade covers only the numbers; all splits in one card without scrolling, few bars wider and in the middle, no "longest bar" line; Change type in the hold menu leaves the run without blocks; the video waits for the play button. "Looks good" from Bar after that (2027-01-02); the distance, time and heart rate under a tapped bar are gone too.
+- The texts on the Achievement card say "My fastest 5K" (the mockup said "Your").
 
 **Still open: Bar tests the notifications on his phone (2027-01-02):** the list "Run reminder and notification buttons (RA-59)" below. All four branches of build 1.7.0 are merged: `photo-native`, `avatars`, `run-photo`, `race-cards`.
 

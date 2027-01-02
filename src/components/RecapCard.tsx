@@ -27,8 +27,8 @@ const Stroke = memo(({ d, color, width, fill }: Look) => (fill
 /** What stands still has its own layer, so it is not drawn again for every frame. */
 const Still = memo((p: Look) => <Svg style={StyleSheet.absoluteFill} viewBox="0 0 360 640"><Stroke {...p} /></Svg>)
 
-/** Fills a 9 : 16 view. */
-function Picture({ scene }: { scene: Frame }) {
+/** Fills a 9 : 16 view. Also the preview of a run's video. */
+export function Picture({ scene }: { scene: Pick<Frame, 'width' | 'fill' | 'lines' | 'texts' | 'over'> }) {
   const [width, setWidth] = useState(0)
   const [still, ...moving] = useMemo(() => joined(scene.lines).map(lookOf), [scene])
   const over = useMemo(() => joined(scene.over ?? []).map(lookOf), [scene])

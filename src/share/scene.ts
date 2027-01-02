@@ -9,7 +9,7 @@ import type { DistUnit } from '../utils/units.ts'
 
 /** All places in points, from the top left. x, y of a text = its centre. */
 export interface Words { text: string; x: number; y: number; size: number; bold: boolean; color: string }
-export interface Line { pts: number[]; color: string; width: number }   // x, y, x, y …
+export interface Line { pts: number[]; color: string; width: number; fill?: boolean }   // x, y, x, y …; fill = a closed shape instead of a line
 export interface Dot { x: number; y: number; r: number; color: string; ring: number }   // ring = white edge around it
 export interface Scene {
   width: number; height: number; scale: number           // scale = pixels per point
@@ -101,3 +101,21 @@ export function videoOf(r: Told, line: readonly Pt[], track: Track, color: strin
     dot: { x: 0, y: 0, r: 9, color: palette.ink, ring: 2.5 }, last, lastFrames: STILL, fps: FPS,
   }
 }
+
+/** What lies over `base` at picture `i` of the video, for the preview in the app: the same order as RunShare.swift draws it (`base` has its own texts).
+ *  A dot is a very short line with round ends. After the last frame: the finished picture. */
+export function videoFrame(v: Video, i: number): { width: number; lines: Line[]; texts: Words[] } {
+  const all = v.frames.length / 3, n = Math.max(0, Math.min(all - 1, i)), over = i >= all
+  const passed = over ? v.path.length / 2 : v.frames[3 * n]
+  const spot = (d: Dot): Line[] => [[d.r, palette.card], [d.r - d.ring, d.color]].map(([r, color]) => ({ pts: [d.x, d.y, d.x + 0.01, d.y], width: 2 * (r as number), color: color as string }))
+  return {
+    width: v.base.width,
+    lines: [
+      ...(passed > 0 ? [{ pts: [...v.path.slice(0, 2 * passed), ...(over ? [] : [v.frames[3 * n + 1], v.frames[3 * n + 2]])], color: v.color, width: v.width }] : []),
+      ...v.dots.flatMap(spot), ...(over ? [] : spot({ ...v.dot, x: v.frames[3 * n + 1], y: v.frames[3 * n + 2] })),
+    ],
+    texts: v.slots.map((s, k) => ({ ...s, text: v.numbers[3 * n + k] })),
+  }
+}
+/** Pictures in the whole video, and its length in seconds. */
+export const videoLength = (v: Video): { pictures: number; sec: number } => { const n = v.frames.length / 3 + v.lastFrames; return { pictures: n, sec: n / v.fps } }

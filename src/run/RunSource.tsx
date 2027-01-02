@@ -52,12 +52,12 @@ export function useSourceStarts(): Starts {
   return given?.starts ?? own
 }
 
-/** A run's route, and the name its street picture is kept under. */
-export function useSourceRoute(runId: string): { route: Pt[] | null; picture: string } {
+/** A run's route, and the name its street picture is kept under. reading = a trainee's that is not here yet. */
+export function useSourceRoute(runId: string): { route: Pt[] | null; picture: string; reading: boolean } {
   const given = useContext(Ctx)
   const own = useRoute(given ? '' : runId)   // '' = no such run; both are always called, so the hook order never changes
   const theirs = useTraineeRoute(given?.maps ? given.tid : null, runId)
-  return given?.tid ? { route: theirs, picture: theirPicture(given.tid, runId) } : { route: own, picture: runId }
+  return given?.tid ? { route: theirs ?? null, picture: theirPicture(given.tid, runId), reading: theirs === undefined } : { route: own, picture: runId, reading: false }
 }
 
 /** A trainee's runs as a source, once loaded; null = not loaded, or not my trainee any more. */

@@ -1,6 +1,6 @@
 // node src/comments/comments.check.ts
 import assert from 'node:assert/strict'
-import { agoText, MAX, READY, readyLeft, shownCount, whereTo, type Comment } from './comments.ts'
+import { agoText, facesOf, MAX, READY, readyLeft, shownCount, whereTo, type Comment } from './comments.ts'
 
 const c = (text: string, mine: boolean): Comment => ({ id: text, text, mine, createdAt: '2027-01-01T10:00:00Z', person: { id: 'x', username: 'x', name: 'X' } })
 assert.deepEqual(readyLeft([]), [...READY])
@@ -20,4 +20,8 @@ assert.equal(shownCount(5, { was: 2, n: 3 }), 5, 'loaded again meanwhile')
 
 const known = { friends: ['f', 'both'], coaches: ['c'], trainees: ['t', 'both'] }
 assert.deepEqual(['f', 'c', 't', 'both', 'z'].map(id => whereTo(id, known)), ['person', 'person', 'trainee', 'trainee', 'profile'])
+const p = (id: string) => ({ id, username: id, name: id })
+assert.deepEqual(facesOf(['a', 'b', 'c', 'd', 'e'].map(p)), { n: 5, shown: [p('e'), p('d')], more: 3 }, 'the last two')
+assert.deepEqual(facesOf(['a', 'a', 'a'].map(p)), { n: 3, shown: [p('a')], more: 2 }, 'one person, three comments')
+assert.deepEqual([facesOf([]), facesOf([p('a')]).more], [{ n: 0, shown: [], more: 0 }, 0])
 console.log('comments.check: ok')

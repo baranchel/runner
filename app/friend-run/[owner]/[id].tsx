@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { friendRun } from '../../../src/api/friends'
 import { HrRangeBarsChart } from '../../../src/components/Chart'
+import { FactGroups, type FactGroup } from '../../../src/components/FactGroups'
 import { EffortLine } from '../../../src/components/FeelCard'
 import { MapCard } from '../../../src/components/MapCard'
 import { PersonRow } from '../../../src/components/Person'
@@ -80,17 +81,18 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
     ['Avg pace', fmtPace(run.timeSec / run.distanceKm, dist)],
   ]
   if (run.avgHr != null) stats.push(['Avg HR', `${Math.round(run.avgHr)} bpm`])
-  if (run.minHr != null && run.maxHr != null) stats.push(['HR range', `${Math.round(run.minHr)}–${Math.round(run.maxHr)}`])
-  if (run.elevGain != null) stats.push(['Elevation', `${Math.round(run.elevGain)} m`])
-  if (run.cadence != null) stats.push(['Cadence', `${Math.round(run.cadence)} spm`])
-  if (run.strideM != null) stats.push(['Stride length', `${run.strideM.toFixed(2)} m`])
-
   // RA-70: like the own run screen, with what they share
   const header = !!(run.photo || route)
   const toMap = () => router.push(`/friend-run/${run.owner}/${run.id}/map`)
   const color = run.typeHue != null ? runTypeColor(run.typeHue) : palette.running
   const map = route && <MapCard picture={theirPicture(run.owner, run.id)} route={route} color={color} onPress={toMap} />
-  const top: [string, string][] = stats.slice(1, run.avgHr != null ? 4 : 3)   // time, pace, and HR when shared
+  const top = stats.slice(1)   // time, pace, and HR when shared
+  const groups: FactGroup[] = [   // the same card as on the own run screen; what isn't shared isn't there
+    ...(header ? [] : [['Run', stats] as const]),
+    ['Pace and heart', [run.minHr != null && run.maxHr != null && ['HR range', `${Math.round(run.minHr)}–${Math.round(run.maxHr)}`]]],
+    ['Conditions', [run.elevGain != null && ['Elevation', `${Math.round(run.elevGain)} m`]]],
+    ['Body', [run.cadence != null && ['Cadence', `${Math.round(run.cadence)} spm`], run.strideM != null && ['Stride', `${run.strideM.toFixed(2)} m`]]],
+  ]
 
   return (
     <>
@@ -111,12 +113,8 @@ function Details({ run, dist, onKudos }: { run: FriendRun; dist: 'km' | 'mi'; on
         </View>
       )}
       {!header && run.indoor && <Treadmill height={100} radius={14} card />}
-      <View style={s.grid}>
-        {(header ? stats.slice(top.length + 1) : stats).map(([k, v]) => (
-          <View key={k} style={s.stat}><Text style={s.statLabel}>{k}</Text><Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{v}</Text></View>
-        ))}
-      </View>
       <Reactions item={run} onKudos={onKudos} />
+      <FactGroups groups={groups} />
       {run.shoe && <Text style={s.text}>Shoe: {run.shoe.brand} {run.shoe.model}{run.shoe.name ? ` (${run.shoe.name})` : ''}</Text>}
       {run.rpe != null && <Section title="How it felt"><View style={shape.card}><EffortLine rpe={run.rpe} /></View></Section>}
       {run.notes ? <Section title="Notes"><Text style={s.text}>{run.notes}</Text></Section> : null}
@@ -155,10 +153,6 @@ const s = StyleSheet.create({
   typeRow:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
   typeDot:  { width: 8, height: 8, borderRadius: 4 },
   type:     { ...font.support, color: palette.ink },
-  grid:     { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  stat:      { ...shape.card, flexBasis: '47%', flexGrow: 1, padding: 14, gap: 6 },
-  statLabel: font.caption,
-  statValue: font.stat,
   text:      { ...font.support, lineHeight: 21 },
   chart:     { ...shape.card, padding: 0, overflow: 'hidden' },
   zones:     { ...shape.card, gap: 10 },

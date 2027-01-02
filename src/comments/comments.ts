@@ -31,6 +31,13 @@ export interface Learned { was: number; n: number }
 /** The number under a run. Once the server sends another one, that is newer. */
 export const shownCount = (server: number | undefined, x: Learned | undefined): number => (x && x.was === (server ?? 0) ? x.n : server ?? 0)
 
+/** The last people of a list (oldest first), each once, newest first. n = all entries, more = those without a face. */
+export interface Faces { n: number; shown: Person[]; more: number }
+export function facesOf(list: readonly Person[], max = 2): Faces {
+  const shown = [...new Map([...list].reverse().map(p => [p.id, p])).values()].slice(0, max)
+  return { n: list.length, shown, more: list.length - shown.length }
+}
+
 /** The page a tap on a writer opens. A trainee has one page, also when we are friends. */
 export const whereTo = (id: string, x: { friends: readonly string[]; coaches: readonly string[]; trainees: readonly string[] }): 'trainee' | 'person' | 'profile' =>
   x.trainees.includes(id) ? 'trainee' : x.friends.includes(id) || x.coaches.includes(id) ? 'person' : 'profile'

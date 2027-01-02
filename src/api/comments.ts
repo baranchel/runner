@@ -8,5 +8,7 @@ export const runComments = (owner: string | null, run: string) => call<Thread | 
 export const addComment = (id: string, owner: string | null, run: string, words: string) => call<'ok' | 'gone' | 'limit'>('add_comment', { comment: id, owner_id: owner, run, words })
 export const deleteComment = (id: string) => call<boolean>('delete_comment', { comment: id })
 export const reportComment = (id: string) => call<boolean>('report_comment', { comment: id })
+/** Kudos and comments per run of mine, for the list; a run without any isn't there. */
+export const myReactions = () => call<{ kudos: Record<string, number>; comments: Record<string, number> }>('my_reactions')
 /** run null = on all my runs. */
 export const commentsSeen = (until: string, run: string | null) => call<null>('comments_seen', { until, only_run: run })

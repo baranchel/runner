@@ -912,10 +912,22 @@ language sql security definer set search_path = '' as $$
   update public.comments set seen = true where owner = auth.uid() and not seen and created_at <= until and (only_run is null or run_id = only_run)
 $$;
 
+-- RA-52: how many kudos and comments each of the caller's own runs has, for the numbers in the list of runs. Runs without any are left out.
+create function public.my_reactions() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'kudos', (select coalesce(jsonb_object_agg(x.run_id, x.n), '{}') from (
+      select k.run_id, count(*) as n from public.kudos k where k.owner = auth.uid() group by k.run_id) x),
+    'comments', (select coalesce(jsonb_object_agg(x.run_id, x.n), '{}') from (
+      select c.run_id, count(*) as n from public.comments c where c.owner = auth.uid()
+        and not exists (select 1 from public.comment_reports y where y.comment_id = c.id and y.reporter = auth.uid())
+      group by c.run_id) x))
+$$;
+
 revoke execute on function public.run_comments(uuid, uuid), public.add_comment(uuid, uuid, uuid, text), public.delete_comment(uuid),
-  public.report_comment(uuid), public.comments_seen(timestamptz, uuid) from public, anon, authenticated;
+  public.report_comment(uuid), public.comments_seen(timestamptz, uuid), public.my_reactions() from public, anon, authenticated;
 grant execute on function public.run_comments(uuid, uuid), public.add_comment(uuid, uuid, uuid, text), public.delete_comment(uuid),
-  public.report_comment(uuid), public.comments_seen(timestamptz, uuid) to authenticated;
+  public.report_comment(uuid), public.comments_seen(timestamptz, uuid), public.my_reactions() to authenticated;
 
 -- ─── Run photos (RA-70) ──────────────────────────────────────────────────────
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

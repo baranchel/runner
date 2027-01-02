@@ -15,7 +15,7 @@ import { clearMessages, forget, stay } from '../../../src/notify/native'
 import { coming, inWords, leftTo } from '../../../src/races/races'
 import { useMine } from '../../../src/store/useRaceStore'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
-import { PersonTop, usePersonScroll } from '../../../src/components/Person'
+import { FacePhoto, PersonTop, usePersonScroll } from '../../../src/components/Person'
 import { Group, Row } from '../../../src/components/ui'
 import { buttons, font, groupColors, palette, shape } from '../../../src/utils/tokens'
 
@@ -60,12 +60,13 @@ export default function More() {
     }
   }
 
+  const [whole, setWhole] = useState(false)   // my photo on the full screen
   const photoMenu = () => {
     const has = !!profile?.photo
-    const options = ['Take photo', 'Choose from library', ...(has ? ['Remove photo'] : []), 'Cancel']
+    const options = ['Take photo', 'Choose from library', ...(has ? ['View photo', 'Remove photo'] : []), 'Cancel']
     ActionSheetIOS.showActionSheetWithOptions(
-      { options, cancelButtonIndex: options.length - 1, destructiveButtonIndex: has ? 2 : undefined },
-      i => { if (i === 0) setPhoto('camera'); else if (i === 1) setPhoto('library'); else if (i === 2 && has) setPhoto(null) },
+      { options, cancelButtonIndex: options.length - 1, destructiveButtonIndex: has ? 3 : undefined },
+      i => { if (i === 0) setPhoto('camera'); else if (i === 1) setPhoto('library'); else if (i === 2 && has) setWhole(true); else if (i === 3 && has) setPhoto(null) },
     )
   }
 
@@ -119,6 +120,7 @@ export default function More() {
     <Animated.ScrollView onScroll={onScroll} contentInsetAdjustmentBehavior="automatic" style={s.safe} contentContainerStyle={s.content}>
       <PersonTop name={name} photo={profile?.photo} username={profile?.username ?? undefined} scrolled={scrolled}
         onCircle={photoMenu} onName={openInfo} busy={savingPhoto} />
+      {!!profile?.photo && <FacePhoto photo={profile.photo} visible={whole} onClose={() => setWhole(false)} />}
 
       <Group>
         <Row label="Personal info" tile={{ name: 'person.fill', color: palette.inkSecondary }} chevron onPress={openInfo} />

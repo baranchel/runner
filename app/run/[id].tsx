@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
-import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
-import { runComments } from '../../src/api/comments'
-import { runKudos } from '../../src/api/friends'
+import { useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { Icon, type IconName } from '../../src/components/Icon'
 import { MapCard } from '../../src/components/MapCard'
 import { FeelCard } from '../../src/components/FeelCard'
@@ -10,8 +8,7 @@ import { Treadmill } from '../../src/components/Treadmill'
 import { usePlace } from '../../src/routes/usePlace'
 import { TraineeKudos } from '../../src/components/TraineeKudos'
 import { RunCard } from '../../src/components/RunCard'
-import { names, type Person } from '../../src/friends/friends'
-import { pick, pickRunType } from '../../src/components/RunPickerList'
+import { pickRunType } from '../../src/components/RunPickerList'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useMine } from '../../src/store/useRaceStore'
 import { useRunStore } from '../../src/store/useRunStore'
@@ -19,8 +16,8 @@ import { useUnits } from '../../src/store/useProfileStore'
 import { useTypeMap } from '../../src/store/useRunTypeStore'
 import { useRunSource, useSourceRoute, useSourceStarts } from '../../src/run/RunSource'
 import { canShare } from '../../src/share/share'
+import { chooseShoe } from '../../src/shoes/chooseShoe'
 import { displayName } from '../../src/shoes/shoes'
-import { activeShoes, useShoeStore } from '../../src/store/useShoeStore'
 import type { EditFields, Run, RunEdits, Segment, Split } from '../../src/types'
 import { fmtDateFull, fmtDistance, fmtMMSS, fmtPace, fmtTemp, parseMMSS } from '../../src/utils/format'
 import { buttons, font, palette, runTypeColor, shape } from '../../src/utils/tokens'
@@ -28,7 +25,9 @@ import { computePrimaryZone } from '../../src/utils/zones'
 import { HrRangeBarsChart, PaceBarsChart } from '../../src/components/Chart'
 import type { PaceBar, PaceKind } from '../../src/components/Chart'
 import { RunTiles } from '../../src/components/RunTiles'
-import { Segmented } from '../../src/components/Segmented'
+import { FactGroups, type FactGroup } from '../../src/components/FactGroups'
+import { MyReactions } from '../../src/components/MyReactions'
+import { Segmented, SegmentedIcons } from '../../src/components/Segmented'
 import { SplitBars } from '../../src/components/SplitBars'
 import { SplitsTable } from '../../src/components/SplitsTable'
 import { askLabel, SegmentsTable } from '../../src/components/SegmentsTable'
@@ -42,7 +41,7 @@ import { runInsights } from '../../src/runinsights/index'
 import { useAchievements } from '../../src/achievements/useAchievements'
 import { runBadgeText } from '../../src/achievements/words'
 import { Badge, placeColor } from '../../src/components/Badge'
-import { Chevron, Facts, Group, Row, Section, type Fact } from '../../src/components/ui'
+import { Chevron, Group, Row, Section } from '../../src/components/ui'
 import { RunHeader } from '../../src/components/RunHeader'
 import { pickPhoto } from '../../src/components/pickPhoto'
 import { saveRunPhoto } from '../../src/api/photos'
@@ -142,8 +141,7 @@ function Details({ run, unit }: { run: Run; unit: DistUnit }) {
   const { temp } = useUnits()
   const range = getPaceRange(splitsIn(run, unit), unit)
   const zone = computePrimaryZone(run.hrHist, useSourceStarts())
-  const some = (x: Fact | false): x is NonNullable<Fact> => !!x
-  const groups = [
+  const groups: FactGroup[] = [
     ['Pace and heart', [
       range && ['Pace range', `${fmtMMSS(range.fastest)}–${fmtMMSS(range.slowest)}`],
       run.minHr != null && run.maxHr != null && ['HR range', `${run.minHr}–${run.maxHr}`],
@@ -159,30 +157,24 @@ function Details({ run, unit }: { run: Run; unit: DistUnit }) {
       run.cadence != null && ['Cadence', `${Math.round(run.cadence)} spm`],
       run.strideM != null && ['Stride', `${run.strideM.toFixed(2)} m`],
     ]],
-  ] as [string, (Fact | false)[]][]
-  const shown = groups.map(([title, list]) => [title, list.filter(some)] as const).filter(([, list]) => list.length > 0)
+  ]
   const none = [run.cadence == null && NO_CADENCE, run.strideM == null && NO_STRIDE].filter(x => x !== false)
   const why = () => Alert.alert(none.length === 2 ? 'No cadence or stride data' : none[0][0], none.map(x => x[1]).join('\n\n'))
   return (
-    <View style={s.details}>
-      {shown.map(([title, list], i) => (
-        <View key={title} style={[s.group, i > 0 && s.groupLine]}>
-          <Text style={font.bodyStrong} accessibilityRole="header">{title}</Text>
-          <Facts list={[...list, null, null].slice(0, 3)} />
-        </View>
-      ))}
+    <FactGroups groups={groups}>
       {none.length > 0 && (
-        <TouchableOpacity style={[s.none, shown.length > 0 && s.groupLine]} activeOpacity={0.6} onPress={why} accessibilityRole="button">
+        <TouchableOpacity style={s.none} activeOpacity={0.6} onPress={why} accessibilityRole="button">
           <Text style={[font.caption, { flex: 1 }]}>{none.length === 2 ? 'No cadence or stride data' : none[0][0]}</Text>
           <Text style={font.link}>Why?</Text>
         </TouchableOpacity>
       )}
-    </View>
+    </FactGroups>
   )
 }
 
 // ─── Charts Section ──────────────────────────────────────────────────────────
 
+const BARS = [{ key: 'across', label: 'Bars across', icon: 'text.alignleft' }, { key: 'upright', label: 'Upright bars', icon: 'chart.bar.fill' }] as const
 const CHARTS = [{ key: 'structure', label: 'Structure' }, { key: 'splits', label: 'Splits' }] as const
 
 function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: string; unit: DistUnit; onHrY: (y: number) => void }) {
@@ -190,6 +182,7 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
   const { base } = useRunSource()
   const avgPace = run.timeSec / run.distanceKm
   const [chart, setChart] = useRemembered('pace', 'structure', ['structure', 'splits'] as const)
+  const [bars, setBars] = useRemembered('splitBars', 'across', ['across', 'upright'] as const)
 
   // the steps of a workout as upright bars; a run without steps has only the splits
   const steps: PaceBar[] = (run.segments ?? []).filter(seg => seg.distanceKm > 0).map(seg => ({ pace: shownPace(seg), kind: segKind(seg.type), dist: shownStep(seg).km }))
@@ -200,10 +193,10 @@ function ChartsSection({ run, typeColor, unit, onHrY }: { run: Run; typeColor: s
     <>
       {(hasSteps || hasSplits) && (
         <View style={s.block}>
-          <Section title="Pace" />
+          <Section title="Pace" right={splits && <SegmentedIcons options={BARS} value={bars} onChange={setBars} width={92} />} />
           <View style={s.chartCard}>
             {hasSteps && hasSplits && <View style={s.chartPick}><Segmented options={CHARTS} value={chart} onChange={setChart} /></View>}
-            {splits ? <View style={s.splitBars}><SplitBars key={run.id} run={run} unit={unit} /></View> : <PaceBarsChart bars={steps} avgPace={avgPace} unit={unit} />}
+            {splits ? <View style={s.splitBars}><SplitBars key={run.id} run={run} unit={unit} upright={bars === 'upright'} /></View> : <PaceBarsChart bars={steps} avgPace={avgPace} unit={unit} />}
           </View>
         </View>
       )}
@@ -262,32 +255,6 @@ function SegmentsSection({ run, typeColor, unit }: { run: Run; typeColor: string
       <SegmentsTable run={run} typeColor={typeColor} unit={unit} limit={5} onLabel={readOnly ? undefined : seg => askLabel(seg, t => setLabel(run.id, seg.part!, t))} />
     </TouchableOpacity>
   )
-}
-
-// ─── Kudos (RA-48) ───────────────────────────────────────────────────────────
-
-// Asked each time the run opens; offline or none → no line.
-function KudosLine({ id }: { id: string }) {
-  const [people, setPeople] = useState<Person[]>([])
-  useEffect(() => {
-    let alive = true
-    setPeople([])
-    runKudos(id).then(res => { if (alive && res) setPeople(res.data) })
-    return () => { alive = false }
-  }, [id])
-  return people.length ? <Text style={s.kudos}>Kudos from {names(people)}</Text> : null
-}
-
-// RA-52: asked again each time the run shows, so it is right after answering. Offline or none → no row.
-function CommentsRow({ id }: { id: string }) {
-  const router = useRouter()
-  const [n, setN] = useState(0)
-  useFocusEffect(useCallback(() => {
-    let alive = true
-    runComments(null, id).then(res => { if (alive && res) setN(res.data?.comments.length ?? 0) })
-    return () => { alive = false }
-  }, [id]))
-  return n ? <Group><Row label="Comments" value={String(n)} chevron onPress={() => router.push(`/comments/me/${id}`)} /></Group> : null
 }
 
 // ─── Edit Modal ──────────────────────────────────────────────────────────────
@@ -460,7 +427,6 @@ export default function RunDetail() {
   const run = runs.find(r => r.id === id) ?? runs.find(r => r.merge?.parts.some(p => p.id === id))   // RA-66: an old link to a run that was merged
   const editRun = useRunStore(s => s.editRun)
   const setType = useRunStore(s => s.setType)
-  const setShoe = useRunStore(s => s.setShoe)
   const units = useUnits()
   const facts = useMemo(() => (run ? runInsights(run, runs, typeMap, units.dist, units.temp) : []), [run, runs, typeMap, units.dist, units.temp])
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -486,18 +452,6 @@ export default function RunDetail() {
   const shoe = shoes.find(x => x.id === run.shoeId)
   const workout = workoutRows(eff[run.id] ?? null, units.dist)
 
-  // RA-8: pick a shoe; then offer it as this type's default (not if it already is, or the run has no type)
-  const chooseShoe = () => {
-    const list = activeShoes(useShoeStore.getState().shoes)
-    pick('Shoe', ['No shoe', ...list.map(x => (x.id === run.shoeId ? `✓ ${displayName(x, shoes)}` : displayName(x, shoes)))], i => {
-      const picked = i === 0 ? null : list[i - 1]
-      if ((picked?.id ?? null) === (run.shoeId ?? null)) return
-      setShoe([run.id], picked?.id ?? null)
-      // new shoe on this run → ask again which run types should default to it (this run's type pre-ticked)
-      if (picked) router.push({ pathname: '/shoes/defaults', params: { id: picked.id, ...(run.typeId ? { type: run.typeId } : {}) } })
-    })
-  }
-
   // RA-70: one photo per run. The server first (so it needs a connection), then the phone.
   const setPhoto = async (from: 'camera' | 'library' | null) => {
     if (!userId || savingPhoto) return
@@ -518,14 +472,6 @@ export default function RunDetail() {
       setSavingPhoto(false)
     }
   }
-  const photoMenu = () => {
-    const has = !!run.photo
-    const options = ['Take photo', 'Choose from library', ...(has ? ['Remove photo'] : []), 'Cancel']
-    ActionSheetIOS.showActionSheetWithOptions(
-      { options, cancelButtonIndex: options.length - 1, destructiveButtonIndex: has ? 2 : undefined },
-      i => { if (i === 0) setPhoto('camera'); else if (i === 1) setPhoto('library'); else if (i === 2 && has) setPhoto(null) },
-    )
-  }
   const header = !!(run.photo || (maps && route))  // neither (a treadmill run): the screen as before
 
   return (
@@ -533,13 +479,19 @@ export default function RunDetail() {
       {/* disable swipe-back so scrubbing the HR chart doesn't pop the screen;
           the native back button remains the way out */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      {/* compare with another run, edit bad HealthKit readings (own runs only); a read-only run shows just back */}
+      {/* share, and a menu with words: compare, edit bad HealthKit readings, photo (own runs only); a read-only run shows just back */}
       {!readOnly && (
         <Stack.Toolbar placement="right">
           {canShare && <Stack.Toolbar.Button icon="square.and.arrow.up" accessibilityLabel="Share" onPress={() => router.push(`/run/${run.id}/share`)} />}
-          <Stack.Toolbar.Button icon="arrow.left.arrow.right" accessibilityLabel="Compare" onPress={() => setSheetOpen(true)} />
-          <Stack.Toolbar.Button icon="pencil" accessibilityLabel="Edit" onPress={() => setEditing(true)} />
-          <Stack.Toolbar.Button icon="camera" accessibilityLabel="Photo" disabled={savingPhoto} onPress={photoMenu} />
+          <Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="More options">
+            <Stack.Toolbar.MenuAction icon="arrow.left.arrow.right" onPress={() => setSheetOpen(true)}>Compare</Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction icon="pencil" onPress={() => setEditing(true)}>Edit</Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.Menu title={run.photo ? 'Change photo' : 'Add photo'} icon="camera">
+              <Stack.Toolbar.MenuAction icon="camera" disabled={savingPhoto} onPress={() => setPhoto('camera')}>Take photo</Stack.Toolbar.MenuAction>
+              <Stack.Toolbar.MenuAction icon="photo" disabled={savingPhoto} onPress={() => setPhoto('library')}>Choose from library</Stack.Toolbar.MenuAction>
+              {run.photo && <Stack.Toolbar.MenuAction icon="trash" destructive disabled={savingPhoto} onPress={() => setPhoto(null)}>Remove photo</Stack.Toolbar.MenuAction>}
+            </Stack.Toolbar.Menu>
+          </Stack.Toolbar.Menu>
         </Stack.Toolbar>
       )}
       <ScrollView ref={scroll} style={s.safe} contentContainerStyle={s.content} contentInsetAdjustmentBehavior="automatic">
@@ -556,12 +508,12 @@ export default function RunDetail() {
         <View style={s.header}>
           {!header && <Text style={font.caption}>{fmtDateFull(run.date)}</Text>}
           {!header && <Text style={font.number}>{run.name}</Text>}
+          {!readOnly && <MyReactions key={run.id} id={run.id} />}
           {/* RA-39 type (never renames the run), RA-42 saved or detected workout, RA-8 shoe */}
           <RunTiles type={type?.name ?? null} color={typeColor} workout={run.typeId && (!readOnly || workout.length) ? workout : null} shoe={shoe ? displayName(shoe, shoes) : null}
             onType={readOnly ? undefined : () => pickRunType('Run type', run.needsType ? undefined : run.typeId, typeId => setType([run.id], typeId))}
-            onWorkout={readOnly ? undefined : () => router.push(`/run/${run.id}/sub-type`)} onShoe={readOnly ? undefined : chooseShoe} />
-          <Text style={font.caption}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
-          {readOnly ? <TraineeKudos run={run.id} /> : <><KudosLine id={run.id} /><CommentsRow id={run.id} /></>}
+            onWorkout={readOnly ? undefined : () => router.push(`/run/${run.id}/sub-type`)} onShoe={readOnly ? undefined : () => chooseShoe(run, router)} />
+          {readOnly && <TraineeKudos run={run.id} />}
         </View>
 
         {!header && <RunMapCard run={run} color={typeColor} />}
@@ -643,6 +595,7 @@ export default function RunDetail() {
             ])} />
           </Group>
         )}
+        <Text style={s.synced}>Synced from {SOURCE_LABEL[run.source] ?? run.source}</Text>
       </ScrollView>
 
       {!readOnly && <CompareSheet run={run} visible={sheetOpen} onClose={() => setSheetOpen(false)} />}
@@ -669,14 +622,11 @@ const s = StyleSheet.create({
   block:   { gap: 8 },   // a section title and what is under it
 
   header:   { gap: 8 },
-  kudos:     { ...font.caption, fontWeight: '600', color: palette.ink },
+  synced:   { ...font.caption, textAlign: 'center' },
 
   summary: { gap: 12 },
   card:    shape.card,
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  details: { ...shape.card, gap: 12 },
-  group:   { gap: 8 },
-  groupLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.separatorStrong, paddingTop: 12 },
   none:    { flexDirection: 'row', alignItems: 'center', gap: 12 },
 
   fact:      { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12 },

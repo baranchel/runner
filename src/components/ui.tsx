@@ -4,12 +4,13 @@ import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'r
 import { font, listDigits, palette, shape } from '../utils/tokens'
 import { Icon, type IconName } from './Icon'
 
-/** Title above a card or list, with an optional link on the right. */
-export function Section({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
+/** Title above a card or list, with an optional link or small control on the right. */
+export function Section({ title, link, onLink, right }: { title: string; link?: string; onLink?: () => void; right?: ReactNode }) {
   return (
     <View style={s.section}>
       <Text style={font.section} accessibilityRole="header">{title}</Text>
       {link && <TouchableOpacity onPress={onLink} hitSlop={12} accessibilityRole="button"><Text style={font.link}>{link}</Text></TouchableOpacity>}
+      {right}
     </View>
   )
 }

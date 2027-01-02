@@ -61,6 +61,9 @@ export const shape = {
 export const runColors = { hr: '#d74f49', elevation: '#3bac68', warn: '#dc6600' } as const
 export const runText = { distance: palette.ink, time: palette.ink, pace: '#AD5000', hr: '#C93A34', warn: '#AD5000' } as const
 
+// Splits as bars: the blues of the pace chart; the fastest is darker.
+export const splitBlue = { fast: '#2f6fe0', rest: '#7db0ff' } as const
+
 // Heatmap: no run, then four steps of distance. White text from step 3 on.
 export const heatColors = [palette.fill, palette.runningPale, palette.runningSoft, palette.runningStrong, palette.runningDeep] as const
 // Pace on the live map, slow → fast: one hue, only darker, so colour-blind users can read it. No green or red: those are start and end.

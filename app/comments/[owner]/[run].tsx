@@ -1,20 +1,25 @@
 // RA-52: the comments on one run, the same page for its owner ("me"), a friend and a coach. Lives in this page only, never in SQLite.
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Alert, Keyboard, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { randomUUID } from 'expo-crypto'
 import { addComment, deleteComment, reportComment, runComments } from '../../../src/api/comments'
-import { MAX, readyLeft, whereTo, type Comment, type Thread } from '../../../src/comments/comments'
+import { MAX, readyLeft, type Comment, type Thread } from '../../../src/comments/comments'
 import { CommentBones, CommentRow } from '../../../src/components/CommentRow'
 import { Icon } from '../../../src/components/Icon'
+import { RouteMap } from '../../../src/components/RouteMap'
 import { Skeleton } from '../../../src/components/Skeleton'
-import { useCoachStore } from '../../../src/store/useCoachStore'
+import { Chevron } from '../../../src/components/ui'
+import { openPerson } from '../../../src/friends/openPerson'
+import { useRoute } from '../../../src/routes/useRoute'
 import { useFriendsStore } from '../../../src/store/useFriendsStore'
 import { useProfileStore, useUnits } from '../../../src/store/useProfileStore'
+import { useRunStore } from '../../../src/store/useRunStore'
+import { useTypeMap } from '../../../src/store/useRunTypeStore'
 import { fmtDate, fmtDistance } from '../../../src/utils/format'
-import { font, palette, shape } from '../../../src/utils/tokens'
+import { font, palette, runTypeColor, shape } from '../../../src/utils/tokens'
 
 const OFFLINE = 'Check your connection and try again.'
 
@@ -46,6 +51,7 @@ export default function Comments() {
   }
   useEffect(() => { load() }, [from, run])
   useEffect(() => { if (owner && thread) useFriendsStore.getState().countComments({ owner, id: run }, thread.comments.length) }, [thread])
+  useEffect(() => { if (thread?.own) useFriendsStore.getState().setMine('comments', run, thread.comments.length) }, [thread])
   useEffect(() => {
     const on = Keyboard.addListener('keyboardWillShow', () => { setTyping(true) }), off = Keyboard.addListener('keyboardWillHide', () => setTyping(false))
     const up = Keyboard.addListener('keyboardDidShow', () => list.current?.scrollToEnd())   // the list has its final height only now
@@ -85,18 +91,6 @@ export default function Comments() {
     change(l => l.filter(x => x.id !== c.id))
     Alert.alert('Comment reported', "You won't see it any more.")
   }
-  const open = ({ person: p }: Comment) => {
-    const friends = useFriendsStore.getState().home?.friends ?? [], coach = useCoachStore.getState().home
-    const to = whereTo(p.id, { friends: friends.map(l => l.person.id), coaches: coach?.coaches.map(x => x.id) ?? [],
-      trainees: [...(coach?.trainees.map(x => x.id) ?? []), ...friends.filter(l => l.coachedByMe).map(l => l.person.id)] })
-    // linked people under their full name, as everywhere else
-    const name = friends.find(l => l.person.id === p.id)?.person.name ?? [...(coach?.coaches ?? []), ...(coach?.trainees ?? [])].find(x => x.id === p.id)?.name ?? p.name
-    const who = { name, username: p.username ?? '', photo: p.photo ?? '' }
-    if (to === 'trainee') router.push({ pathname: '/trainee/[tid]', params: { tid: p.id, ...who } })
-    else if (to === 'person') router.push({ pathname: '/person/[id]', params: { id: p.id, ...who } })
-    else if (p.username) router.push({ pathname: '/friends/profile', params: { id: p.id, ...who } })
-  }
-
   const quick = thread && !thread.own ? readyLeft(thread.comments) : []
   const ready = !!text.trim() && !sending
   return (
@@ -109,9 +103,9 @@ export default function Comments() {
         {state === 'failed' && <Text style={s.message} onPress={again} accessibilityRole="button">Couldn't load the comments. Check your connection, then tap to try again.</Text>}
         {state === 'gone' && <Text style={s.message}>This run isn't available any more.</Text>}
         {thread && <>
-          <Text style={font.caption}>{[thread.own ? 'Your run' : `${thread.name}'s run`, fmtDistance(thread.distanceKm, dist), fmtDate(thread.date)].join(', ')}</Text>
+          <RunRow thread={thread} owner={owner} run={run} />
           {!thread.comments.length && <Text style={s.message}>No comments yet.</Text>}
-          {thread.comments.map(c => <CommentRow key={c.id} c={c} own={thread.own} onPerson={() => open(c)} onDelete={() => remove(c)} onReport={() => report(c)} />)}
+          {thread.comments.map(c => <CommentRow key={c.id} c={c} own={thread.own} onPerson={() => openPerson(c.person, router)} onDelete={() => remove(c)} onReport={() => report(c)} />)}
         </>}
       </ScrollView>
       {thread && (
@@ -139,7 +133,32 @@ export default function Comments() {
   )
 }
 
+/** Whose run this is; a tap opens it. My own with its name and map. */
+function RunRow({ thread, owner, run }: { thread: Thread; owner: string | null; run: string }) {
+  const router = useRouter(), { dist } = useUnits()
+  const nav = useNavigation()
+  const mine = useRunStore(x => (thread.own ? x.runs.find(r => r.id === run) : undefined)), route = useRoute(mine ? run : '')
+  const type = useTypeMap()[mine?.typeId ?? '']
+  const about = [fmtDistance(thread.distanceKm, dist), fmtDate(thread.date)].join(', '), whose = thread.own ? 'Your run' : `${thread.name}'s run`
+  const open = () => {
+    const before = nav.getState()?.routes.at(-2)   // the page under this one
+    if (before?.name.includes('run/') && (before.params as { id?: string } | undefined)?.id === run) return router.back()   // opened from the run: no second copy of it
+    router.push(thread.own ? `/run/${run}` : thread.coach ? `/trainee/${owner}/run/${run}` : `/friend-run/${owner}/${run}`)
+  }
+  return (
+    <TouchableOpacity style={s.run} activeOpacity={0.7} onPress={open} accessibilityRole="button" accessibilityHint="Opens the run">
+      {route && <RouteMap runId={run} route={route} color={type ? runTypeColor(type.hue) : palette.inkQuaternary} width={48} height={48} radius={8} line={3} />}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={font.bodyStrong} numberOfLines={1}>{mine?.name ?? whose}</Text>
+        <Text style={font.caption} numberOfLines={1}>{mine ? `${whose}, ${about}` : about}</Text>
+      </View>
+      <Chevron />
+    </TouchableOpacity>
+  )
+}
+
 const s = StyleSheet.create({
+  run:     { ...shape.card, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 16, marginBottom: 8, minHeight: 60 },
   content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   message: { ...font.support, textAlign: 'center', marginTop: 40 },
   bottom:  { backgroundColor: palette.card, borderTopWidth: 0.5, borderTopColor: palette.separatorStrong, paddingTop: 10, gap: 10 },

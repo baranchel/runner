@@ -74,6 +74,11 @@ begin
   perform public.comments_seen('infinity', r1);
   assert public.friends_home() -> 'comments' = '[]', 'seen';
   assert not public.set_kudos(ann, r1, true), 'still no kudos for myself';
+  assert public.my_reactions() = jsonb_build_object('kudos', '{}'::jsonb, 'comments', jsonb_build_object(r1, 3)), 'the numbers in my list';
+  perform pg_temp.as_user(bob);
+  assert public.set_kudos(ann, r1, true) and public.my_reactions() = '{"kudos": {}, "comments": {}}', 'only on my own runs';
+  perform pg_temp.as_user(ann);
+  assert public.my_reactions() -> 'kudos' = jsonb_build_object(r1, 1), 'a friend''s kudos is counted';
 
   -- report: gone for the reporter only, and the copy stays
   perform pg_temp.as_user(bob);
@@ -134,6 +139,7 @@ begin
   reset role;
   set local role anon;
   begin perform public.run_comments(ann, r1); raise exception 'signed out: readable'; exception when insufficient_privilege then null; end;
+  begin perform public.my_reactions(); raise exception 'signed out: numbers readable'; exception when insufficient_privilege then null; end;
   begin perform public.add_comment(gen_random_uuid(), ann, r1, 'x'); raise exception 'signed out: writable'; exception when insufficient_privilege then null; end;
   reset role;
 
