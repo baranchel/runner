@@ -1,7 +1,7 @@
 // RA-48 friends in memory only: never SQLite, so a friend's run can't reach the user's own totals, badges or targets.
 import { create } from 'zustand'
 import { FEED_PAGE, friendFeed, friendsHome, kudosSeen, setKudos, setShares } from '../api/friends'
-import { commentsSeen } from '../api/comments'
+import { commentsSeen, myReactions } from '../api/comments'
 import type { Learned } from '../comments/comments'
 import { feedKey, mergeFeed, withKudos, type FeedItem, type Home, type Share } from '../friends/friends'
 import { uploadRoutes } from '../routes/uploadRoutes'
@@ -31,13 +31,18 @@ type State = {
   freshCounts: (known: Record<string, Learned>, runs: readonly Pick<FeedItem, 'owner' | 'id'>[]) => void
   /** run null = on all my runs. */
   openedComments: (until: string, run: string | null) => void
+  mine: { kudos: Record<string, number>; comments: Record<string, number> }  // numbers on my own runs, for their rows
+  loadMine: () => Promise<void>
+  /** One run's number, just read on its own screen. */
+  setMine: (what: 'kudos' | 'comments', run: string, n: number) => void
   reset: () => void
 }
 
-const EMPTY = { home: null, feed: null, more: false, failed: false, homeFailed: false, given: {}, commented: {} }
+const EMPTY = { home: null, feed: null, more: false, failed: false, homeFailed: false, given: {}, commented: {}, mine: { kudos: {}, comments: {} } }
 let epoch = 0     // bumped by reset (logout): an answer that was on its way must not show for the next user
 let request = 0   // bumped by each fresh feed load: an older answer is dropped
 let homeRequest = 0  // the same for home
+let mineRequest = 0  // the same for the numbers on my runs
 let loadingMore = false
 let saving: Promise<unknown> = Promise.resolve()  // sharing changes go one after the other, so the last tap wins
 const givingKudos = new Set<string>()
@@ -125,6 +130,17 @@ export const useFriendsStore = create<State>((set, get) => ({
     set(s => (s.home ? { home: { ...s.home, comments: s.home.comments?.filter(c => run != null && c.runId !== run) } } : {}))
     // a home answer on its way still has them: ask again, only once it is saved (else the bell would ask for ever)
     commentsSeen(until, run).then(res => { if (res) get().loadHome() })
+  },
+
+  loadMine: async () => {
+    const e = epoch, r = ++mineRequest
+    const res = await myReactions()
+    if (res && e === epoch && r === mineRequest) set({ mine: res.data })
+  },
+  setMine: (what, run, n) => {
+    if ((get().mine[what][run] ?? 0) === n) return
+    set(s => ({ mine: { ...s.mine, [what]: { ...s.mine[what], [run]: n } } }))
+    get().loadMine()  // an answer on its way may be older than this number: it is dropped, and asked for again
   },
 
   reset: () => { epoch++; set(EMPTY) },
